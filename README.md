@@ -11,7 +11,7 @@ in German and English.
 
 [![Topology with live throughput](docs/img/start/en-08-topology.webp)](docs/GETTING-STARTED.md)
 
-> **Status: v0.45 – MVP (M0–M6) complete, phase 2 in progress.** German step-by-step guide:
+> **Status: v0.46 – MVP (M0–M6) complete, phase 2 in progress.** German step-by-step guide:
 > [docs/ANLEITUNG.de.md](docs/ANLEITUNG.de.md). Plan, add-ons and improvements: [docs/ROADMAP.de.md](docs/ROADMAP.de.md).
 
 ## Installation
@@ -315,6 +315,10 @@ The tab **Integrations** connects devices that díktyo queries directly (read-on
   (or a forward that suddenly points elsewhere) stay marked until confirmed, appear in the overview and trigger a
   notification. díktyo only reads. (FRITZ!Box: the user needs the “FRITZ!Box settings” right; if a list can’t be read,
   the tab says why.)
+- **REST API with tokens**: personal API tokens (*My account → API tokens*) for scripts, Home Assistant, n8n or
+  gethomepage – read-only or read/write, optionally limited to one profile, with expiry and "last used"; never more rights
+  than the account, and account/admin areas stay browser-only. Swagger UI at `/api/docs`, OpenAPI at `/openapi.json`,
+  flat key figures per profile at `/api/profiles/{id}/stats`.
 - **Switch (SNMP v2c or v3** with SHA/SHA-256/MD5 authentication and AES-128 encryption), for example the Zyxel XGS1935: port status and speed, traffic per port (from the 64-bit
   counters), MAC addresses learned per port and LLDP neighbours. Devices whose MAC address appears alone on a port
   are connected to that port automatically; on a port with many addresses the switch, access point or router behind

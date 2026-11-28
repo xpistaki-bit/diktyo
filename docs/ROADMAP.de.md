@@ -1,6 +1,6 @@
 # díktyo – Plan, Erweiterungen und Verbesserungen
 
-Stand: Version 0.45.2 (November 2026). Ideen aus NetworkOptimizer, NetAlertX, homelable, reconYa, netronome,
+Stand: Version 0.46.0 (November 2026). Ideen aus NetworkOptimizer, NetAlertX, homelable, reconYa, netronome,
 ZeroTier und ntop sind in Abschnitt 4 eingeordnet (nur Ideen, kein übernommener Code). Die ausführliche Bedienung steht in [ANLEITUNG.de.md](ANLEITUNG.de.md),
 der technische Aufbau in [architecture.md](architecture.md).
 
@@ -66,6 +66,7 @@ der technische Aufbau in [architecture.md](architecture.md).
 | Portfreigaben und UPnP | Eigener Reiter: Freigaben und UPnP-Weiterleitungen aus FRITZ!Box (TR-064, alle 5 min), ASUS (Virtueller Server + UPnP-Liste), OpenWrt (DNAT + luci-app-upnp), MikroTik (dst-nat), OPNsense (Destination NAT ab 25.7) und UniFi; Gerät hinter der Ziel-IP, riskante Dienste markiert, Notiz, CSV; neue bzw. umgebogene Freigaben markiert bis zum Bestätigen, in der Übersicht und als Benachrichtigung; Abschnitt im Gerätedialog | 0.45 |
 | Nachbesserungen | Reiterleiste bricht in eine zweite Zeile um statt seitlich zu scrollen; Integrationskacheln rücken nach oben auf (keine Lücken mehr); FRITZ!Box-Portfreigaben robuster (Standardverbindung zuerst, Lesen ohne Eintragsanzahl) und mit sichtbarem Grund, wenn die Liste fehlt (fehlendes Recht „FRITZ!Box Einstellungen“, Box ohne Abfrage); UPnP-Fehler 401 („Aktion fehlt“) gilt nicht mehr als abgelehnte Anmeldung | 0.45.1 |
 | FRITZ!Box-Portfreigaben aus der Weboberfläche | Seit FRITZ!OS 7 liegen die Freigaben je Gerät nicht mehr in der TR-064-Tabelle: díktyo liest die Seite *portoverview* (eingerichtete Freigaben, UPnP/PCP-Ports, Exposed Host) alle 15 Minuten, mit einer gemeinsamen Anmeldung für Kabelwerte und Portfreigaben; abschaltbar; zusammengeführt mit der TR-064-Tabelle | 0.45.2 |
+| REST-API mit Tokens | Persönliche API-Tokens (*Mein Konto → API-Tokens*): nur lesen oder lesen und ändern, optional ein Profil, Ablauf, „zuletzt benutzt“; nie mehr Rechte als das Konto; Konto-, Admin- und Sicherungsbereiche nur im Browser; Swagger-Oberfläche `/api/docs`, OpenAPI `/openapi.json`; Kennzahlen je Profil `/api/profiles/{id}/stats` für gethomepage und Home Assistant | 0.46 |
 | MikroTik und Sprache | MikroTik über die RouterOS-API (Port 8728/8729, RouterOS 6 und 7) als Standard, REST weiter wählbar, kein SSH-Backup mehr (RouterOS hat eigene Backups); alle Server-Meldungen, Aktionen, Diagnosen und gespeicherten Fehler auf Englisch, wenn Englisch gewählt ist (auch in Benachrichtigungen), Test gegen fehlende Übersetzungen; automatisch erzeugte Gerätenamen auf Englisch | 0.33.1 |
 | Netzplan-Export | Topologie als SVG, PNG (doppelte Auflösung), draw.io (Geräte mit IP/MAC/Typ/Modell/Standort als Eigenschaften) und Poster-PDF A4–A0 mit Schriftfeld, wahlweise auf A4 gekachelt mit Überlappung und Blattnummern; Gruppen aufklappbar; in Topologie und Ausgabe | 0.33 |
 
@@ -75,8 +76,7 @@ der technische Aufbau in [architecture.md](architecture.md).
 |---|---|---|
 | P2.4 | Weitere Integrationen: Netgear (Smart Switches/Router), devolo (Powerline) | Docker erledigt in 0.16, Netgear (SNMP-Profil) und devolo in 0.38 |
 | P2.8 | Passive DHCP-Erkennung (Fingerprinting aus DHCP-Anfragen) | braucht einen Lauscher im Netz bzw. DHCP-Logs vom Router; erster Schritt: DHCP-Leases allgemein einlesen (dnsmasq, ISC, Kea, Pi-hole – Idee aus NetAlertX) |
-| Phase 3 | REST-API mit Tokens | für Skripte, Home Assistant, eigene Auswertungen; Token-Verfahren wie beim Prometheus-Endpunkt; dazu Swagger-Doku (FastAPI) und ein kleiner Statistik-Endpunkt für gethomepage (Idee aus homelable) – **Priorität 4** |
-| ~~Phase 3~~ | ~~Änderungsverlauf zwischen Scans~~ (0.14), ~~Kabel- und Patchpanel-Dokumentation~~ (0.29), ~~Prometheus-Endpunkt~~ (0.31) | erledigt |
+| ~~Phase 3~~ | ~~REST-API mit Tokens~~ (0.46), ~~Änderungsverlauf zwischen Scans~~ (0.14), ~~Kabel- und Patchpanel-Dokumentation~~ (0.29), ~~Prometheus-Endpunkt~~ (0.31) | erledigt |
 
 ## 3. An echter Hardware noch zu testen
 
@@ -188,7 +188,7 @@ Einschätzung: Nutzen ★–★★★, Aufwand S/M/L.
 
 | Idee | Nutzen | Aufwand |
 |---|---|---|
-| REST-API mit Tokens, Webhooks | ★★ | M |
+| Webhooks (ausgehend, je Ereignis) – REST-API erledigt (0.46) | ★★ | M |
 | Handy-Ansicht / installierbare Web-App (PWA) | ★★ | M |
 | Import aus NetBox | ★ | M |
 | Erledigt: ~~Prometheus/Grafana~~ (0.31), ~~Anmeldung über OIDC~~ (0.32) | | |
@@ -210,6 +210,6 @@ Einschätzung: Nutzen ★–★★★, Aufwand S/M/L.
 1. **Verfügbarkeitsbericht als PDF** – liegt seit 0.15 als Rest offen, die Daten sind vorhanden.
 2. **Quarantäne und Internetsperre auch über OPNsense/MikroTik** (bisher Quarantäne nur über die FRITZ!Box).
 3. ~~**Topologie: Gruppen**~~ (0.37) – offen bleibt ein reiner Filter (nur ein VLAN/Standort einblenden).
-4. **REST-API mit Tokens und Webhooks** – letzter offener Punkt aus Phase 3.
+4. ~~**REST-API mit Tokens**~~ (0.46) – offen bleiben ausgehende Webhooks (zusammen mit den Benachrichtigungen, Priorität 5).
 5. Rückmeldungen der Tester (UniFi, MikroTik, OPNsense, Docker) und echte Tests von OIDC, Prometheus/Grafana und
    draw.io einarbeiten; weitere Integrationen nach Bedarf (NAS-Systeme). OpenWrt erledigt (0.40).

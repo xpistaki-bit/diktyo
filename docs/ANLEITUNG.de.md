@@ -82,6 +82,71 @@ einmalig **10 Wiederherstellungscodes** – sicher aufbewahren, jeder ersetzt ei
 - **Handy verloren:** Ein Administrator setzt den zweiten Faktor in der Kontenliste zurück (*2FA zurücksetzen*), oder
   auf dem Server: `diktyo reset-2fa deine@adresse.de` (Docker: `docker compose exec diktyo python -m app.cli reset-2fa …`).
 
+### REST-API und API-Tokens
+
+Skripte und andere Programme (Home Assistant, n8n, Node-RED, eigene Auswertungen) greifen über die **REST-API** auf
+díktyo zu – mit einem **API-Token** statt Benutzer und Passwort.
+
+- **Anlegen:** *Mein Konto → API-Tokens → + Token*. Name, **Rechte** (*nur lesen* oder *lesen und ändern*), **Gültigkeit**
+  (30 Tage, 90 Tage, 1 Jahr, unbegrenzt) und optional **ein Profil** wählen. Das Token (`dk_…`) erscheint **nur einmal** –
+  sofort kopieren. díktyo speichert nur einen Hash davon.
+- **Benutzen:** Header `Authorization: Bearer dk_…` mitschicken. Ein Token hat **höchstens die Rechte deines Kontos**
+  (Rollen je Profil gelten weiter); *nur lesen* erlaubt nur `GET`.
+- **Nur im Browser**, nicht mit einem Token: Konto, Passwort, zweiter Faktor, Sitzungen, Benutzer, Einstellungen, Sicherung
+  und Wiederherstellung, Updates, weitere Tokens – und innerhalb eines Profils: Profil löschen, Mitglieder, Prometheus-Token,
+  Router-Konfigurationen herunterladen.
+- Die Liste zeigt je Token Rechte, Profil, Ablauf und **zuletzt benutzt** (mit Adresse). *Löschen* sperrt das Token sofort;
+  wird das Konto gelöscht, gelten auch seine Tokens nicht mehr.
+- **Alle Endpunkte:** Swagger-Oberfläche unter `/api/docs` (Token über *Authorize* eintragen; die Seite lädt die
+  Swagger-Dateien von cdn.jsdelivr.net), Beschreibung als OpenAPI unter `/openapi.json`.
+
+Beispiele (Adresse und Profilnummer anpassen; die Nummer steht in der Adresszeile, `#/p/1`):
+
+```bash
+TOKEN=dk_…
+curl -H "Authorization: Bearer $TOKEN" http://diktyo.local:8000/api/profiles
+curl -H "Authorization: Bearer $TOKEN" http://diktyo.local:8000/api/profiles/1/devices
+curl -H "Authorization: Bearer $TOKEN" http://diktyo.local:8000/api/profiles/1/stats
+# mit „lesen und ändern“: Gerät anlegen
+curl -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+     -d '{"name": "Drucker", "type": "printer", "ips": [{"address": "192.168.1.40"}]}' \
+     http://diktyo.local:8000/api/profiles/1/devices
+```
+
+`/stats` liefert flache Kennzahlen eines Profils (Geräte, online, offline, Posteingang, Firmware-Updates, neue
+Portfreigaben, Integrationen mit Fehlern, Verfügbarkeit) – gedacht für Startseiten wie **gethomepage**:
+
+```yaml
+- díktyo:
+    widget:
+      type: customapi
+      url: http://diktyo.local:8000/api/profiles/1/stats
+      headers:
+        Authorization: Bearer dk_…
+      mappings:
+        - field: online
+          label: Online
+        - field: offline
+          label: Offline
+        - field: inbox
+          label: Posteingang
+```
+
+und für einen **REST-Sensor in Home Assistant**:
+
+```yaml
+rest:
+  - resource: http://diktyo.local:8000/api/profiles/1/stats
+    headers:
+      Authorization: Bearer dk_…
+    scan_interval: 300
+    sensor:
+      - name: díktyo Geräte offline
+        value_template: "{{ value_json.offline }}"
+      - name: díktyo Posteingang
+        value_template: "{{ value_json.inbox }}"
+```
+
 ### Übersicht
 
 Beim Öffnen eines Profils erscheint die **Übersicht** im HUD-Stil über die ganze Bildschirmbreite:

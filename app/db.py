@@ -490,6 +490,22 @@ MIGRATIONS = [
         group_id INTEGER NOT NULL REFERENCES topo_groups(id) ON DELETE CASCADE);
     CREATE INDEX topo_group_members_group ON topo_group_members(group_id);
     """,
+    # API-Tokens für Skripte und andere Programme (REST-API); gespeichert wird nur der Hash
+    """
+    CREATE TABLE api_tokens(
+        id INTEGER PRIMARY KEY,
+        user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        name TEXT NOT NULL,
+        token_hash TEXT NOT NULL UNIQUE,
+        prefix TEXT NOT NULL,
+        scope TEXT NOT NULL CHECK(scope IN ('read', 'write')),
+        profile_id INTEGER REFERENCES profiles(id) ON DELETE CASCADE,
+        created REAL NOT NULL,
+        expires REAL,
+        last_used REAL,
+        last_ip TEXT NOT NULL DEFAULT '');
+    CREATE INDEX api_tokens_user ON api_tokens(user_id);
+    """,
 ]
 
 

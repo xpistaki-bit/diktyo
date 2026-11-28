@@ -77,6 +77,53 @@ async function accountSecurity(el) {
   };
 }
 
+/* API-Tokens: Zugriff für Skripte und andere Programme (Home Assistant, n8n, eigene Skripte) */
+async function apiTokens(el, profiles) {
+  let r;
+  try { r = await api('GET', '/api/tokens'); } catch (e) { el.innerHTML = `<p class="errtxt">${h(e.message)}</p>`; return; }
+  const when = sec => sec ? fmtDate(new Date(sec * 1000).toISOString()) : '–';
+  const draw = () => {
+    el.innerHTML = `<div class="panel"><div class="row between"><h3 style="margin:0">${t('API-Tokens')}</h3><button class="sm pri" data-tnew>${t('+ Token')}</button></div>
+      <p class="muted small">${h(t('Für Skripte und andere Programme (z. B. Home Assistant, n8n, Node-RED): Zugriff auf die REST-API mit „Authorization: Bearer <Token>“. Ein Token hat höchstens die Rechte deines Kontos und lässt sich auf Lesen und auf ein Profil beschränken. Konto, Benutzer, Einstellungen, Sicherungen und weitere Tokens gehen nur mit Anmeldung im Browser.'))}
+        <a href="/openapi.json" target="_blank" rel="noopener">${t('Alle Endpunkte (OpenAPI)')}</a></p>
+      ${r.tokens.length ? `<div class="table-wrap"><table class="compact tok-table"><thead><tr><th>${t('Name')}</th><th>${t('Token')}</th><th>${t('Rechte')}</th><th>${t('Profil')}</th>
+        <th>${t('Gültig bis')}</th><th>${t('Zuletzt benutzt')}</th><th></th></tr></thead><tbody>
+        ${r.tokens.map(x => `<tr data-tid="${x.id}" class="${x.expired ? 'muted' : ''}"><td>${h(x.name)}</td><td class="mono small">${h(x.prefix)}…</td>
+          <td>${x.scope === 'write' ? `<span class="badge warn">${t('lesen und ändern')}</span>` : `<span class="badge ok">${t('nur lesen')}</span>`}</td>
+          <td class="small">${x.profile_id ? h(x.profile || '–') : t('alle')}</td>
+          <td class="mono small">${x.expired ? `<span class="badge">${t('abgelaufen')}</span>` : x.expires ? h(when(x.expires)) : t('unbegrenzt')}</td>
+          <td class="mono small">${h(when(x.last_used))}${x.last_ip ? `<div class="muted">${h(x.last_ip)}</div>` : ''}</td>
+          <td class="act"><button class="sm danger" data-tdel>${t('Löschen')}</button></td></tr>`).join('')}</tbody></table></div>`
+        : `<p class="muted small">${t('Noch keine API-Tokens.')}</p>`}</div>`;
+    $('[data-tnew]', el).onclick = create;
+    $$('[data-tdel]', el).forEach(b => b.onclick = async () => {
+      const x = r.tokens.find(i => i.id === +b.closest('tr').dataset.tid);
+      if (!await confirmDlg(t('API-Token löschen'), t('„{n}“ löschen? Programme, die es benutzen, haben danach keinen Zugriff mehr.', { n: h(x.name) }), t('Löschen'))) return;
+      try { r = await api('DELETE', `/api/tokens/${x.id}`); draw(); } catch (e) { toast(e.message, true); }
+    });
+  };
+  const create = async () => {
+    const res = await dialog(t('Neues API-Token'), `<label>${t('Name')}</label><input name="name" required maxlength="80" placeholder="${h(t('z. B. Home Assistant'))}">
+      <div class="grid2"><div><label>${t('Rechte')}</label><select name="scope"><option value="read">${t('nur lesen')}</option><option value="write">${t('lesen und ändern')}</option></select></div>
+        <div><label>${t('Gültig')}</label><select name="days"><option value="90">${t('90 Tage')}</option><option value="30">${t('30 Tage')}</option><option value="365">${t('1 Jahr')}</option><option value="0">${t('unbegrenzt')}</option></select></div></div>
+      <label>${t('Profil')}</label><select name="profile_id"><option value="">${t('alle Profile, auf die du Zugriff hast')}</option>${profiles.map(p => `<option value="${p.id}">${h(p.name)}</option>`).join('')}</select>
+      <p class="muted small">${t('Das Token wird nur einmal angezeigt.')}</p>`, {
+      ok: t('Anlegen'), onOk: f => { const v = fd(f); return api('POST', '/api/tokens', { name: v.name, scope: v.scope, days: +v.days, profile_id: v.profile_id ? +v.profile_id : null }); },
+    });
+    if (!res) return;
+    r = { tokens: res.tokens };
+    draw();
+    const ex = `curl -H "Authorization: Bearer ${res.token}" ${location.origin}/api/profiles`;
+    await dialog(t('API-Token angelegt'), `<p>${t('Jetzt kopieren und sicher aufbewahren – díktyo zeigt es nicht noch einmal.')}</p>
+      <div class="secret" style="word-break:break-all">${h(res.token)}</div>
+      <div class="row" style="margin-top:8px"><button type="button" class="sm" data-tcopy>${t('Kopieren')}</button></div>
+      <label style="margin-top:12px">${t('Beispiel')}</label><pre class="upd-log" style="white-space:pre-wrap;word-break:break-all">${h(ex)}</pre>`, {
+      ok: null, onOpen: f => { $('[data-tcopy]', f).onclick = () => navigator.clipboard?.writeText(res.token).then(() => toast(t('kopiert'))); },
+    });
+  };
+  draw();
+}
+
 /* Anmeldung, zweiter Schritt */
 function viewTotp(ticket) {
   authFrame(t('Code aus der Authenticator-App'), t('Für dieses Konto ist der zweite Faktor eingeschaltet.'),

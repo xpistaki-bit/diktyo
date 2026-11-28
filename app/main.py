@@ -8,9 +8,9 @@ from fastapi import Body, Depends, FastAPI, HTTPException, Request, Response
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 
-from . import catalog, mailer, msg_en, oidc, selfupdate, twofa, routes_actions, routes_backup, routes_catalog, routes_integrations, routes_inventory, routes_scan, routes_speed, routes_cabling, routes_locplan, routes_vlans, routes_prometheus, routes_oidc, security, users
+from . import catalog, mailer, msg_en, oidc, selfupdate, twofa, routes_actions, routes_backup, routes_catalog, routes_integrations, routes_inventory, routes_scan, routes_speed, routes_cabling, routes_locplan, routes_vlans, routes_prometheus, routes_oidc, routes_tokens, security, users
 from .scan import ident
-from .auth import (COOKIE, ROLES, client_ip, current_user, lang_of, profile_access, rate_limit, require_admin, require_user,
+from .auth import (COOKIE, ROLES, bearer, client_ip, current_user, lang_of, profile_access, rate_limit, require_admin, require_user,
                    start_session, text, touch)
 from .db import audit, db, get_setting, migrate, now, set_setting
 from .version import REPO_URL, VERSION
@@ -22,7 +22,25 @@ migrate()
 with db() as _c:
     catalog.merge_seed(_c)
     ident.merge_seed(_c)
-app = FastAPI(title="díktyo", docs_url=None, redoc_url=None)
+app = FastAPI(title="díktyo", version=VERSION, docs_url="/api/docs", redoc_url=None)
+
+
+def _openapi():
+    """OpenAPI mit API-Token (Bearer) – in der Swagger-Oberfläche unter /api/docs über „Authorize“ eintragen."""
+    if app.openapi_schema:
+        return app.openapi_schema
+    from fastapi.openapi.utils import get_openapi
+    s = get_openapi(title="díktyo", version=VERSION, routes=app.routes, description=(
+        "REST-API von díktyo. Anmeldung mit einem API-Token aus *Mein Konto → API-Tokens*: "
+        "`Authorization: Bearer dk_…`. Ein Token hat höchstens die Rechte seines Kontos; „nur lesen“ erlaubt nur GET. "
+        "Konto, Benutzer, Einstellungen, Sicherung und Tokens gehen nur mit Anmeldung im Browser."))
+    s.setdefault("components", {})["securitySchemes"] = {"token": {"type": "http", "scheme": "bearer", "description": "API-Token (dk_…)"}}
+    s["security"] = [{"token": []}]
+    app.openapi_schema = s
+    return s
+
+
+app.openapi = _openapi
 app.include_router(routes_inventory.router)
 app.include_router(routes_catalog.router)
 app.include_router(routes_catalog.rules_router)
@@ -36,6 +54,7 @@ app.include_router(routes_locplan.router)
 app.include_router(routes_vlans.router)
 app.include_router(routes_prometheus.router)
 app.include_router(routes_oidc.router)
+app.include_router(routes_tokens.router)
 
 
 def owner_count(c, pid):
@@ -56,8 +75,10 @@ def profile_out(p, role, member):
 @app.middleware("http")
 async def csrf_guard(request: Request, call_next):
     # Browser senden eigene Header nie seitenübergreifend ohne CORS-Preflight, den wir nicht erlauben.
+    # Aufrufe mit API-Token (Authorization: Bearer) kommen nicht aus dem Browser – ein Browser setzt diesen Header
+    # seitenübergreifend ebenfalls nur nach einem CORS-Preflight.
     if request.url.path.startswith("/api/") and request.method not in ("GET", "HEAD", "OPTIONS") \
-            and request.headers.get("x-requested-with") != CSRF_HEADER:
+            and request.headers.get("x-requested-with") != CSRF_HEADER and bearer(request) is None:
         msg = "Fehlender Request-Header"
         return JSONResponse({"error": msg_en.en(msg) if lang_of(request) == "en" else msg}, status_code=403)
     return await call_next(request)
@@ -340,8 +361,9 @@ def profile_list(user=Depends(require_user)):
                       (SELECT GROUP_CONCAT(u.email, ', ') FROM profile_members o JOIN users u ON u.id = o.user_id
                         WHERE o.profile_id = p.id AND o.role = 'owner') AS owners
                FROM profiles p LEFT JOIN profile_members m ON m.profile_id = p.id AND m.user_id = ?
-               WHERE m.role IS NOT NULL OR ? = 1
-               ORDER BY p.name COLLATE NOCASE""", (user["id"], 1 if user["is_admin"] else 0)).fetchall()
+               WHERE (m.role IS NOT NULL OR ? = 1) AND (? = 0 OR p.id = ?)
+               ORDER BY p.name COLLATE NOCASE""", (user["id"], 1 if user["is_admin"] else 0, *((1, user["token"]["profile_id"])
+                                                    if (user.get("token") or {}).get("profile_id") else (0, 0)))).fetchall()
         return dict(profiles=[dict(profile_out(r, r["myrole"] or "owner", r["myrole"] is not None),
                                    members=r["members"], owners=r["owners"] or "") for r in rows])
 

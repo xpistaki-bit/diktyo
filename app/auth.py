@@ -46,7 +46,17 @@ def start_session(c, response, uid, request=None):
     response.set_cookie(COOKIE, tok, httponly=True, samesite="lax", max_age=SESSION_DAYS * 86400, path="/")
 
 
+def bearer(request):
+    a = request.headers.get("authorization") or ""
+    return a[7:].strip() if a[:7].lower() == "bearer " else None
+
+
 def current_user(request: Request):
+    raw = bearer(request)
+    if raw is not None:  # API-Token (Skripte, andere Programme) – hat Vorrang vor einer Sitzung
+        from . import apitokens
+        with db() as c:
+            return apitokens.user_for(c, request, raw)
     tok = request.cookies.get(COOKIE)
     if not tok:
         return None

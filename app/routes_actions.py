@@ -198,6 +198,20 @@ def dashboard_get(pid: int, user=Depends(require_user)):
         return dashboard.build(c, pid)
 
 
+@router.get("/stats")
+def stats(pid: int, user=Depends(require_user)):
+    """Kennzahlen für Startseiten-Dashboards (z. B. gethomepage „customapi“): flache Zahlen, ohne Listen."""
+    from . import dashboard
+    from .version import VERSION
+    with db() as c:
+        p, _ = profile_access(c, user, pid)
+        d = dashboard.build(c, pid)
+    k = d["counts"]
+    return dict(profile=p["name"], devices=k["devices"], online=k["online"], offline=k["offline"], inbox=k["inbox"],
+                firmware_updates=k["firmware"], port_forwards_new=k["portfw_new"], quarantine=k["quarantine"],
+                availability=k["availability"], integrations_failing=len(d["broken"]), version=VERSION)
+
+
 @router.get("/dashboard/layout")
 def dashboard_layout_get(pid: int, lang: str = "de", user=Depends(require_user)):
     from . import dashlayout

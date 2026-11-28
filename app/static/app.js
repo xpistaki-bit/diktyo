@@ -609,6 +609,7 @@ async function viewAccount(pidWant = 0) {
     </div><div class="row" style="margin-top:14px"><button class="pri">${t('Passwort ändern')}</button><span class="muted">${t('Andere Sitzungen werden dabei abgemeldet.')}</span></div></form>
     <div id="acctsec" class="set-tile"></div>
     <div id="acctoidc"></div>
+    <div id="accttok" class="set-tile" style="margin-top:14px"></div>
     <div class="panel set-tile" id="shares"><h3>${t('Profile und Freigaben')}</h3>
       ${profiles.length ? `<div class="table-wrap"><table class="compact"><thead><tr><th>${t('Profil')}</th><th>${t('Deine Rolle')}</th><th></th></tr></thead><tbody>
         ${profiles.map(p => `<tr class="${p.id === pid ? 'sel' : ''}"><td><a href="#/p/${p.id}">${h(p.name)}</a></td><td><span class="badge ${p.role}">${t(ROLE[p.role])}</span></td>
@@ -618,6 +619,7 @@ async function viewAccount(pidWant = 0) {
   </div>`;
   accountSecurity($('#acctsec', app));
   oidcAccount($('#acctoidc', app));
+  apiTokens($('#accttok', app), profiles);
   $('#pw').onsubmit = async ev => {
     ev.preventDefault(); const v = fd(ev.target);
     if (v.password !== v.password2) return toast(t('Die Passwörter stimmen nicht überein'), true);

@@ -530,3 +530,16 @@ ERR_EN.update({
     "Für die Portfreigaben Benutzer und Passwort angeben": "Enter user name and password for the port forwards",
 })
 ERR_EN_PREFIX["Portfreigaben nicht lesbar: "] = "Port forwards not readable: "
+
+# ------------------------------------------------------------ 0.46: REST-API mit Tokens
+ERR_EN.update({
+    "API-Token ungültig oder abgelaufen": "API token invalid or expired",
+    "Dieses API-Token darf nur lesen": "This API token is read-only",
+    "Mit einem API-Token nicht erlaubt – dafür bitte im Browser anmelden": "Not allowed with an API token – please sign in with the browser for this",
+    "Dieses API-Token gilt nur für ein anderes Profil": "This API token is only valid for another profile",
+    "Bitte einen Namen für das Token angeben": "Please enter a name for the token",
+    "Unbekannte Berechtigung": "Unknown permission",
+    "Unbekannte Gültigkeit": "Unknown validity",
+    "Zu viele API-Tokens – bitte alte löschen": "Too many API tokens – please delete old ones",
+    "Dieses Token gibt es nicht (mehr)": "This token does not exist (any more)",
+})
