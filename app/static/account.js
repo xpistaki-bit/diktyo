@@ -85,7 +85,8 @@ async function apiTokens(el, profiles) {
   const draw = () => {
     el.innerHTML = `<div class="panel"><div class="row between"><h3 style="margin:0">${t('API-Tokens')}</h3><button class="sm pri" data-tnew>${t('+ Token')}</button></div>
       <p class="muted small">${h(t('Für Skripte und andere Programme (z. B. Home Assistant, n8n, Node-RED): Zugriff auf die REST-API mit „Authorization: Bearer <Token>“. Ein Token hat höchstens die Rechte deines Kontos und lässt sich auf Lesen und auf ein Profil beschränken. Konto, Benutzer, Einstellungen, Sicherungen und weitere Tokens gehen nur mit Anmeldung im Browser.'))}
-        <a href="/openapi.json" target="_blank" rel="noopener">${t('Alle Endpunkte (OpenAPI)')}</a></p>
+        <a href="/api/docs" target="_blank" rel="noopener">${t('Alle Endpunkte (Swagger)')}</a></p>
+      <p class="muted small">${h(t('MCP-Server für KI-Assistenten (Claude, ChatGPT, LM Studio …): nur lesend, Adresse {u}, angemeldet mit einem Token wie oben.', { u: location.origin + '/mcp' }))}</p>
       ${r.tokens.length ? `<div class="table-wrap"><table class="compact tok-table"><thead><tr><th>${t('Name')}</th><th>${t('Token')}</th><th>${t('Rechte')}</th><th>${t('Profil')}</th>
         <th>${t('Gültig bis')}</th><th>${t('Zuletzt benutzt')}</th><th></th></tr></thead><tbody>
         ${r.tokens.map(x => `<tr data-tid="${x.id}" class="${x.expired ? 'muted' : ''}"><td>${h(x.name)}</td><td class="mono small">${h(x.prefix)}…</td>
@@ -114,10 +115,12 @@ async function apiTokens(el, profiles) {
     r = { tokens: res.tokens };
     draw();
     const ex = `curl -H "Authorization: Bearer ${res.token}" ${location.origin}/api/profiles`;
+    const exMcp = `claude mcp add --transport http diktyo ${location.origin}/mcp --header "Authorization: Bearer ${res.token}"`;
     await dialog(t('API-Token angelegt'), `<p>${t('Jetzt kopieren und sicher aufbewahren – díktyo zeigt es nicht noch einmal.')}</p>
       <div class="secret" style="word-break:break-all">${h(res.token)}</div>
       <div class="row" style="margin-top:8px"><button type="button" class="sm" data-tcopy>${t('Kopieren')}</button></div>
-      <label style="margin-top:12px">${t('Beispiel')}</label><pre class="upd-log" style="white-space:pre-wrap;word-break:break-all">${h(ex)}</pre>`, {
+      <label style="margin-top:12px">${t('Beispiel')}</label><pre class="upd-log" style="white-space:pre-wrap;word-break:break-all">${h(ex)}</pre>
+      <label style="margin-top:12px">${t('Als MCP-Server in Claude Code')}</label><pre class="upd-log" style="white-space:pre-wrap;word-break:break-all">${h(exMcp)}</pre>`, {
       ok: null, onOpen: f => { $('[data-tcopy]', f).onclick = () => navigator.clipboard?.writeText(res.token).then(() => toast(t('kopiert'))); },
     });
   };

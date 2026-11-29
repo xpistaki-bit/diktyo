@@ -147,6 +147,44 @@ rest:
         value_template: "{{ value_json.inbox }}"
 ```
 
+### KI-Assistenten (MCP-Server)
+
+díktyo bringt einen **MCP-Server** mit (Model Context Protocol). Damit kann ein KI-Assistent – Claude Code, Claude
+Desktop, LM Studio und andere MCP-fähige Programme – Fragen zum Netz direkt aus díktyo beantworten: „Welche Geräte sind
+gerade offline?“, „Wer hat 192.168.1.40?“, „Was hängt an Port 7 vom Switch im Keller?“, „Welche Portfreigaben sind
+riskant?“, „Was hat sich diese Woche geändert?“.
+
+- **Adresse:** `http://<díktyo>/mcp` (Streamable HTTP). Anmeldung mit einem **API-Token** (siehe oben); *nur lesen* genügt,
+  am besten auf ein Profil beschränkt.
+- **Nur lesend:** Der Assistent kann nichts ändern und nichts schalten. Er sieht nur, was das Konto des Tokens sehen darf.
+- **Werkzeuge:** Profile, Netzstatus (offline, Fehler, Updates, Posteingang, Leitung), Geräte suchen, Gerätedetails
+  (Ports mit Gerät dahinter, Verbindungen, Firmware, Portfreigaben), IP/MAC/Hostname nachschlagen (mit Subnetz und ob die
+  IP frei ist), Subnetze/VLANs, Änderungsverlauf, Portfreigaben (riskante Dienste markiert).
+- Die Antworten der Werkzeuge gehen an den Anbieter des Sprachmodells (z. B. Anthropic) – mit einem lokalen Modell
+  (LM Studio, Ollama) bleibt alles im Heimnetz.
+
+**Claude Code:**
+
+```bash
+claude mcp add --transport http diktyo http://diktyo.local:8000/mcp --header "Authorization: Bearer dk_…"
+```
+
+**Claude Desktop** (über die Brücke `mcp-remote`, braucht Node.js) in `claude_desktop_config.json`:
+
+```json
+{ "mcpServers": { "diktyo": { "command": "npx",
+    "args": ["mcp-remote", "http://diktyo.local:8000/mcp", "--allow-http", "--header", "Authorization: Bearer dk_…"] } } }
+```
+
+**LM Studio** und andere Programme mit `mcp.json`:
+
+```json
+{ "mcpServers": { "diktyo": { "url": "http://diktyo.local:8000/mcp", "headers": { "Authorization": "Bearer dk_…" } } } }
+```
+
+Über HTTPS (Reverse-Proxy) entfällt `--allow-http`. Das Token liegt in diesen Dateien im Klartext – nur ein Token
+*nur lesen* verwenden und es bei Bedarf unter *Mein Konto → API-Tokens* löschen.
+
 ### Übersicht
 
 Beim Öffnen eines Profils erscheint die **Übersicht** im HUD-Stil über die ganze Bildschirmbreite:

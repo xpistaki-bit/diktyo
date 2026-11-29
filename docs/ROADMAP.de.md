@@ -1,6 +1,6 @@
 # díktyo – Plan, Erweiterungen und Verbesserungen
 
-Stand: Version 0.46.1 (November 2026). Ideen aus NetworkOptimizer, NetAlertX, homelable, reconYa, netronome,
+Stand: Version 0.47.0 (November 2026). Ideen aus NetworkOptimizer, NetAlertX, homelable, reconYa, netronome,
 ZeroTier und ntop sind in Abschnitt 4 eingeordnet (nur Ideen, kein übernommener Code). Die ausführliche Bedienung steht in [ANLEITUNG.de.md](ANLEITUNG.de.md),
 der technische Aufbau in [architecture.md](architecture.md).
 
@@ -68,6 +68,7 @@ der technische Aufbau in [architecture.md](architecture.md).
 | FRITZ!Box-Portfreigaben aus der Weboberfläche | Seit FRITZ!OS 7 liegen die Freigaben je Gerät nicht mehr in der TR-064-Tabelle: díktyo liest die Seite *portoverview* (eingerichtete Freigaben, UPnP/PCP-Ports, Exposed Host) alle 15 Minuten, mit einer gemeinsamen Anmeldung für Kabelwerte und Portfreigaben; abschaltbar; zusammengeführt mit der TR-064-Tabelle | 0.45.2 |
 | REST-API mit Tokens | Persönliche API-Tokens (*Mein Konto → API-Tokens*): nur lesen oder lesen und ändern, optional ein Profil, Ablauf, „zuletzt benutzt“; nie mehr Rechte als das Konto; Konto-, Admin- und Sicherungsbereiche nur im Browser; Swagger-Oberfläche `/api/docs`, OpenAPI `/openapi.json`; Kennzahlen je Profil `/api/profiles/{id}/stats` für gethomepage und Home Assistant | 0.46 |
 | Einstellungsseite neu geordnet | Volle Breite, Updates ganz oben, Benachrichtigungen (Profil) und E-Mail-Versand (System) in einer Kachel nebeneinander, Systemkacheln in Spalten | 0.46.1 |
+| MCP-Server für KI-Assistenten | `/mcp` (Streamable HTTP, zustandslos), Anmeldung mit API-Token, nur lesend; Werkzeuge: Profile, Netzstatus, Geräte suchen, Gerätedetails, IP/MAC/Hostname nachschlagen, Subnetze, Änderungsverlauf, Portfreigaben; Anleitung für Claude Code, Claude Desktop und LM Studio | 0.47 |
 | MikroTik und Sprache | MikroTik über die RouterOS-API (Port 8728/8729, RouterOS 6 und 7) als Standard, REST weiter wählbar, kein SSH-Backup mehr (RouterOS hat eigene Backups); alle Server-Meldungen, Aktionen, Diagnosen und gespeicherten Fehler auf Englisch, wenn Englisch gewählt ist (auch in Benachrichtigungen), Test gegen fehlende Übersetzungen; automatisch erzeugte Gerätenamen auf Englisch | 0.33.1 |
 | Netzplan-Export | Topologie als SVG, PNG (doppelte Auflösung), draw.io (Geräte mit IP/MAC/Typ/Modell/Standort als Eigenschaften) und Poster-PDF A4–A0 mit Schriftfeld, wahlweise auf A4 gekachelt mit Überlappung und Blattnummern; Gruppen aufklappbar; in Topologie und Ausgabe | 0.33 |
 
@@ -166,7 +167,6 @@ Einschätzung: Nutzen ★–★★★, Aufwand S/M/L.
 |---|---|---|
 | Markdown-Doku je Gerät mit Versionen, Vorlage aus den Scan-Daten, Links wie `[[gerät]]`, dazu Runbooks | ★★ | M |
 | Kiosk-/Wandansicht: Topologie oder Übersicht nur lesend über einen geheimen Link | ★ | S |
-| MCP-Server für KI-Assistenten (lesend; nach der REST-API) | ★ | M |
 | Erledigt: ~~Änderungsverlauf~~ (0.14), ~~QR-Etiketten~~ (0.28), ~~Kabel und Patchpanels~~ (0.29), ~~Kabel-Etiketten~~ (0.35), ~~Grundriss/Raumplan und Rack-Ansicht~~ (0.36), ~~VLAN-Plan~~ (0.30), ~~Export nach draw.io / SVG / PNG, Netzplan als Poster-PDF~~ (0.33) | | |
 
 ### Automatisierung

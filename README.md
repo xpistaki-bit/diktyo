@@ -11,7 +11,7 @@ in German and English.
 
 [![Topology with live throughput](docs/img/start/en-08-topology.webp)](docs/GETTING-STARTED.md)
 
-> **Status: v0.46 – MVP (M0–M6) complete, phase 2 in progress.** German step-by-step guide:
+> **Status: v0.47 – MVP (M0–M6) complete, phase 2 in progress.** German step-by-step guide:
 > [docs/ANLEITUNG.de.md](docs/ANLEITUNG.de.md). Plan, add-ons and improvements: [docs/ROADMAP.de.md](docs/ROADMAP.de.md).
 
 ## Installation
@@ -319,6 +319,9 @@ The tab **Integrations** connects devices that díktyo queries directly (read-on
   gethomepage – read-only or read/write, optionally limited to one profile, with expiry and "last used"; never more rights
   than the account, and account/admin areas stay browser-only. Swagger UI at `/api/docs`, OpenAPI at `/openapi.json`,
   flat key figures per profile at `/api/profiles/{id}/stats`.
+- **MCP server for AI assistants** at `/mcp` (Streamable HTTP, read-only, authenticated with an API token): Claude Code,
+  Claude Desktop, LM Studio and other MCP clients can answer questions like "which devices are offline?", "who has
+  192.168.1.40?" or "which port forwards are risky?" straight from díktyo.
 - **Switch (SNMP v2c or v3** with SHA/SHA-256/MD5 authentication and AES-128 encryption), for example the Zyxel XGS1935: port status and speed, traffic per port (from the 64-bit
   counters), MAC addresses learned per port and LLDP neighbours. Devices whose MAC address appears alone on a port
   are connected to that port automatically; on a port with many addresses the switch, access point or router behind
