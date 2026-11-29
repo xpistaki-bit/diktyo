@@ -4,7 +4,7 @@ Ein Token handelt im Namen seines Kontos – nie mit mehr Rechten als das Konto 
 Zusätzlich eingeschränkt:
 - scope „read“: nur lesende Aufrufe (GET/HEAD);
 - optional nur ein Profil;
-- nur Profil-Daten (/api/profiles…), Katalog (lesen), Status und Scan-Aufträge – Konto, Anmeldung, Benutzer, Einstellungen,
+- nur Profil-Daten (/api/profiles…), Katalog (lesen), Status, Scan-Aufträge und der MCP-Server (/mcp, nur lesend) – Konto, Anmeldung, Benutzer, Einstellungen,
   Sicherung, Updates und weitere Tokens nur mit Anmeldung im Browser;
 - auch innerhalb eines Profils nicht: Profil löschen, Mitglieder, Prometheus-Token, Router-Konfigurationen herunterladen.
 Gespeichert wird nur der SHA-256-Hash; das Token selbst wird einmal beim Anlegen angezeigt.
@@ -78,6 +78,8 @@ def revoke(c, uid, tid):
 
 def allowed(method, path, tok):
     """Fehlertext, wenn das Token diesen Aufruf nicht darf, sonst ''."""
+    if path == "/mcp":  # MCP-Server: alle Werkzeuge lesen nur (POST ist dort das Protokoll); Profil prüft mcp.py
+        return ""
     if tok["scope"] == "read" and method not in READ:
         return "Dieses API-Token darf nur lesen"
     ok = path in ("/api/state", "/api/profiles") or path.startswith(("/api/profiles/", "/api/jobs/")) \

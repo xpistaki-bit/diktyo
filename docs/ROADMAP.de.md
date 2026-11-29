@@ -1,6 +1,6 @@
 # díktyo – Plan, Erweiterungen und Verbesserungen
 
-Stand: Version 0.46.0 (November 2026). Ideen aus NetworkOptimizer, NetAlertX, homelable, reconYa, netronome,
+Stand: Version 0.46.1 (November 2026). Ideen aus NetworkOptimizer, NetAlertX, homelable, reconYa, netronome,
 ZeroTier und ntop sind in Abschnitt 4 eingeordnet (nur Ideen, kein übernommener Code). Die ausführliche Bedienung steht in [ANLEITUNG.de.md](ANLEITUNG.de.md),
 der technische Aufbau in [architecture.md](architecture.md).
 
@@ -67,6 +67,7 @@ der technische Aufbau in [architecture.md](architecture.md).
 | Nachbesserungen | Reiterleiste bricht in eine zweite Zeile um statt seitlich zu scrollen; Integrationskacheln rücken nach oben auf (keine Lücken mehr); FRITZ!Box-Portfreigaben robuster (Standardverbindung zuerst, Lesen ohne Eintragsanzahl) und mit sichtbarem Grund, wenn die Liste fehlt (fehlendes Recht „FRITZ!Box Einstellungen“, Box ohne Abfrage); UPnP-Fehler 401 („Aktion fehlt“) gilt nicht mehr als abgelehnte Anmeldung | 0.45.1 |
 | FRITZ!Box-Portfreigaben aus der Weboberfläche | Seit FRITZ!OS 7 liegen die Freigaben je Gerät nicht mehr in der TR-064-Tabelle: díktyo liest die Seite *portoverview* (eingerichtete Freigaben, UPnP/PCP-Ports, Exposed Host) alle 15 Minuten, mit einer gemeinsamen Anmeldung für Kabelwerte und Portfreigaben; abschaltbar; zusammengeführt mit der TR-064-Tabelle | 0.45.2 |
 | REST-API mit Tokens | Persönliche API-Tokens (*Mein Konto → API-Tokens*): nur lesen oder lesen und ändern, optional ein Profil, Ablauf, „zuletzt benutzt“; nie mehr Rechte als das Konto; Konto-, Admin- und Sicherungsbereiche nur im Browser; Swagger-Oberfläche `/api/docs`, OpenAPI `/openapi.json`; Kennzahlen je Profil `/api/profiles/{id}/stats` für gethomepage und Home Assistant | 0.46 |
+| Einstellungsseite neu geordnet | Volle Breite, Updates ganz oben, Benachrichtigungen (Profil) und E-Mail-Versand (System) in einer Kachel nebeneinander, Systemkacheln in Spalten | 0.46.1 |
 | MikroTik und Sprache | MikroTik über die RouterOS-API (Port 8728/8729, RouterOS 6 und 7) als Standard, REST weiter wählbar, kein SSH-Backup mehr (RouterOS hat eigene Backups); alle Server-Meldungen, Aktionen, Diagnosen und gespeicherten Fehler auf Englisch, wenn Englisch gewählt ist (auch in Benachrichtigungen), Test gegen fehlende Übersetzungen; automatisch erzeugte Gerätenamen auf Englisch | 0.33.1 |
 | Netzplan-Export | Topologie als SVG, PNG (doppelte Auflösung), draw.io (Geräte mit IP/MAC/Typ/Modell/Standort als Eigenschaften) und Poster-PDF A4–A0 mit Schriftfeld, wahlweise auf A4 gekachelt mit Überlappung und Blattnummern; Gruppen aufklappbar; in Topologie und Ausgabe | 0.33 |
 

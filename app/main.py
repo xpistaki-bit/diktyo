@@ -84,6 +84,34 @@ async def csrf_guard(request: Request, call_next):
     return await call_next(request)
 
 
+# ------------------------------------------------------------------ MCP-Server für KI-Assistenten (nur lesend, nur mit API-Token)
+@app.post("/mcp")
+async def mcp_post(request: Request):
+    from urllib.parse import urlsplit
+    from fastapi.concurrency import run_in_threadpool
+    from . import mcp
+    origin = request.headers.get("origin")
+    if origin and urlsplit(origin).netloc != request.headers.get("host"):  # Schutz vor DNS-Rebinding aus dem Browser
+        return JSONResponse({"error": "Origin nicht erlaubt"}, status_code=403)
+    if bearer(request) is None:
+        return JSONResponse({"error": "API-Token nötig (Authorization: Bearer dk_…)"}, status_code=401, headers={"WWW-Authenticate": "Bearer"})
+    user = await run_in_threadpool(current_user, request)
+    try:
+        body = await request.json()
+    except ValueError:
+        return JSONResponse({"jsonrpc": "2.0", "id": None, "error": {"code": -32700, "message": "Parse error"}}, status_code=400)
+    if isinstance(body, list):
+        out = [r for r in [await run_in_threadpool(mcp.handle, user, m) for m in body] if r is not None]
+        return JSONResponse(out) if out else Response(status_code=202)
+    res = await run_in_threadpool(mcp.handle, user, body)
+    return JSONResponse(res) if res is not None else Response(status_code=202)
+
+
+@app.api_route("/mcp", methods=["GET", "DELETE"])
+def mcp_other():
+    return Response(status_code=405, headers={"Allow": "POST"})
+
+
 # ------------------------------------------------------------------ Übersetzung der Server-Meldungen (für gespeicherte Texte)
 @app.get("/api/i18n/messages")
 def i18n_messages():

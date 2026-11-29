@@ -543,3 +543,12 @@ ERR_EN.update({
     "Zu viele API-Tokens – bitte alte löschen": "Too many API tokens – please delete old ones",
     "Dieses Token gibt es nicht (mehr)": "This token does not exist (any more)",
 })
+
+# ------------------------------------------------------------ 0.47: MCP-Server
+ERR_EN.update({
+    "Origin nicht erlaubt": "Origin not allowed",
+    "API-Token nötig (Authorization: Bearer dk_…)": "API token required (Authorization: Bearer dk_…)",
+    "profile_id fehlt – zuerst list_profiles aufrufen": "profile_id missing – call list_profiles first",
+    "device_id fehlt": "device_id missing",
+    "address fehlt": "address missing",
+})

@@ -351,24 +351,8 @@ async function viewSettings(pidWant = 0) {
   const profiles = pl.profiles || [];
   let last = 0; try { last = +localStorage.getItem('dk_last_profile') || 0; } catch { }
   const pid = [pidWant, last].find(x => x && profiles.some(p => p.id === x)) || (profiles[0] || {}).id || 0;
-  app.innerHTML = `<div class="page settings"><h1>${t('Einstellungen')}</h1><p class="sub">${t('Persönliches (Passwort, zweiter Faktor, Sitzungen, Freigaben) steht unter')} <a href="#/konto">${t('Mein Konto')}</a>.</p>
-    <div class="row between set-group"><h2>${t('Profil-Einstellungen')}</h2>
-      ${profiles.length ? `<label class="row" style="margin:0;gap:8px">${t('Profil')} <select id="setprof" style="width:auto">${profiles.map(p => `<option value="${p.id}" ${p.id === pid ? 'selected' : ''}>${h(p.name)}</option>`).join('')}</select></label>` : ''}</div>
-    ${profiles.length ? `<div class="set-grid"><div id="notifybox"></div><div id="quarbox"></div></div>` : `<p class="muted">${t('Noch kein Profil.')}</p>`}
-    ${u.is_admin ? `
-    <h2 class="set-group">${t('System')}</h2>
-    <div id="updbox"></div>
-    <div class="panel"><h3>${t('Konten')}</h3>
-    <div class="table-wrap"><table><thead><tr><th>${t('E-Mail-Adresse')}</th><th>${t('Rolle')}</th><th>${t('Profile')}</th><th>${t('Letzte Anmeldung')}</th><th></th></tr></thead><tbody>
-      ${ul.users.map(x => `<tr data-uid="${x.id}"><td>${h(x.email)}${x.id === u.id ? ` <span class="muted">(${t('du')})</span>` : ''}</td>
-        <td>${x.is_admin ? `<span class="badge admin">${t('Administrator')}</span>` : `<span class="badge">${t('Benutzer')}</span>`}${x.totp ? ` <span class="badge ok" title="${h(t('Zweiter Faktor eingeschaltet'))}">2FA</span>` : ''}</td>
-        <td class="mono">${x.profiles}</td><td class="mono">${fmtDate(x.last_login)}</td>
-        <td class="act">${x.id !== u.id ? `<button class="sm" data-admin="${x.is_admin ? 0 : 1}">${x.is_admin ? t('Admin entziehen') : t('Zum Admin machen')}</button><button class="sm" data-newpw>${t('Neues Passwort')}</button>${x.totp ? `<button class="sm" data-reset2fa>${t('2FA zurücksetzen')}</button>` : ''}<button class="sm danger" data-deluser>${t('Löschen')}</button>` : ''}</td></tr>`).join('')}
-    </tbody></table></div>
-    <div class="row" style="margin-top:12px"><button class="pri" data-adduser>${t('+ Konto anlegen')}</button>
-      <label class="chk" style="margin:0"><input type="checkbox" id="regopen" ${st.registration_open ? 'checked' : ''}> ${t('Selbstregistrierung erlauben')}</label></div></div>
-
-    <form class="panel" id="smtp"><h3>${t('E-Mail-Versand')}</h3><p class="muted" style="margin-top:0">${t('Für „Passwort vergessen“. Ohne E-Mail-Versand setzt ein Administrator Passwörter in der Benutzerliste oder auf dem Server.')}</p>
+  const pname = (profiles.find(p => p.id === pid) || {}).name || '';
+  const smtpHtml = u.is_admin ? `<form class="panel" id="smtp"><h3>${t('E-Mail-Versand')}</h3><p class="muted" style="margin-top:0">${t('Für Benachrichtigungen per E-Mail und „Passwort vergessen“. Ohne E-Mail-Versand setzt ein Administrator Passwörter in der Benutzerliste oder auf dem Server.')}</p>
       <div class="grid2">
         <div><label>${t('SMTP-Server')}</label><input name="host" value="${h(smtp.host || '')}" placeholder="smtp.example.com"></div>
         <div><label>${t('Port')}</label><input name="port" inputmode="numeric" value="${h(smtp.port || '587')}"></div>
@@ -379,10 +363,38 @@ async function viewSettings(pidWant = 0) {
       </div>
       <label>${t('Adresse der Weboberfläche (für Links in E-Mails, optional)')}</label><input name="app_url" value="${h(smtp.app_url || '')}" placeholder="http://192.168.178.50:8090">
       <div class="row" style="margin-top:14px"><button class="pri">${t('Speichern')}</button><button type="button" data-test ${smtp.host ? '' : 'disabled'}>${t('Testmail an mich senden')}</button></div>
-    </form>
+    </form>` : '';
+  app.innerHTML = `<div class="page settings full"><h1>${t('Einstellungen')}</h1><p class="sub">${t('Persönliches (Passwort, zweiter Faktor, Sitzungen, Freigaben) steht unter')} <a href="#/konto">${t('Mein Konto')}</a>.</p>
+    ${u.is_admin ? `<div id="updbox"></div>` : ''}
+    <div class="row between set-group"><h2>${t('Profil-Einstellungen')}</h2>
+      ${profiles.length ? `<label class="row" style="margin:0;gap:8px">${t('Profil')} <select id="setprof" style="width:auto">${profiles.map(p => `<option value="${p.id}" ${p.id === pid ? 'selected' : ''}>${h(p.name)}</option>`).join('')}</select></label>` : ''}</div>
+    <div class="set-grid set-wide">
+      ${profiles.length || u.is_admin ? `<div class="set-combo-wrap ${u.is_admin && profiles.length ? 'two' : ''}"><div class="panel set-combo"><h3>${u.is_admin ? t('Benachrichtigungen und E-Mail-Versand') : t('Benachrichtigungen')}</h3>
+        <div class="set-combo-in">
+          ${profiles.length ? `<div class="set-half"><div class="set-scope">${t('Profil')}: <b>${h(pname)}</b></div><div id="notifybox"></div></div>` : ''}
+          ${u.is_admin ? `<div class="set-half"><div class="set-scope">${t('System – für alle Profile')}</div>${smtpHtml}</div>` : ''}
+        </div></div></div>` : ''}
+      ${profiles.length ? `<div id="quarbox"></div>` : ''}
+    </div>
+    ${profiles.length ? '' : `<p class="muted">${t('Noch kein Profil.')}</p>`}
+    ${u.is_admin ? `
+    <h2 class="set-group">${t('System')}</h2>
+    <div class="set-grid set-wide">
+    <div class="set-span"><div class="panel"><h3>${t('Konten')}</h3>
+    <div class="table-wrap"><table><thead><tr><th>${t('E-Mail-Adresse')}</th><th>${t('Rolle')}</th><th>${t('Profile')}</th><th>${t('Letzte Anmeldung')}</th><th></th></tr></thead><tbody>
+      ${ul.users.map(x => `<tr data-uid="${x.id}"><td>${h(x.email)}${x.id === u.id ? ` <span class="muted">(${t('du')})</span>` : ''}</td>
+        <td>${x.is_admin ? `<span class="badge admin">${t('Administrator')}</span>` : `<span class="badge">${t('Benutzer')}</span>`}${x.totp ? ` <span class="badge ok" title="${h(t('Zweiter Faktor eingeschaltet'))}">2FA</span>` : ''}</td>
+        <td class="mono">${x.profiles}</td><td class="mono">${fmtDate(x.last_login)}</td>
+        <td class="act">${x.id !== u.id ? `<button class="sm" data-admin="${x.is_admin ? 0 : 1}">${x.is_admin ? t('Admin entziehen') : t('Zum Admin machen')}</button><button class="sm" data-newpw>${t('Neues Passwort')}</button>${x.totp ? `<button class="sm" data-reset2fa>${t('2FA zurücksetzen')}</button>` : ''}<button class="sm danger" data-deluser>${t('Löschen')}</button>` : ''}</td></tr>`).join('')}
+    </tbody></table></div>
+    <div class="row" style="margin-top:12px"><button class="pri" data-adduser>${t('+ Konto anlegen')}</button>
+      <label class="chk" style="margin:0"><input type="checkbox" id="regopen" ${st.registration_open ? 'checked' : ''}> ${t('Selbstregistrierung erlauben')}</label></div></div></div>
+
     <div id="oidcbox"></div>
     <div id="detection"></div>
-    <div id="backup"></div>` : ''}
+    <div id="aibox"></div>
+    <div class="set-span" id="backup"></div>
+    </div>` : ''}
   </div>`;
 
   const sp = $('#setprof', app);
@@ -427,8 +439,7 @@ async function viewSettings(pidWant = 0) {
   };
   await renderDetection($('#detection'));
   $('#detection').classList.add('set-tile');
-  const aiBox = document.createElement('div'); aiBox.id = 'aibox'; $('#detection').after(aiBox);
-  await renderAI(aiBox);
+  await renderAI($('#aibox'));
   await renderBackup($('#backup'));
 }
 

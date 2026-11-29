@@ -875,6 +875,24 @@ label.chk.tg-dev{margin:0;padding:6px 0;border-bottom:1px solid rgba(0,229,255,.
 .who{display:inline-flex;align-items:center;gap:6px;color:var(--dim)!important}
 .who.on,.who:hover{color:var(--cyan)!important}
 @media (max-width:720px){.settings .set-grid{grid-template-columns:1fr}}
+/* Einstellungen über die volle Breite: Kacheln in Spalten; Benachrichtigungen und E-Mail-Versand in einer Kachel, innen getrennt */
+.settings .set-grid.set-wide{grid-template-columns:repeat(auto-fill,minmax(560px,1fr));gap:0 16px}
+.settings .set-grid.set-wide>.set-span,.settings .set-grid.set-wide>.set-combo-wrap.two{grid-column:1/-1}
+@media (min-width:1780px){.settings .set-grid.set-wide>.set-combo-wrap.two{grid-column:span 2}}
+.settings .set-grid.set-wide>div>.panel,.settings .set-grid.set-wide>div>form.panel{height:auto}
+.set-combo{margin-top:16px}
+.set-combo-in{display:grid;grid-template-columns:repeat(auto-fit,minmax(420px,1fr));gap:0}
+.set-half{min-width:0;padding:0 22px}
+.set-half:first-child{padding-left:0}
+.set-half:last-child{padding-right:0}
+.set-half+.set-half{border-left:1px solid var(--line)}
+.set-scope{font:600 11px/1.4 var(--mono);text-transform:uppercase;letter-spacing:.1em;color:var(--mute);margin-bottom:6px}
+.set-scope b{color:var(--cyan)}
+.set-combo .panel{border:0;background:none;box-shadow:none;padding:0;margin:0!important;height:auto!important}
+.set-combo .panel::before,.set-combo .panel::after{display:none}
+.set-combo .panel>h3:first-child{margin:0 0 8px;padding:0;background:none;border:0;box-shadow:none;font-size:15px}
+@media (max-width:1240px){.set-combo-in{grid-template-columns:1fr}.set-half{padding:0}.set-half+.set-half{border-left:0;border-top:1px solid var(--line);margin-top:18px;padding-top:16px}}
+@media (max-width:720px){.settings .set-grid.set-wide{grid-template-columns:1fr}.set-combo-in{grid-template-columns:1fr}}
 
 /* VLAN-Plan: VM/Container mit geplantem VLAN-Wechsel */
 .vp-guest.chg{outline:1px dashed var(--warn);outline-offset:1px}
