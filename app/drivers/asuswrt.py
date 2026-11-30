@@ -32,7 +32,8 @@ UA = "asusrouter--DUTUtil-"
 HOOK = ("get_clientlist();get_cfg_clientlist();nvram_get(productid);nvram_get(firmver);nvram_get(buildno);nvram_get(extendno);"
         "nvram_get(lan_ipaddr);nvram_get(label_mac);nvram_get(webs_state_flag);nvram_get(webs_state_info)")
 GUEST_BAND = {0: "2,4 GHz", 1: "5 GHz", 2: "5 GHz-2 / 6 GHz", 3: "6 GHz"}
-GUEST_HOOK = "".join(f";nvram_get(wl{u}.{i}_bss_enabled);nvram_get(wl{u}.{i}_ssid)" for u in range(4) for i in (1, 2, 3)) + ";nvram_get(sdn_rl)"
+GUEST_HOOK = "".join(f";nvram_get(wl{u}.{i}_bss_enabled);nvram_get(wl{u}.{i}_ssid);nvram_get(wl{u}.{i}_lanaccess)"
+                     for u in range(4) for i in (1, 2, 3)) + ";nvram_get(sdn_rl)"
 BANDS = {"0": ("lan", ""), "1": ("wlan", "2,4 GHz"), "2": ("wlan", "5 GHz"), "3": ("wlan", "5 GHz (2)"), "4": ("wlan", "6 GHz")}
 
 
@@ -162,14 +163,16 @@ def canonical(data):
 
 # ------------------------------------------------------------ Gastnetze und Aktionen
 def guests(data):
-    """Klassische Gastnetze aus appGet -> [dict(unit, idx, band, ssid, enabled)] und ob „Gastnetz Pro“ (SDN) aktiv ist."""
+    """Klassische Gastnetze aus appGet -> [dict(unit, idx, band, ssid, enabled, lanaccess)] und ob „Gastnetz Pro“ (SDN) aktiv ist."""
     out = []
     for u in range(4):
         for i in (1, 2, 3):
             ssid = str(data.get(f"wl{u}.{i}_ssid") or "")
             en = str(data.get(f"wl{u}.{i}_bss_enabled") or "")
             if ssid and en in ("0", "1"):
-                out.append(dict(unit=u, idx=i, band=GUEST_BAND[u], ssid=ssid, enabled=en == "1"))
+                lan = str(data.get(f"wl{u}.{i}_lanaccess") or "").lower()  # „Zugriff auf Intranet“ (für den Sicherheits-Check)
+                out.append(dict(unit=u, idx=i, band=GUEST_BAND[u], ssid=ssid, enabled=en == "1",
+                                lanaccess=True if lan == "on" else False if lan == "off" else None))
     sdn = str(data.get("sdn_rl") or "").strip()
     # sdn_rl gibt es bei Firmware mit SDN; mehr als der Standardeintrag (Hauptnetz) heißt: Gastnetze laufen über SDN
     return out, sdn.count("<") > 1

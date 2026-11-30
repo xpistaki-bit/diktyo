@@ -4,7 +4,7 @@
 const NOTIFY_KIND = {
   device_offline: 'Gerät offline', device_online: 'Gerät wieder online', new_device: 'Neues Gerät', quarantined: 'Quarantäne',
   firmware_update: 'Firmware-Update', action_undo_failed: 'Zurückschalten fehlgeschlagen', schedule_failed: 'Zeitplan fehlgeschlagen',
-  speed_slow: 'Internet langsam', backup_failed: 'Konfigurations-Backup fehlgeschlagen', integration_failed: 'Integration gestört', line_degraded: 'Leitung verschlechtert (DSL/Kabel)', port_forward_new: 'Neue Portfreigabe (auch UPnP)',
+  speed_slow: 'Internet langsam', backup_failed: 'Konfigurations-Backup fehlgeschlagen', integration_failed: 'Integration gestört', line_degraded: 'Leitung verschlechtert (DSL/Kabel)', port_forward_new: 'Neue Portfreigabe (auch UPnP)', security_finding: 'Sicherheits-Check: neuer Befund (hoch/mittel)', ip_conflict: 'IP-Konflikt (doppelte IP-Adresse)', mac_conflict: 'Doppelte MAC-Adresse',
   watch_change: 'Wachliste: Ausfall oder Änderung',
 };
 
@@ -14,7 +14,7 @@ async function notifySettings(ctx, el) {
   try { r = await api('GET', P); } catch (e) { el.innerHTML = `<p class="errtxt">${h(e.message)}</p>`; return; }
   const s = r.settings, dis = ctx.canEdit ? '' : 'disabled';
   el.innerHTML = `<form class="panel" id="notifyform"><h3>${t('Benachrichtigungen')}</h3>
-    <p class="muted small" style="margin-top:0">${t('Meldet Ereignisse dieses Profils per E-Mail oder ntfy (Push aufs Handy) – zusätzlich zu Home Assistant. Mehrere Ereignisse werden höchstens einmal pro Minute zu einer Nachricht gebündelt.')}</p>
+    <p class="muted small" style="margin-top:0">${t('Meldet Ereignisse dieses Profils per E-Mail, ntfy (Push aufs Handy) oder Webhook – zusätzlich zu Home Assistant. Mehrere Ereignisse werden höchstens einmal pro Minute zu einer Nachricht gebündelt.')}</p>
     ${r.last_error ? `<p class="errtxt small">${t('Letzter Versand')}: ${h(ts(r.last_error))}</p>` : r.last_sent ? `<p class="muted small">${t('Zuletzt verschickt {d}', { d: h(fmtDate(new Date(r.last_sent * 1000).toISOString())) })}</p>` : ''}
     <div class="grid2">
       <div><label class="chk"><input type="checkbox" name="email" ${s.email ? 'checked' : ''} ${dis}> <b>${t('E-Mail')}</b></label>
@@ -26,6 +26,10 @@ async function notifySettings(ctx, el) {
         <label>${t('Zugangstoken (optional, bei geschütztem Thema)')}</label><input name="ntfy_token" type="password" autocomplete="off" value="${h(s.ntfy_token)}" ${dis}>
         <small class="muted">${t('In der ntfy-App das gleiche Thema abonnieren. Bei ntfy.sh kann jeder ein Thema lesen, der den Namen kennt – einen schwer erratbaren Namen wählen oder einen eigenen ntfy-Server nutzen.')}</small></div>
     </div>
+    <div class="nt-webhook"><label class="chk"><input type="checkbox" name="webhook" ${s.webhook ? 'checked' : ''} ${dis}> <b>Webhook</b></label>
+      <div class="grid2"><div><label>${t('Adresse')}</label><input name="webhook_url" value="${h(s.webhook_url)}" placeholder="http://homeassistant.local:8123/api/webhook/diktyo" ${dis}></div>
+        <div><label>${t('Geheimnis für die Signatur (optional)')}</label><input name="webhook_secret" type="password" autocomplete="off" value="${h(s.webhook_secret)}" ${dis}></div></div>
+      <small class="muted">${t('díktyo schickt die Meldungen als JSON per POST – z. B. an Home Assistant (Automation mit Webhook-Auslöser), n8n oder Node-RED. Mit Geheimnis trägt jede Nachricht die Kopfzeile X-Diktyo-Signature (HMAC-SHA256 des Inhalts).')}</small></div>
     <label>${t('Melden bei')}</label>
     <div class="kinds">${r.kinds.map(k => `<label class="chk"><input type="checkbox" name="k_${k}" ${s.kinds.includes(k) ? 'checked' : ''} ${dis}> ${t(NOTIFY_KIND[k] || k)}</label>`).join('')}</div>
     <label class="chk"><input type="checkbox" name="only_infra_offline" ${s.only_infra_offline ? 'checked' : ''} ${dis}> ${t('offline/online nur für Infrastruktur (Router, Switches, Access Points, Server, NAS)')}</label>
@@ -35,7 +39,8 @@ async function notifySettings(ctx, el) {
   const f = $('#notifyform', el);
   const collect = () => {
     const v = fd(f);
-    return { email: !!v.email, ntfy: !!v.ntfy, email_to: v.email_to, ntfy_url: v.ntfy_url, ntfy_topic: v.ntfy_topic, ntfy_token: v.ntfy_token, lang: v.lang,
+    return { email: !!v.email, ntfy: !!v.ntfy, webhook: !!v.webhook, email_to: v.email_to, ntfy_url: v.ntfy_url, ntfy_topic: v.ntfy_topic, ntfy_token: v.ntfy_token,
+      webhook_url: v.webhook_url, webhook_secret: v.webhook_secret, lang: v.lang,
       only_infra_offline: !!v.only_infra_offline, kinds: r.kinds.filter(k => v[`k_${k}`]) };
   };
   f.onsubmit = async ev => {
@@ -45,11 +50,11 @@ async function notifySettings(ctx, el) {
   const tb = $('[data-ntest]', f);
   if (tb) tb.onclick = async () => {
     const v = collect();
-    if (!v.email && !v.ntfy) return toast(t('Bitte E-Mail oder ntfy einschalten'), true);
+    if (!v.email && !v.ntfy && !v.webhook) return toast(t('Bitte E-Mail, ntfy oder Webhook einschalten'), true);
     tb.disabled = true; $('#ntestres', f).textContent = t('sende …'); $('#ntestres', f).className = 'small muted';
     try {
       const res = await api('POST', `${P}/test`, v);
-      const parts = Object.entries(res).map(([k, x]) => `${k === 'email' ? t('E-Mail') : 'ntfy'}: ${x === 'ok' ? '✓' : '✗ ' + x}`);
+      const parts = Object.entries(res).map(([k, x]) => `${k === 'email' ? t('E-Mail') : k === 'webhook' ? 'Webhook' : 'ntfy'}: ${x === 'ok' ? '✓' : '✗ ' + ts(x)}`);
       $('#ntestres', f).textContent = parts.join(' · ');
       $('#ntestres', f).className = Object.values(res).every(x => x === 'ok') ? 'small okc' : 'small errtxt';
     } catch (e) { $('#ntestres', f).textContent = '✗ ' + e.message; $('#ntestres', f).className = 'small errtxt'; }

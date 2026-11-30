@@ -179,6 +179,8 @@ def conflicts(c, pid):
         for sb, nb in nets[i + 1:]:
             if na.version == nb.version and na.overlaps(nb):
                 out.append(dict(level="warn", code="overlap", a=str(na), b=str(nb)))
+    from . import addrconflict
+    out += addrconflict.live(c, pid)  # gerade im Netz beobachtet: eine IP mit mehreren MACs bzw. eine MAC mit mehreren IPs
     order = {"err": 0, "warn": 1}
     acked = set(json.loads(c.execute("SELECT settings FROM profiles WHERE id=?", (pid,)).fetchone()["settings"] or "{}").get("ack_hints", []))
     for x in out:

@@ -111,8 +111,8 @@ def test_guest_and_reboot_actions(monkeypatch):
     s = integrations.poll(iid)
     with db() as c:
         st = json.loads(c.execute("SELECT state FROM integrations WHERE id=?", (iid,)).fetchone()["state"])
-        assert st["result"]["guest"] == [dict(unit=0, idx=1, band="2,4 GHz", ssid="Gast", enabled=False),
-                                         dict(unit=1, idx=1, band="5 GHz", ssid="Gast-5G", enabled=True)] and st["result"]["sdn"] is False
+        assert st["result"]["guest"] == [dict(unit=0, idx=1, band="2,4 GHz", ssid="Gast", enabled=False, lanaccess=None),
+                                         dict(unit=1, idx=1, band="5 GHz", ssid="Gast-5G", enabled=True, lanaccess=None)] and st["result"]["sdn"] is False
         acts = {a["label"]: a for a in actions.available(c, pid, s["device_id"])}
     assert set(acts) >= {"Gastnetz „Gast“ (2,4 GHz) einschalten", "Gastnetz „Gast-5G“ (5 GHz) ausschalten", "ASUS-Router neu starten"}
     assert acts["Gastnetz „Gast-5G“ (5 GHz) ausschalten"]["danger"] and acts["Gastnetz „Gast-5G“ (5 GHz) ausschalten"]["undo"]

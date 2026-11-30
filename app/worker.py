@@ -137,6 +137,18 @@ def poller():
             for iid in cfg_due:
                 res = configbackup.run(iid)
                 log(f"Konfigurations-Backup Integration {iid}: {res['status']} {res.get('message', '')}".strip())
+            if t - last_sync.get("addr", 0) >= 60:  # doppelte IP-/MAC-Adressen melden
+                last_sync["addr"] = t
+                try:
+                    from . import addrconflict
+                    with db() as c:
+                        for p in profiles:
+                            addrconflict.process(c, p["id"], p["name"])
+                        if t - last_sync.get("addr_prune", 0) >= 3600:
+                            last_sync["addr_prune"] = t
+                            addrconflict.prune(c)
+                except Exception as ex:  # noqa: BLE001
+                    log(f"Adresskonflikte: {type(ex).__name__}: {ex}")
             try:
                 from . import notify
                 for p in profiles:
@@ -154,6 +166,11 @@ def poller():
                 if n:
                     log(f"{n} alte Messwerte gelöscht")
                 last_prune = t
+                try:  # Sicherheits-Check: Tagespunktzahl und Meldung neuer Befunde
+                    from . import seccheck
+                    seccheck.run_all(log)
+                except Exception as ex:  # noqa: BLE001
+                    log("Sicherheits-Check:", ex)
                 try:  # neue Version auf GitHub? (höchstens alle 12 Stunden, Ergebnis für die Oberfläche)
                     from . import selfupdate
                     r = {}

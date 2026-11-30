@@ -209,7 +209,8 @@ def stats(pid: int, user=Depends(require_user)):
     k = d["counts"]
     return dict(profile=p["name"], devices=k["devices"], online=k["online"], offline=k["offline"], inbox=k["inbox"],
                 firmware_updates=k["firmware"], port_forwards_new=k["portfw_new"], quarantine=k["quarantine"],
-                availability=k["availability"], integrations_failing=len(d["broken"]), version=VERSION)
+                availability=k["availability"], integrations_failing=len(d["broken"]),
+                security_score=(k.get("security") or {}).get("score"), security_high=(k.get("security") or {}).get("high"), version=VERSION)
 
 
 @router.get("/dashboard/layout")

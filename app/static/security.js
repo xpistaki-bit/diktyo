@@ -1,0 +1,78 @@
+'use strict';
+/* Sicherheits-Check: Punktzahl, Prüfungen, Befunde (quittierbar), Verlauf, PDF. díktyo ändert nichts an den Geräten. */
+
+const SEC_SEV = { high: 'hoch', medium: 'mittel', low: 'niedrig' };
+
+function secRing(score, size = 132) {
+  const r = 26, c = 2 * Math.PI * r, f = Math.max(0, Math.min(1, score / 100));
+  const cls = score >= 75 ? 'ok' : score >= 50 ? 'warn' : 'bad';
+  return `<div class="ring sec-ring ${cls}" style="--s:${size}px"><svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="${r}" class="r-track"/>
+      <circle cx="32" cy="32" r="${r}" class="r-val" stroke-dasharray="${(c * f).toFixed(1)} ${c.toFixed(1)}" transform="rotate(-90 32 32)"/></svg>
+    <span><b>${score}</b><i>/100</i></span></div>`;
+}
+
+/* Verlauf der Tagespunktzahl als schlichte Linie */
+function secHistory(hist) {
+  if (hist.length < 2) return `<p class="muted small">${t('Der Verlauf füllt sich mit jedem Tag – díktyo prüft stündlich und merkt sich die Punktzahl je Tag.')}</p>`;
+  const W = 600, H = 120, n = hist.length;
+  const x = i => 30 + (W - 40) * i / (n - 1), y = v => 8 + (H - 30) * (1 - v / 100);
+  const pts = hist.map((p, i) => `${x(i).toFixed(1)},${y(p.score).toFixed(1)}`).join(' ');
+  const grid = [0, 50, 75, 100].map(v => `<line x1="30" x2="${W - 10}" y1="${y(v)}" y2="${y(v)}" class="hb-grid"/><text x="24" y="${y(v) + 3}" text-anchor="end" class="sec-ax">${v}</text>`).join('');
+  const day = d => fmtDate(d + 'T12:00:00').split(',')[0];
+  return `<svg viewBox="0 0 ${W} ${H}" class="sec-hist" preserveAspectRatio="none" role="img" aria-label="${h(t('Verlauf der Punktzahl'))}">${grid}
+    <polyline points="${pts}" class="sec-line"/>${hist.map((p, i) => `<circle cx="${x(i).toFixed(1)}" cy="${y(p.score).toFixed(1)}" r="2.6" class="sec-dot"><title>${h(day(p.day))}: ${p.score}</title></circle>`).join('')}
+    <text x="30" y="${H - 4}" class="sec-ax">${h(day(hist[0].day))}</text><text x="${W - 10}" y="${H - 4}" text-anchor="end" class="sec-ax">${h(day(hist[n - 1].day))}</text></svg>`;
+}
+
+async function tabSecurity(ctx) {
+  await meta(ctx.pid);  // Gerätetypen für den Gerätedialog
+  const P = `/api/profiles/${ctx.pid}/security`;
+  let r = await api('GET', P);
+  const L = o => o ? (LANG === 'en' ? o.en : o.de) : '';
+  const devs = f => f.devices.length ? `<div class="sec-devs">${f.devices.slice(0, 12).map(d => `<a href="#" data-dev="${d.id}">${h(d.name)}</a>`).join('')}${f.devices.length > 12 ? `<span class="muted">+${f.devices.length - 12}</span>` : ''}</div>` : '';
+
+  function draw() {
+    const k = r.counts;
+    const checks = r.checks.map(x => `<div class="sec-chk ${x.status}" title="${h(L(x.reason) || '')}">
+        <b>${x.status === 'ok' ? '✓' : x.status === 'skipped' ? '–' : '!'}</b><span>${h(L(x.name))}</span>
+        <em>${x.status === 'ok' ? t('in Ordnung') : x.status === 'skipped' ? t('nicht prüfbar') : `${x.findings} · −${x.deduction}`}</em>
+        ${x.status === 'skipped' ? `<small>${h(L(x.reason))}</small>` : ''}</div>`).join('');
+    const finding = f => `<div class="sec-f ${f.sev}" data-key="${h(f.key)}">
+        <div class="sec-f-h"><span class="badge ${f.sev === 'high' ? 'risk' : f.sev === 'medium' ? 'warn' : ''}">${t(SEC_SEV[f.sev])}</span><b>${h(L(f.title))}</b></div>
+        <p class="small">${h(L(f.text))}</p>${devs(f)}
+        ${ctx.canEdit ? `<div class="row"><button type="button" class="sm" data-ack>${t('Bewusst so – quittieren')}</button></div>` : ''}</div>`;
+    ctx.el.innerHTML = `<div class="sec-grid">
+      <div class="panel sec-score"><div class="hud-h"><h3>${t('Sicherheits-Check')}</h3>
+          <a class="btn sm" href="${P}.pdf?lang=${LANG}">${t('PDF')}</a></div>
+        <div class="sec-top">${secRing(r.score)}
+          <div><div class="sec-grade">${h(L(r.grade))}</div>
+            <div class="kv small"><span>${t('hoch')}: <b>${k.high}</b></span><span>${t('mittel')}: <b>${k.medium}</b></span><span>${t('niedrig')}: <b>${k.low}</b></span>
+              <span>${t('quittiert')}: <b>${r.accepted.length}</b></span></div>
+            <p class="muted small">${t('Geprüft wird, was díktyo ohnehin über dein Netz weiß – aus Netzscan, Integrationen und Portfreigaben. Jeder offene Befund kostet Punkte (hoch 15, mittel 7, niedrig 3, je Prüfung höchstens 30). Was bewusst so ist, quittierst du – dann zählt es nicht mehr. díktyo ändert nichts an den Geräten.')}</p></div></div>
+        <h4>${t('Verlauf')}</h4>${secHistory(r.history || [])}</div>
+      <div class="panel"><div class="hud-h"><h3>${t('Prüfungen')}</h3></div><div class="sec-chks">${checks}</div></div>
+    </div>
+    <div class="panel" style="margin-top:16px"><div class="hud-h"><h3>${t('Befunde')}</h3>${r.findings.length ? `<span class="hint">${r.findings.length}</span>` : ''}</div>
+      ${r.findings.length ? `<div class="sec-list">${r.findings.map(finding).join('')}</div>` : `<div class="allok"><b>✓</b>${t('Keine offenen Befunde.')}</div>`}
+      ${r.accepted.length ? `<details class="sec-acc"><summary>${t('Quittiert (bewusst so)')} · ${r.accepted.length}</summary>
+        <div class="table-wrap"><table class="compact"><tbody>${r.accepted.map(f => `<tr data-key="${h(f.key)}"><td><span class="badge">${t(SEC_SEV[f.sev])}</span></td>
+          <td>${h(L(f.title))}${f.ack.note ? `<div class="muted small">${h(f.ack.note)}</div>` : ''}</td><td class="mono small">${h(fmtDate(new Date(f.ack.ts * 1000).toISOString()))}</td>
+          <td class="act">${ctx.canEdit ? `<button type="button" class="sm" data-unack>${t('wieder einblenden')}</button>` : ''}</td></tr>`).join('')}</tbody></table></div></details>` : ''}
+    </div>`;
+    $$('[data-dev]', ctx.el).forEach(a => a.onclick = ev => { ev.preventDefault(); deviceDialog(ctx, +a.dataset.dev); });
+    $$('[data-ack]', ctx.el).forEach(b => b.onclick = async () => {
+      const key = b.closest('[data-key]').dataset.key, f = r.findings.find(x => x.key === key);
+      const res = await dialog(t('Befund quittieren'), `<p><b>${h(L(f.title))}</b></p>
+        <p class="muted small">${t('Quittierte Befunde zählen nicht mehr zur Punktzahl und erscheinen unter „Quittiert“. Sie lassen sich jederzeit wieder einblenden.')}</p>
+        <label>${t('Notiz (warum ist das so in Ordnung?)')}</label><input name="note" maxlength="300" placeholder="${h(t('z. B. „Nur per VPN erreichbar“'))}">`, {
+        ok: t('Quittieren'), onOk: fm => api('POST', `${P}/ack`, { key, note: fd(fm).note }),
+      });
+      if (res) { r = res; draw(); }
+    });
+    $$('[data-unack]', ctx.el).forEach(b => b.onclick = async () => {
+      try { r = await api('POST', `${P}/unack`, { key: b.closest('[data-key]').dataset.key }); draw(); } catch (e) { toast(e.message, true); }
+    });
+  }
+  draw();
+}
+window.INV.sicherheit = tabSecurity;

@@ -49,6 +49,10 @@ function issuesPanel(r, pid) {
     ...r.firmware.map(x => `<li class="warn"><span class="ic">⬆</span><span>${devLink(x.id, x.name)}: ${t('Firmware {a} → {b}', { a: h(x.installed || '?'), b: h(x.latest || t('neue Version')) })}</span></li>`),
     ...(c.inbox ? [`<li class="info"><span class="ic">✚</span><a href="#/p/${pid}/posteingang">${c.inbox === 1 ? t('1 neues Gerät im Posteingang') : t('{n} neue Geräte im Posteingang', { n: c.inbox })}</a></li>`] : []),
     ...(r.speed?.slow ? [`<li class="warn"><span class="ic">⇣</span><span>${t('Internet langsam: zuletzt ↓ {d}, Leitung ↓ {l}', { d: fmtMbit(r.speed.last.down_bps), l: fmtMbit(r.speed.line_down) })}</span></li>`] : []),
+    ...(r.addr || []).map(x => `<li class="bad"><span class="ic">⇆</span><a href="#/p/${pid}/ipam">${x.code === 'live_ip' ? t('IP-Konflikt {ip}: {d}', { ip: h(x.ip), d: x.parties.map(p => h(p.device || p.mac)).join(' ↔ ') })
+      : x.code === 'live_mac' ? t('MAC {mac} mit mehreren IPs: {ips}', { mac: h(x.mac), ips: h(x.ips.join(', ')) })
+      : x.code === 'dup_ip' ? t('IP {ip} doppelt eingetragen: {d}', { ip: h(x.ip), d: x.devices.map(h).join(', ') }) : t('MAC {mac} doppelt eingetragen: {d}', { mac: h(x.mac), d: x.devices.map(h).join(', ') })}</a></li>`),
+    ...(c.security?.high ? [`<li class="bad"><span class="ic">⛨</span><a href="#/p/${pid}/sicherheit">${t('Sicherheits-Check: {n} wichtige Befunde (Punktzahl {s})', { n: c.security.high, s: c.security.score })}</a></li>`] : []),
     ...(c.portfw_new ? [`<li class="warn"><span class="ic">⇄</span><a href="#/p/${pid}/portfreigaben">${c.portfw_new === 1 ? t('1 neue Portfreigabe') : t('{n} neue Portfreigaben', { n: c.portfw_new })}</a></li>`] : []),
     ...(c.quarantine ? [`<li class="warn"><span class="ic">⛔</span><a href="#/einstellungen/${pid}">${t('{n} in Quarantäne', { n: c.quarantine })}</a></li>`] : []),
   ];

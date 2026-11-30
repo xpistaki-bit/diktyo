@@ -370,6 +370,8 @@ function conflictText(c) {
   switch (c.code) {
     case 'dup_ip': return t('IP {ip} ist mehrfach vergeben: {d}', { ip: h(c.ip), d: devs });
     case 'dup_mac': return t('MAC {mac} ist mehrfach eingetragen: {d}', { mac: h(c.mac), d: devs });
+    case 'live_ip': return t('IP-Konflikt im Netz: {ip} wird gerade von mehreren Geräten benutzt – {d}', { ip: h(c.ip), d: c.parties.map(p => `${h(p.device || '?')} (${h(p.mac)})`).join(' ↔ ') });
+    case 'live_mac': return t('MAC {mac} ({d}) ist gerade mit mehreren IPs im selben Netz aktiv: {ips} – geklonte VM oder Gerät?', { mac: h(c.mac), d: h(c.device || '?'), ips: h(c.ips.join(', ')) });
     case 'in_dhcp': return t('{d}: statische IP {ip} liegt im DHCP-Bereich von {s}', { d: h(c.device), ip: h(c.ip), s: h(c.subnet) });
     case 'outside': return t('{d}: IP {ip} liegt in keinem eingetragenen Subnetz', { d: h(c.device), ip: h(c.ip) });
     case 'overlap': return t('Subnetze überschneiden sich: {a} und {b}', { a: h(c.a), b: h(c.b) });

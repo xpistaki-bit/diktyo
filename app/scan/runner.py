@@ -270,6 +270,8 @@ def merge(c, pid, job_id, hosts, probed=(), source="scan", record=True):
             stats["new"] += 1
             event(c, pid, "new_device", did, name=body["name"], ip=h["ip"], mac=h["mac"], label=idt.get("label", ""), source=source)
         seen.add(did)
+        from .. import addrconflict
+        addrconflict.claim(c, pid, h["ip"], h["mac"], source, did)
         if record:
             c.execute("INSERT INTO observations(profile_id, job_id, device_id, ip, mac, data, seen) VALUES(?,?,?,?,?,?,?)",
                       (pid, job_id, did, h["ip"], h["mac"], discover.dumps({k: v for k, v in h.items() if k != "ident"}), ts))

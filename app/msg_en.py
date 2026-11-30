@@ -552,3 +552,16 @@ ERR_EN.update({
     "device_id fehlt": "device_id missing",
     "address fehlt": "address missing",
 })
+
+# ------------------------------------------------------------ 0.48: Sicherheits-Check
+ERR_EN.update({
+    "Diesen Befund gibt es nicht (mehr)": "This finding does not exist (any more)",
+})
+
+# ------------------------------------------------------------ 0.49: Webhook, Adresskonflikte
+ERR_EN.update({
+    "Webhook-Adresse bitte mit http:// oder https:// angeben": "Please enter the webhook address with http:// or https://",
+    "Webhook-Adresse fehlt": "Webhook address missing",
+})
+ERR_EN_PREFIX["Webhook nicht erreichbar: "] = "Webhook not reachable: "
+ERR_EN_RE.append((r"^Webhook meldet HTTP (\d+): (.*)$", r"Webhook returns HTTP \1: \2"))

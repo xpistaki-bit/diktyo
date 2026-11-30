@@ -506,6 +506,30 @@ MIGRATIONS = [
         last_ip TEXT NOT NULL DEFAULT '');
     CREATE INDEX api_tokens_user ON api_tokens(user_id);
     """,
+    # Sicherheits-Check: Punktzahl je Tag (Verlauf über Monate)
+    """
+    CREATE TABLE security_scores(
+        profile_id INTEGER NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+        day TEXT NOT NULL,
+        score INTEGER NOT NULL,
+        high INTEGER NOT NULL DEFAULT 0,
+        medium INTEGER NOT NULL DEFAULT 0,
+        low INTEGER NOT NULL DEFAULT 0,
+        PRIMARY KEY(profile_id, day));
+    """,
+    # Doppelte IP-/MAC-Adressen live erkennen: wer hat welche IP gerade beansprucht (Netzscan, Router-Listen)
+    """
+    CREATE TABLE ip_claims(
+        profile_id INTEGER NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+        ip TEXT NOT NULL,
+        mac TEXT NOT NULL,
+        source TEXT NOT NULL DEFAULT '',
+        device_id INTEGER REFERENCES devices(id) ON DELETE SET NULL,
+        first_seen REAL NOT NULL,
+        last_seen REAL NOT NULL,
+        PRIMARY KEY(profile_id, ip, mac));
+    CREATE INDEX ip_claims_seen ON ip_claims(profile_id, last_seen);
+    """,
 ]
 
 

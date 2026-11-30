@@ -11,7 +11,7 @@ in German and English.
 
 [![Topology with live throughput](docs/img/start/en-08-topology.webp)](docs/GETTING-STARTED.md)
 
-> **Status: v0.47 – MVP (M0–M6) complete, phase 2 in progress.** German step-by-step guide:
+> **Status: v0.48 – MVP (M0–M6) complete, phase 2 in progress.** German step-by-step guide:
 > [docs/ANLEITUNG.de.md](docs/ANLEITUNG.de.md). Plan, add-ons and improvements: [docs/ROADMAP.de.md](docs/ROADMAP.de.md).
 
 ## Installation
@@ -319,6 +319,10 @@ The tab **Integrations** connects devices that díktyo queries directly (read-on
   gethomepage – read-only or read/write, optionally limited to one profile, with expiry and "last used"; never more rights
   than the account, and account/admin areas stay browser-only. Swagger UI at `/api/docs`, OpenAPI at `/openapi.json`,
   flat key figures per profile at `/api/profiles/{id}/stats`.
+- **Security check** (tab *Security*): a 0–100 score from what díktyo already knows – risky services reachable from the
+  internet or open in the LAN (Telnet, FTP, SMB on IoT, Docker API …), pending firmware updates, IoT devices and cameras in
+  the same network as PCs and NAS, guest networks with LAN access, unknown devices, accounts without 2FA. Findings can be
+  acknowledged with a note, the score is kept per day, new findings trigger a notification, PDF report included.
 - **MCP server for AI assistants** at `/mcp` (Streamable HTTP, read-only, authenticated with an API token): Claude Code,
   Claude Desktop, LM Studio and other MCP clients can answer questions like "which devices are offline?", "who has
   192.168.1.40?" or "which port forwards are risky?" straight from díktyo.

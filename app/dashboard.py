@@ -125,10 +125,22 @@ def build(c, pid):
         layout=dashlayout.get(c, pid),
         counts=dict(devices=len(confirmed), online=sum(1 for d in confirmed if d["online"] == 1), offline=len(offline),
                     inbox=sum(1 for d in devs if d["status"] == "discovered"), firmware=len(fw_up), quarantine=quarantine, portfw_new=pf_new,
+                    security=_security(c, pid),
                     availability=round(sum(avail) / len(avail), 2) if avail else None),
         wan=wan, speed=speed, dns=dns, top_today=top_today, top_now=top_now, offline=offline[:12], firmware=fw_up[:12], broken=broken, line=line_hints[:6], failed=failed[:10], ports=ports, infra=infra[:16],
-        rtt=rtt_keys, recent=[x for x in changes.timeline(c, pid, limit=12) if x["cat"] in ("change", "action", "quarantine")][:8],
+        rtt=rtt_keys, addr=_addr(c, pid), recent=[x for x in changes.timeline(c, pid, limit=12) if x["cat"] in ("change", "action", "quarantine")][:8],
         summary=changes.summary(c, pid), watch=watch.state(c, pid))
+
+
+def _addr(c, pid):
+    from . import addrconflict
+    return [{k: x.get(k) for k in ("code", "ip", "mac", "ips", "devices", "parties", "device_id")} for x in addrconflict.current(c, pid)][:6]
+
+
+def _security(c, pid):
+    """Letzte gespeicherte Punktzahl des Sicherheits-Checks (der Hintergrunddienst prüft stündlich) – ohne neu zu prüfen."""
+    r = c.execute("SELECT score, high, medium, low FROM security_scores WHERE profile_id=? ORDER BY day DESC LIMIT 1", (pid,)).fetchone()
+    return dict(r) if r else None
 
 
 def _port_peer(c, did, port_no):

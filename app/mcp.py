@@ -59,6 +59,11 @@ TOOLS = [
     dict(name="port_forwards", title="Port forwards",
          description="Port forwards and UPnP mappings the routers expose to the internet, with target device, risky services and new ones.",
          inputSchema={"type": "object", "properties": dict(PID), "required": ["profile_id"]}),
+    dict(name="security_check", title="Security check",
+         description="Security score (0–100) with open findings (risky services reachable from the internet or in the LAN, firmware updates, "
+                     "IoT/cameras not separated from PCs and NAS, guest network with LAN access, unknown devices, accounts without 2FA), "
+                     "checks that could not run and findings the user acknowledged as intentional.",
+         inputSchema={"type": "object", "properties": dict(PID), "required": ["profile_id"]}),
 ]
 for _t in TOOLS:
     _t["annotations"] = {"readOnlyHint": True, "openWorldHint": False}
@@ -264,6 +269,21 @@ def t_port_forwards(user, args):
                                                  kind=x["kind"] or None, enabled=x["enabled"], new=x["new"] or None, note=x["note"] or None,
                                                  risky=_risky(x["ext"]) or None, source=x["source"]).items() if v is not None}
                           for x in st["items"]])
+
+
+def t_security_check(user, args):
+    from . import seccheck
+    from .auth import profile_access
+    pid = _pid(user, args)
+    lang = "en" if user.get("lang") == "en" else "de"
+    with db() as c:
+        profile_access(c, user, pid)
+        res = seccheck.evaluate(c, pid)
+    return dict(score=res["score"], grade=res["grade"][lang], counts=res["counts"],
+                findings=[dict(severity=f["sev"], title=f["title"][lang], details=f["text"][lang], devices=[d["name"] for d in f["devices"]][:20] or None)
+                          for f in res["findings"]],
+                not_checkable=[dict(check=x["name"][lang], reason=x["reason"][lang]) for x in res["checks"] if x["status"] == "skipped"],
+                acknowledged=[dict(title=f["title"][lang], note=f["ack"].get("note") or None) for f in res["accepted"]])
 
 
 HANDLERS = {t["name"]: globals()[f"t_{t['name']}"] for t in TOOLS}

@@ -635,6 +635,36 @@ Kameras …). díktyo liest nur, am Router ändert sich nichts.
 - Kann eine Quelle ihre Liste nicht lesen (fehlendes Benutzerrecht, Box ohne diese TR-064-Abfrage), steht der Grund oben im
   Reiter. Nach dem Ändern der Rechte dauert es bis zu 5 Minuten, bis díktyo es erneut versucht.
 
+### Sicherheits-Check
+
+Der Reiter **Sicherheit** bewertet das Netz mit einer **Punktzahl von 0 bis 100** – aus dem, was díktyo ohnehin weiß
+(Netzscan, Dienste-Scan, Integrationen, Portfreigaben). díktyo ändert dabei nichts an den Geräten.
+
+| Prüfung | Was zählt als Befund | Stufe |
+|---|---|---|
+| Aus dem Internet erreichbar | Portfreigabe auf SSH, Telnet, RDP, SMB, VNC, Datenbanken, Proxmox, Home Assistant …; UPnP-Freigaben | hoch; UPnP niedrig |
+| Riskante Dienste im Heimnetz | offene Ports aus Netzscan bzw. Dienste-Scan: Telnet, Docker-API ohne TLS (hoch), FTP, Redis, MongoDB u. Ä. (mittel), SMB auf IoT-Geräten, Druckern und unbekannten Geräten (mittel), RDP/VNC (niedrig) | hoch bis niedrig |
+| Firmware | ein Gerät meldet über seine Integration ein Firmware-Update | mittel |
+| Netztrennung | IoT-Geräte (Steckdosen, Lampen, Sensoren, Lautsprecher, TV …) im selben Netz wie PCs, NAS und Server – mit Kameras oder Türklingeln hoch | mittel/hoch |
+| Gastnetz | ASUS: Gastnetz mit „Zugriff auf Intranet“ (der FRITZ!Box-Gastzugang ist immer getrennt) | hoch |
+| Unbekannte Geräte | bestätigte Geräte ohne Gerätetyp; Geräte, die seit über 7 Tagen unbearbeitet im Posteingang stehen | niedrig |
+| Zugänge zu díktyo | Mitglieder mit Schreibrechten ohne zweiten Faktor (niedrig); offene Selbstregistrierung (mittel) | niedrig/mittel |
+
+- **Punktzahl:** Jeder offene Befund kostet Punkte (hoch 15, mittel 7, niedrig 3), je Prüfung höchstens 30. Ab 90 *sehr gut*,
+  ab 75 *gut*, ab 50 *mittel*, darunter *schwach*.
+- **Netztrennung:** díktyo erkennt ein IoT-, Kamera- oder Gastnetz am **Namen des Subnetzes oder VLANs** im IPAM (z. B. „IoT“,
+  „Smart Home“, „Kameras“, „Gast“). Geräte in einem solchen Netz zählen nicht; ohne angelegtes Subnetz gilt das /24 der IP.
+- **Nicht prüfbar:** Fehlen die Daten (kein Netzscan, keine Integration mit Firmware-Ständen oder Portfreigaben), steht die
+  Prüfung als *nicht prüfbar* mit Grund da und kostet keine Punkte.
+- **Quittieren:** Was bewusst so ist (z. B. „SSH nur mit Schlüssel“), mit *Bewusst so – quittieren* und einer Notiz
+  bestätigen. Quittierte Befunde zählen nicht mehr und stehen unter *Quittiert*; *wieder einblenden* nimmt das zurück.
+  Quittieren braucht die Rolle *Bearbeiten*.
+- **Verlauf:** Der Hintergrunddienst prüft **stündlich** und speichert die Punktzahl je Tag – unabhängig von der Aufbewahrung
+  der Messwerte. Neue Befunde der Stufe hoch oder mittel lösen die Benachrichtigung *Sicherheits-Check* aus (einmal je Befund,
+  beim ersten Lauf nicht). Wichtige Befunde erscheinen auch in der Übersicht unter *Braucht Aufmerksamkeit*.
+- **PDF:** *PDF* erstellt einen Bericht mit Punktzahl, Verlauf, Prüfungen, Befunden und den quittierten Punkten samt Notiz.
+- Die Punktzahl steht auch in `/api/profiles/<id>/stats` (`security_score`) und im MCP-Werkzeug `security_check`.
+
 ## 5. Überwachung und Ereignisse
 
 - *Integrationen → Online-Überwachung:* alle bestätigten Geräte werden alle 30 s, 1 min oder 5 min gepingt. Antwortet
@@ -731,6 +761,7 @@ den aktuellen Stand – den Verlauf speichert Prometheus.
 | Integration gestört | wenn eine Integration seit 15 Minuten nicht mehr antwortet (einmal, bis sie wieder klappt) |
 | Leitung verschlechtert | ein neuer Hinweis zu den DSL-/Kabelwerten der FRITZ!Box (einmal je Hinweisart, bis er verschwunden ist) |
 | Neue Portfreigabe | ein Router meldet eine neue Portfreigabe oder UPnP-Weiterleitung (siehe *Portfreigaben und UPnP*) |
+| Sicherheits-Check | ein neuer Befund der Stufe hoch oder mittel (siehe *Sicherheits-Check*) |
 | Wachliste | ein beobachtetes System fällt aus oder wechselt IP, MAC, Name oder Anschluss (siehe *Übersicht*) |
 
 Mehrere Ereignisse werden höchstens einmal pro Minute zu einer Nachricht gebündelt. Beim Einschalten zählen nur neue
