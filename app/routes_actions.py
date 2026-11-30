@@ -93,16 +93,17 @@ def schedule_delete(pid: int, sid: int, user=Depends(require_user)):
 def quarantine_get(pid: int, user=Depends(require_user)):
     with db() as c:
         p, role = profile_access(c, user, pid)
-        has_fritz = bool(quarantine._fritz(c, pid))
-        return dict(settings=quarantine.settings(p), available=has_fritz, devices=quarantine.listing(c, pid), owner=role == "owner")
+        gws = quarantine.gateways(c, pid)
+        return dict(settings=quarantine.settings(p), available=bool(gws), gateways=[dict(id=g["id"], name=g["name"], driver=g["driver"]) for g in gws],
+                    devices=quarantine.listing(c, pid), owner=role == "owner")
 
 
 @router.put("/quarantine")
 def quarantine_put(pid: int, body: dict = Body(...), user=Depends(require_user)):
     with db() as c:
         profile_access(c, user, pid, "owner")
-        if body.get("enabled") and not quarantine._fritz(c, pid):
-            raise HTTPException(400, "Für die Quarantäne wird eine FRITZ!Box-Integration mit Benutzer gebraucht")
+        if body.get("enabled") and not quarantine.gateways(c, pid):
+            raise HTTPException(400, "Für die Quarantäne wird eine FRITZ!Box-, OPNsense- (mit Alias) oder MikroTik-Integration gebraucht")
         q = quarantine.save(c, pid, bool(body.get("enabled")), body.get("random", True) is not False)
         audit(c, "quarantine.settings", user["id"], pid, q)
         return q

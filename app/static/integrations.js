@@ -111,6 +111,7 @@ DRIVER_STEPS.mikrotik = [
   'Alternativ <b>REST</b> (nur RouterOS 7): Dienst www-ssl (HTTPS, Zertifikat nötig) oder ab 7.9 www (HTTP), Recht rest-api statt api.',
   'Zugang <b>SNMP</b> (nur lesen, keine Aktionen; ohne DHCP-Namen): <pre>/snmp set enabled=yes\n/snmp community add name=diktyo addresses=192.168.88.0/24 read-access=yes write-access=no</pre>Für <b>SNMPv3</b> zusätzlich <span class="mono">security=private authentication-protocol=SHA1 authentication-password=… encryption-protocol=AES encryption-password=…</span> – der Community-Name ist dann der SNMP-Benutzer.',
   'Ein Konfigurations-Backup macht díktyo bei MikroTik nicht – dafür hat RouterOS eigene Backups (System → Backup, auch in die MikroTik-Cloud).',
+  '<b>Internetsperre</b> (Aktion je Gerät und Quarantäne; braucht Aktionsrechte): díktyo trägt das Gerät in die Adressliste ein. Die Regel dazu einmal anlegen – oder unten „díktyo legt sie an“ wählen:<pre>/ip firewall filter add chain=forward action=drop src-address-list=diktyo-blocked out-interface-list=WAN comment="díktyo: Internetsperre" place-before=0</pre>',
 ];
 const EVENT = { watch_change: 'Wachliste: Änderung', device_offline: 'Gerät offline', device_online: 'Gerät wieder online', new_device: 'Neues Gerät', action_undo_failed: 'Zurückschalten fehlgeschlagen', quarantined: 'Neues Gerät in Quarantäne', schedule_failed: 'Zeitplan fehlgeschlagen', firmware_update: 'Firmware-Update verfügbar' };
 const RANGES = [[7200, '2 h'], [86400, '24 h'], [172800, '2 Tage'], [604800, '7 Tage']];
@@ -589,11 +590,12 @@ async function quarantinePanel(ctx, el) {
   const act = r.devices.filter(x => x.status === 'active' || x.status === 'error' || x.status === 'release_failed');
   el.innerHTML = `<div class="panel"><div class="row between"><h3 style="margin:0">${t('Quarantäne für neue Geräte')}</h3>
       ${r.owner ? `<label class="chk" style="margin:0"><input type="checkbox" data-qen ${r.settings.enabled ? 'checked' : ''} ${r.available ? '' : 'disabled'}> ${t('eingeschaltet')}</label>` : ''}</div>
-    <p class="muted small">${r.available ? t('Neue Geräte, die nach dem Einschalten auftauchen, bekommen über die FRITZ!Box keinen Internetzugang, bis du sie im Posteingang übernimmst. Das Heimnetz bleibt erreichbar. Ausgenommen sind Infrastruktur, díktyo selbst und das Gastnetz.')
-      : t('Dafür wird eine FRITZ!Box-Integration mit Benutzer gebraucht.')}</p>
+    <p class="muted small">${r.available ? t('Neue Geräte, die nach dem Einschalten auftauchen, bekommen keinen Internetzugang, bis du sie im Posteingang übernimmst. Das Heimnetz bleibt erreichbar. Ausgenommen sind Infrastruktur, díktyo selbst und Netze, die keine der Integrationen sperren kann (z. B. das Gastnetz).')
+        + ` ${t('Sperre über')}: ${r.gateways.map(g => h(g.name)).join(', ')}.`
+      : t('Dafür wird eine Integration gebraucht, die den Internetzugang sperren kann: FRITZ!Box mit Benutzer, OPNsense mit Alias oder MikroTik über RouterOS-API/REST.')}</p>
     ${r.owner && r.available ? `<label class="chk small"><input type="checkbox" data-qrand ${r.settings.random ? 'checked' : ''}> ${t('auch Geräte mit zufälliger (privater) MAC-Adresse')}</label>` : ''}
     ${act.length ? `<div class="table-wrap"><table class="compact"><tbody>${act.map(x => `<tr><td><b>${h(x.device)}</b> <span class="mono small">${h(x.ip)}</span></td>
-        <td class="small">${x.status === 'active' ? `<span class="warnc">${t('gesperrt seit {d}', { d: h(fmtDate(x.since)) })}</span>` : `<span class="errtxt">${h(x.message || x.status)}</span>`}</td>
+        <td class="small">${x.status === 'active' ? `<span class="warnc">${t('gesperrt seit {d}', { d: h(fmtDate(x.since)) })}</span>${x.via ? ` <span class="muted">· ${h(x.via)}</span>` : ''}` : `<span class="errtxt">${h(ts(x.message || x.status))}</span>`}</td>
         <td class="act">${x.device_id ? `<button class="sm" data-qopen="${x.device_id}">${t('Gerät öffnen')}</button>` : ''}${r.owner ? `<button class="sm" data-qrel="${x.id}">${t('Freigeben')}</button>` : ''}</td></tr>`).join('')}
       </tbody></table></div>` : r.settings.enabled ? `<p class="muted small">${t('Zurzeit ist kein Gerät in Quarantäne.')}</p>` : ''}</div>`;
   const save = async () => {

@@ -1,9 +1,10 @@
 """Quarantäne für neue Geräte.
 
-Ist sie im Profil eingeschaltet, sperrt díktyo neuen Geräten (die danach im Posteingang auftauchen) über die FRITZ!Box
-den Internetzugang. Übernimmt man das Gerät im Posteingang, wird es automatisch freigegeben; „Freigeben“ geht auch
-ohne Übernehmen. Infrastruktur, díktyo selbst und Geräte außerhalb des FRITZ!Box-Netzes (z. B. Gastnetz) bleiben
-unberührt. Wechselt ein Gerät in Quarantäne die IP, wird die neue gesperrt und die alte freigegeben; wird es gelöscht,
+Ist sie im Profil eingeschaltet, sperrt díktyo neuen Geräten (die danach im Posteingang auftauchen) den Internetzugang –
+über die FRITZ!Box, OPNsense (Alias) oder MikroTik (Adressliste), je nachdem, in wessen Netz das Gerät liegt
+(actions.internet_gateway; bei Überschneidung gewinnt die FRITZ!Box). Übernimmt man das Gerät im Posteingang, wird es
+automatisch freigegeben; „Freigeben“ geht auch ohne Übernehmen. Infrastruktur, díktyo selbst und Geräte außerhalb dieser
+Netze (z. B. Gastnetz der FRITZ!Box) bleiben unberührt. Wechselt ein Gerät in Quarantäne die IP, wird die neue gesperrt und die alte freigegeben; wird es gelöscht,
 wird die Sperre aufgehoben.
 """
 import json
@@ -30,8 +31,9 @@ def save(c, pid, enabled, random=True):
     return q
 
 
-def _fritz(c, pid):
-    return c.execute("SELECT * FROM integrations WHERE profile_id=? AND driver='fritzbox' AND enabled=1 ORDER BY id LIMIT 1", (pid,)).fetchone()
+def gateways(c, pid):
+    """Integrationen, über die die Quarantäne sperren kann."""
+    return actions.internet_gateways(c, pid)
 
 
 def _block(pid, iid, did, ip, block, label):
@@ -45,10 +47,8 @@ def process(pid, log=print):
     own_ips, _ = actions._own_addresses()
     with db() as c:
         p = c.execute("SELECT * FROM profiles WHERE id=?", (pid,)).fetchone()
-        fritz = _fritz(c, pid)
-        if not p or not fritz:
+        if not p or not gateways(c, pid):
             return
-        fritz = dict(fritz)
         qs = settings(p)
         rows = [dict(r) for r in c.execute("SELECT * FROM quarantine WHERE profile_id=? AND status='active'", (pid,))]
         todo = []
@@ -59,23 +59,25 @@ def process(pid, log=print):
                     continue
                 ips = actions._ipv4([r["address"] for r in c.execute("SELECT address FROM ip_addresses WHERE device_id=? ORDER BY id", (d["id"],))])
                 mac = next((r["mac"] for r in c.execute("SELECT mac FROM interfaces WHERE device_id=? AND mac<>'' ORDER BY id", (d["id"],))), "")
-                if not ips or ips[0] in own_ips or not actions._same_lan(ips[0], fritz["host"], c, pid):
+                gw = actions.internet_gateway(c, pid, ips[0], d["id"]) if ips else None
+                if not gw or ips[0] in own_ips:
                     continue
                 if mac and not qs["random"] and oui.is_random(mac):
                     continue
-                todo.append((d["id"], d["name"], ips[0], mac))
+                todo.append((d["id"], d["name"], ips[0], mac, gw["id"]))
         checks = []
         for r in rows:
             d = c.execute("SELECT * FROM devices WHERE id=?", (r["device_id"],)).fetchone() if r["device_id"] else None
             ips = actions._ipv4([x["address"] for x in c.execute("SELECT address FROM ip_addresses WHERE device_id=? ORDER BY id", (d["id"],))]) if d else []
-            same = bool(ips) and actions._same_lan(ips[0], fritz["host"], c, pid)
+            gw = c.execute("SELECT * FROM integrations WHERE id=?", (r["integration_id"],)).fetchone()
+            same = bool(ips) and gw is not None and actions.gateway_covers(c, pid, gw, ips[0])
             checks.append((r, d["status"] if d else None, ips[0] if ips and same else None))
     # neue Geräte sperren
-    for did, name, ip, mac in todo:
-        res = _block(pid, fritz["id"], did, ip, True, "Quarantäne: Internet gesperrt")
+    for did, name, ip, mac, gid in todo:
+        res = _block(pid, gid, did, ip, True, "Quarantäne: Internet gesperrt")
         with db() as c:
             c.execute("INSERT INTO quarantine(profile_id, device_id, integration_id, ip, mac, name, status, since, message) VALUES(?,?,?,?,?,?,?,?,?)",
-                      (pid, did, fritz["id"], ip, mac, name, "active" if res["status"] == "done" else "error", now(), res.get("message", "")))
+                      (pid, did, gid, ip, mac, name, "active" if res["status"] == "done" else "error", now(), res.get("message", "")))
             runner.event(c, pid, "quarantined", did, name=name, ip=ip, mac=mac, ok=res["status"] == "done", message=res.get("message", ""))
         log(f"Quarantäne {name} ({ip}): {res['status']} {res.get('message', '')}")
     # übernommene oder gelöschte freigeben, IP-Wechsel nachziehen
@@ -109,7 +111,7 @@ def release(pid, qid, interactive=True):
 
 
 def listing(c, pid):
-    rows = c.execute("""SELECT q.*, d.name AS device, d.status AS dstatus FROM quarantine q LEFT JOIN devices d ON d.id=q.device_id
-                        WHERE q.profile_id=? ORDER BY q.id DESC LIMIT 50""", (pid,)).fetchall()
-    return [dict(id=r["id"], device_id=r["device_id"], integration_id=r["integration_id"], device=r["device"] or r["name"], ip=r["ip"], mac=r["mac"], status=r["status"],
+    rows = c.execute("""SELECT q.*, d.name AS device, d.status AS dstatus, i.name AS via FROM quarantine q LEFT JOIN devices d ON d.id=q.device_id
+                        LEFT JOIN integrations i ON i.id=q.integration_id WHERE q.profile_id=? ORDER BY q.id DESC LIMIT 50""", (pid,)).fetchall()
+    return [dict(id=r["id"], device_id=r["device_id"], integration_id=r["integration_id"], via=r["via"] or "", device=r["device"] or r["name"], ip=r["ip"], mac=r["mac"], status=r["status"],
                  since=r["since"], released=r["released"], message=r["message"]) for r in rows]

@@ -90,6 +90,66 @@ def _act(kind, iid, params, label, detail="", danger=False, blocked=""):
                 blocked=blocked, key=f"{kind}:{iid}:{json.dumps(params, sort_keys=True)}")
 
 
+GATEWAYS = ("fritzbox", "opnsense", "mikrotik")  # Reihenfolge: bei überlappenden Netzen gewinnt die FRITZ!Box (Hauptrouter)
+
+
+def _gw_nets(row):
+    """Netze, in denen OPNsense bzw. MikroTik den Internetzugang sperren können (ohne WAN)."""
+    res = _state(row).get("result") or {}
+    raw = []
+    if row["driver"] == "opnsense":
+        raw = [p.get("addr4") for p in res.get("ports") or [] if p.get("addr4") and p.get("iface") != "wan"]
+    elif row["driver"] == "mikrotik":
+        raw = (res.get("info") or {}).get("networks") or []
+    out = []
+    for a in raw:
+        try:
+            out.append(ipaddress.ip_network(a, strict=False))
+        except ValueError:
+            pass
+    return out
+
+
+def gateway_covers(c, pid, row, ip):
+    """Kann diese Integration den Internetzugang für ip sperren (ip in ihrem Netz)?"""
+    if row["driver"] == "fritzbox":
+        return _same_lan(ip, row["host"], c, pid)
+    try:
+        a = ipaddress.ip_address(ip)
+    except ValueError:
+        return False
+    return any(a in n for n in _gw_nets(row))
+
+
+def gateway_problem(row):
+    """Warum die Internetsperre über diese Integration (noch) nicht geht – '' wenn sie bereit ist."""
+    from .drivers import mikrotik
+    conf = json.loads(row["options"] or "{}")
+    if row["driver"] == "opnsense" and not (conf.get("block_alias") or "").strip():
+        return "In der OPNsense-Integration ist kein Alias für die Internetsperre eingetragen."
+    if row["driver"] == "mikrotik" and mikrotik.access_of(conf) == "snmp":
+        return "Mit SNMP kann díktyo bei MikroTik nur lesen – für die Internetsperre den Zugang „RouterOS-API“ wählen."
+    return ""
+
+
+def internet_gateways(c, pid, ready=True):
+    """Integrationen, die den Internetzugang je Gerät sperren können (FRITZ!Box, OPNsense mit Alias, MikroTik ohne SNMP)."""
+    rows = []
+    for drv in GATEWAYS:
+        rows += [r for r in _integrations(c, pid, drv) if not ready or not gateway_problem(r)]
+    return rows
+
+
+def internet_gateway(c, pid, ip, did=None):
+    """Die Integration, über die díktyo den Internetzugang für ip sperrt – oder None."""
+    for r in internet_gateways(c, pid):
+        if r["device_id"] and r["device_id"] == did:
+            continue
+        if gateway_covers(c, pid, r, ip):
+            return r
+    return None
+
+
 def _blocked_internet(c, pid, d, ip, own_ips):
     if ip in own_ips:
         return "Das ist der Rechner, auf dem díktyo läuft."
@@ -275,8 +335,19 @@ def available(c, pid, did, port_no=None):
                 out.append(_act("wlan", row["id"], dict(iface=w["iface"], id=w["id"], menu=st.get("wifi_menu") or "interface/wifi", on=not w["enabled"], ssid=w["ssid"]),
                                 label, "Geräte in diesem WLAN verlieren die Verbindung." if w["enabled"] else "", danger=w["enabled"]))
             out.append(_act("reboot", row["id"], {}, "MikroTik neu starten", "Alle Verbindungen über dieses Gerät sind etwa eine Minute weg.", danger=True))
-        elif mac and _uplink(c, did)[0] == row["device_id"]:
-            out.append(_act("wol", row["id"], dict(mac=mac), "Aufwecken (Wake-on-LAN)", f"Weckruf an {mac} über den MikroTik"))
+        else:
+            if mac and _uplink(c, did)[0] == row["device_id"]:
+                out.append(_act("wol", row["id"], dict(mac=mac), "Aufwecken (Wake-on-LAN)", f"Weckruf an {mac} über den MikroTik"))
+            if ips and d["type"] not in INFRA and gateway_covers(c, pid, row, ips[0]) and not any(
+                    gateway_covers(c, pid, f, ips[0]) for f in _integrations(c, pid, "fritzbox")):
+                from .drivers import mikrotik as _mt
+                lst = _mt.block_list(json.loads(row["options"] or "{}"))
+                why = gateway_problem(row) or _blocked_internet(c, pid, d, ips[0], own_ips)
+                out.append(_act("internet", row["id"], dict(ip=ips[0], block=True), "Internetzugang sperren (MikroTik)",
+                                f"Der MikroTik trägt {ips[0]} in die Adressliste „{lst}“ ein; eine Filterregel verwirft deren Verbindungen ins "
+                                "Internet. Das eigene Netz bleibt erreichbar.", blocked=why))
+                out.append(_act("internet", row["id"], dict(ip=ips[0], block=False), "Internetzugang freigeben (MikroTik)", f"für {ips[0]}",
+                                blocked=gateway_problem(row)))
     # ASUS: klassische Gastnetze ein/aus (nicht bei „Gastnetz Pro“/SDN), Neustart
     for row in _integrations(c, pid, "asuswrt"):
         if row["device_id"] != did:
@@ -308,17 +379,9 @@ def available(c, pid, did, port_no=None):
         if row["device_id"] == did:
             out.append(_act("reboot", row["id"], {}, "OPNsense neu starten", "Internet und alle Netze über die Firewall sind einige Minuten weg.", danger=True))
             continue
-        nets = []
-        for p in st.get("ports") or []:
-            try:
-                if p.get("addr4") and p.get("iface") != "wan":
-                    nets.append(ipaddress.ip_network(p["addr4"], strict=False))
-            except ValueError:
-                pass
-        if ips and d["type"] not in INFRA and any(ipaddress.ip_address(ips[0]) in n for n in nets):
+        if ips and d["type"] not in INFRA and gateway_covers(c, pid, row, ips[0]):
             alias = json.loads(row["options"] or "{}").get("block_alias")
-            why = "" if alias else "In der OPNsense-Integration ist kein Alias für die Internetsperre eingetragen."
-            why = why or _blocked_internet(c, pid, d, ips[0], own_ips)
+            why = gateway_problem(row) or _blocked_internet(c, pid, d, ips[0], own_ips)
             out.append(_act("internet", row["id"], dict(ip=ips[0], block=True), "Internetzugang sperren (OPNsense)",
                             f"OPNsense trägt {ips[0]} in den Alias „{alias or '?'}“ ein; die Block-Regel dafür legst du einmal selbst an.", blocked=why))
             out.append(_act("internet", row["id"], dict(ip=ips[0], block=False), "Internetzugang freigeben (OPNsense)", f"für {ips[0]}", blocked=why if not alias else ""))

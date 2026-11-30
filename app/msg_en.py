@@ -393,6 +393,10 @@ PATTERNS = [
     ("für {}", "for {}"), ("{} auf {}", "{} on {}"), ("{} sauber beenden", "Shut {} down cleanly"), ("Firmware aktualisieren ({} → {})", "Update firmware ({} → {})"),
     ("Abgebrochen: {}", "Cancelled: {}"), ("GitHub nicht erreichbar: {}", "GitHub not reachable: {}"),
     ("Installiere Version {}", "Installing version {}"), ("Version {} installiert", "Version {} installed"), ("Versand fehlgeschlagen: {}", "Sending failed: {}"),
+    ("Internet für {} {} (Adressliste {}) – {}", "Internet for {} {} (address list {}) – {}"),
+    ("Internet für {} {} (Adressliste {})", "Internet for {} {} (address list {})"),
+    ("Der MikroTik trägt {} in die Adressliste „{}“ ein; eine Filterregel verwirft deren Verbindungen ins Internet. Das eigene Netz bleibt erreichbar.", "The MikroTik adds {} to the address list “{}”; a filter rule drops its connections to the internet. The local network stays reachable."),
+    ("Am MikroTik fehlt die Regel, die die Adressliste „{}“ sperrt – einmal im Terminal anlegen: {} (oder in der Integration „díktyo legt sie an“ wählen)", "The MikroTik has no rule that blocks the address list “{}” – create it once in the terminal: {} (or choose “díktyo creates it” in the integration)"),
     ("{}: {}", "{}: {}"),  # zuletzt: „Name: Meldung“ – beide Teile einzeln übersetzen
 ]
 
@@ -570,4 +574,16 @@ ERR_EN_RE.append((r"^Webhook meldet HTTP (\d+): (.*)$", r"Webhook returns HTTP \
 ERR_EN.update({
     "Für diesen Monat gibt es keinen Bericht": "There is no report for this month",
     "month bitte als JJJJ-MM angeben": "Please give month as YYYY-MM",
+})
+ERR_EN.update({
+    "Adressliste für die Internetsperre": "Address list for internet blocking",
+    "Block-Regel für die Internetsperre": "Block rule for internet blocking",
+    "lege ich selbst an (Befehl in der Anleitung)": "I create it myself (command in the guide)",
+    "díktyo legt sie bei der ersten Sperre an": "díktyo creates it on the first block",
+    "Block-Regel angelegt (nur Richtung WAN)": "block rule created (towards WAN only)",
+    "Block-Regel angelegt (ohne Interface-Liste „WAN“ – sperrt alle weitergeleiteten Verbindungen)": "block rule created (no interface list “WAN” – blocks all forwarded connections)",
+    "Mit SNMP kann díktyo bei MikroTik nur lesen – für die Internetsperre den Zugang „RouterOS-API“ wählen.": "With SNMP díktyo can only read from a MikroTik – choose access “RouterOS API” for internet blocking.",
+    "Für die Quarantäne wird eine FRITZ!Box-, OPNsense- (mit Alias) oder MikroTik-Integration gebraucht": "Quarantine needs a FRITZ!Box, OPNsense (with alias) or MikroTik integration",
+    "Internetzugang sperren (MikroTik)": "Block internet access (MikroTik)",
+    "Internetzugang freigeben (MikroTik)": "Allow internet access (MikroTik)"
 })

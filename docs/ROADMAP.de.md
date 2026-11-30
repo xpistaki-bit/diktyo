@@ -1,6 +1,6 @@
 # díktyo – Plan, Erweiterungen und Verbesserungen
 
-Stand: Version 0.50.0 (November 2026). Ideen aus NetworkOptimizer, NetAlertX, homelable, reconYa, netronome,
+Stand: Version 0.51.0 (November 2026). Ideen aus NetworkOptimizer, NetAlertX, homelable, reconYa, netronome,
 ZeroTier und ntop sind in Abschnitt 4 eingeordnet (nur Ideen, kein übernommener Code). Die ausführliche Bedienung steht in [ANLEITUNG.de.md](ANLEITUNG.de.md),
 der technische Aufbau in [architecture.md](architecture.md).
 
@@ -72,6 +72,7 @@ der technische Aufbau in [architecture.md](architecture.md).
 | Sicherheits-Check mit Punktzahl | Reiter *Sicherheit*: Punktzahl 0–100 aus sieben Prüfungen (aus dem Internet erreichbare Dienste und UPnP, riskante Dienste im Heimnetz, Firmware-Updates, IoT/Kameras nicht getrennt, Gastnetz mit Heimnetz-Zugriff (ASUS), unbekannte Geräte, Konten ohne 2FA/offene Registrierung); „nicht prüfbar“ ohne Abzug; Befunde quittierbar mit Notiz; stündliche Prüfung, Tagespunktzahl im Verlauf, Benachrichtigung bei neuen Befunden, Übersicht, PDF, `/stats`, MCP-Werkzeug | 0.48 |
 | Doppelte IP-/MAC-Adressen und Webhook | Live-Erkennung aus Netzscan und Router-Listen (ip_claims): eine IP gleichzeitig bei mehreren MACs, eine MAC gleichzeitig mit mehreren IPs; DHCP-Wechsel und Repeater/Access Points ausgenommen; dazu doppelte Einträge der Dokumentation; im IPAM, in der Übersicht und als Benachrichtigung. Neuer Benachrichtigungsweg Webhook (JSON per POST, optional HMAC-SHA256-Signatur) | 0.49 |
 | Verfügbarkeitsbericht als PDF | Je Monat für Infrastruktur und Wachliste: Verfügbarkeit, Ausfälle mit Beginn/Ende/Dauer, Ausfallzeit je Tag, mittlere und höchste Antwortzeit (neue Tageswerte `rtt_daily`, weil die Rohwerte nur Tage bleiben), Internet-Speedtests; Monatsauswahl unter *Erreichbarkeit & Firmware*, Versand am Monatsersten als E-Mail-Anhang, MCP-Werkzeug | 0.50 |
+| Quarantäne und Internetsperre über OPNsense/MikroTik | Quarantäne sperrt über die Integration, in deren Netz das Gerät liegt (FRITZ!Box, OPNsense mit Alias, MikroTik; bei Überschneidung FRITZ!Box), IP-Wechsel und Freigabe über dieselbe Integration; MikroTik-Internetsperre über Adressliste mit Block-Regel (selbst angelegt oder von díktyo ganz oben in der Forward-Kette), ohne Regel bricht die Sperre ab | 0.51 |
 | MikroTik und Sprache | MikroTik über die RouterOS-API (Port 8728/8729, RouterOS 6 und 7) als Standard, REST weiter wählbar, kein SSH-Backup mehr (RouterOS hat eigene Backups); alle Server-Meldungen, Aktionen, Diagnosen und gespeicherten Fehler auf Englisch, wenn Englisch gewählt ist (auch in Benachrichtigungen), Test gegen fehlende Übersetzungen; automatisch erzeugte Gerätenamen auf Englisch | 0.33.1 |
 | Netzplan-Export | Topologie als SVG, PNG (doppelte Auflösung), draw.io (Geräte mit IP/MAC/Typ/Modell/Standort als Eigenschaften) und Poster-PDF A4–A0 mit Schriftfeld, wahlweise auf A4 gekachelt mit Überlappung und Blattnummern; Gruppen aufklappbar; in Topologie und Ausgabe | 0.33 |
 
@@ -102,6 +103,7 @@ der technische Aufbau in [architecture.md](architecture.md).
 | iperf3 zu einem Gerät | gegen nachgebildete iperf3-Ausgabe getestet | Nutzer |
 | Portfreigaben: FRITZ!Box (TR-064 GetGenericPortMappingEntry; Weboberfläche data.lua *portoverview* – Feldnamen der eingerichteten Freigaben noch unbestätigt), ASUS (vts_rulelist, get_upnp_array), OpenWrt (uci firewall, luci.upnp), MikroTik (ip/firewall/nat), OPNsense (firewall/d_nat, ab 25.7), UniFi (rest/portforward) | gegen nachgebildete Antworten getestet; ASUS-UPnP-Liste und OPNsense-Feldnamen nach Firmware/Version unterschiedlich, tolerant ausgewertet | Nutzer/Tester |
 | Sicherheits-Check: ASUS-Gastnetz „Zugriff auf Intranet“ (nvram wlX.Y_lanaccess) | gegen nachgebildete Antworten getestet; Name der Einstellung je nach Firmware zu bestätigen | Nutzer/Tester |
+| Internetsperre und Quarantäne über MikroTik (Adressliste, Block-Regel anlegen) und Quarantäne über OPNsense | gegen nachgebildete RouterOS-REST-Antworten getestet; RouterOS-API-Weg (Befehle add/remove) und `place-before` mit echter Regel-ID noch nicht am Gerät | Tester mit MikroTik/OPNsense |
 | FRITZ!Box-Leitungswerte (Kabel: docInfo der Weboberfläche, DSL: WANDSLInterfaceConfig) | Feldnamen nach bekannten Auswertungen der FRITZ!OS-Seiten, gegen nachgebildete Antworten getestet; Richtwerte sind übliche Empfehlungen, nicht die des Netzbetreibers | Nutzer (6591 Cable) |
 | Switch-Aktionen (SNMP-SET) | gegen Test-Agent getestet; Zyxel mit Schreibrechten offen | Tester |
 | Proxmox-Aktionen | gebaut, Token mit `VM.PowerMgmt` offen | Tester |
@@ -211,7 +213,7 @@ Einschätzung: Nutzen ★–★★★, Aufwand S/M/L.
 ## 6. Vorschlag für die nächsten Schritte
 
 1. ~~**Verfügbarkeitsbericht als PDF**~~ (0.50).
-2. **Quarantäne und Internetsperre auch über OPNsense/MikroTik** (bisher Quarantäne nur über die FRITZ!Box).
+2. ~~**Quarantäne und Internetsperre auch über OPNsense/MikroTik**~~ (0.51).
 3. ~~**Topologie: Gruppen**~~ (0.37) – offen bleibt ein reiner Filter (nur ein VLAN/Standort einblenden).
 4. ~~**REST-API mit Tokens**~~ (0.46) – offen bleiben ausgehende Webhooks (zusammen mit den Benachrichtigungen, Priorität 5).
 5. Rückmeldungen der Tester (UniFi, MikroTik, OPNsense, Docker) und echte Tests von OIDC, Prometheus/Grafana und

@@ -92,6 +92,7 @@ def test_mikrotik_poll_apply_actions(monkeypatch):
         own = row["device_id"]
         res = st["result"]
         assert res["wan"]["iface"] == "ether1" and res["wan"]["rx_bps"] > 0 and res["wifi"][0]["band"] == "5 GHz"
+        assert res["info"]["networks"] == ["192.168.88.1/24"]  # eigene Netze ohne WAN (für die Internetsperre)
         ports = {p["iface"]: p for p in res["ports"]}
         assert ports["ether4"]["admin"] == "down" and ports["ether5"]["poe"] is True and ports["ether1"]["speed"] == 2500
         assert ports["ether1"]["lldp"]["name"] == "fritz.box"

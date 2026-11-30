@@ -494,6 +494,22 @@ Port bzw. WLAN hängt (Bridge-Hosts, WLAN-Registrierungen mit Signal), Nachbarn 
 (Interface-Liste „WAN“). Ein **Konfigurations-Backup** macht díktyo bei MikroTik nicht – RouterOS hat dafür eigene
 Backups (*System → Backup*, auch in die MikroTik-Cloud).
 
+**Internetsperre über den MikroTik** (Aktion je Gerät und Quarantäne, braucht die Aktionsrechte write und api bzw.
+rest-api): díktyo trägt die IP des Geräts in eine **Adressliste** ein (Standard `diktyo-blocked`, in der Integration
+änderbar) und nimmt sie beim Freigeben wieder heraus. Gesperrt wird erst durch eine Filterregel, die diese Liste
+verwirft. Die Regel einmal im Terminal anlegen:
+
+```
+/ip firewall filter add chain=forward action=drop src-address-list=diktyo-blocked out-interface-list=WAN comment="díktyo: Internetsperre" place-before=0
+```
+
+Oder in der Integration bei *Block-Regel für die Internetsperre* „díktyo legt sie bei der ersten Sperre an“ wählen –
+dann legt díktyo genau diese Regel ganz oben in der Forward-Kette an (ohne Interface-Liste „WAN“ sperrt sie alle
+weitergeleiteten Verbindungen des Geräts, also auch in andere Netze). Fehlt die Regel und ist „selbst anlegen“ gewählt,
+bricht die Sperre mit dem passenden Befehl ab, statt nur scheinbar zu sperren. Verbindungen, die RouterOS per FastTrack
+beschleunigt, können nach dem Sperren noch kurz weiterlaufen. Angeboten wird die Sperre für Geräte in den Netzen des
+MikroTik (außer WAN); liegt ein Netz auch im Bereich der FRITZ!Box (MikroTik als Access Point), sperrt die FRITZ!Box.
+
 **Hinweis:** gegen nachgebildete Schnittstellen getestet (REST und RouterOS-API über einen echten Socket), noch nicht an
 echter Hardware – Rückmeldungen willkommen.
 
@@ -933,7 +949,7 @@ Topologie-Seitenleiste und in der Frontplatte beim angeklickten Port:
 | Gerät im FRITZ!Box-Netz | Internetzugang sperren/freigeben, Aufwecken (Wake-on-LAN) | wie oben |
 | Gerät an einem Switch-Port | Port ab-/einschalten, PoE neu starten | SNMP mit **Schreibrechten** (Zyxel: Benutzer in einer Gruppe mit Schreibrechten, z. B. „admin“, bzw. Community mit read-write) |
 | VM / LXC | starten, herunterfahren, neu starten | Proxmox-Token mit `VM.PowerMgmt` (siehe unten) |
-| MikroTik | Port ab-/einschalten, PoE neu starten, WLAN ein/aus, Wake-on-LAN, Neustart | Benutzergruppe mit write, reboot, test (und api bzw. rest-api) |
+| MikroTik | Port ab-/einschalten, PoE neu starten, WLAN ein/aus, Wake-on-LAN, Neustart; Internetzugang je Gerät in seinen Netzen (über die Adressliste) | Benutzergruppe mit write, reboot, test (und api bzw. rest-api); für die Internetsperre eine Block-Regel (siehe Kapitel 4, MikroTik) |
 | OPNsense | Internetzugang je Gerät (über den Alias), Neustart | Alias + Block-Regel, Recht *Firewall: Alias: Edit* |
 | OpenWrt | WLAN ein/aus (mit Zurückschalten), Neustart | Benutzer root oder rpcd-Benutzer mit dem `write`-Teil der ACL (siehe Kapitel 4) |
 | ASUS | Gastnetz ein/aus (mit Zurückschalten, nicht bei „Gastnetz Pro“/SDN), Neustart | Admin-Konto des Routers (wie für das Lesen) |
@@ -963,11 +979,13 @@ zurück. Geschaltet wird nur an diesen Zeitpunkten – gibst du zwischendurch vo
 prüft díktyo den Aussperr-Schutz erneut; die Internetsperre nutzt immer die aktuelle IP des Geräts. Übersicht,
 Pausieren und Löschen im Reiter **Aktionen** unter *Zeitpläne* und im Gerätedialog.
 
-**Quarantäne für neue Geräte:** *Einstellungen → Profil-Einstellungen → Quarantäne für neue Geräte* einschalten (braucht die
-FRITZ!Box-Integration mit Benutzer). Jedes Gerät, das danach neu im Posteingang landet, bekommt über die FRITZ!Box keinen
-Internetzugang; das Heimnetz bleibt erreichbar. **Übernehmen** im Posteingang gibt es automatisch frei, *Freigeben*
-geht auch ohne Übernehmen. Ausgenommen: Infrastruktur, díktyo selbst, Geräte außerhalb des FRITZ!Box-Netzes (Gastnetz);
-optional auch Geräte mit zufälliger MAC-Adresse. Wechselt ein Gerät in Quarantäne die IP, zieht díktyo die Sperre nach.
+**Quarantäne für neue Geräte:** *Einstellungen → Profil-Einstellungen → Quarantäne für neue Geräte* einschalten. Sie braucht
+eine Integration, die den Internetzugang sperren kann: **FRITZ!Box** mit Benutzer, **OPNsense** mit Alias und Block-Regel
+oder **MikroTik** über RouterOS-API/REST mit Block-Regel (siehe Kapitel 4). Jedes Gerät, das danach neu im Posteingang
+landet, bekommt keinen Internetzugang; das Heimnetz bleibt erreichbar. Gesperrt wird über die Integration, in deren Netz
+das Gerät liegt – bei Überschneidung über die FRITZ!Box; in der Liste steht, worüber. **Übernehmen** im Posteingang gibt
+es automatisch frei, *Freigeben* geht auch ohne Übernehmen. Ausgenommen: Infrastruktur, díktyo selbst, Geräte in Netzen,
+die keine der Integrationen sperren kann (z. B. Gastnetz der FRITZ!Box); optional auch Geräte mit zufälliger MAC-Adresse. Wechselt ein Gerät in Quarantäne die IP, zieht díktyo die Sperre nach.
 Home Assistant kann bei jeder neuen Quarantäne benachrichtigen (Blueprint, Ereignis „Neues Gerät in Quarantäne“).
 
 Proxmox-Rechte für VMs schalten (einmal auf einem Knoten):

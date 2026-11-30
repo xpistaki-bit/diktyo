@@ -40,7 +40,11 @@ FIELDS = [
     dict(key="priv_proto", label="Verschlüsselung (Privacy)", type="select", default="AES", options=[["AES", "AES-128"], ["none", "keine"]],
          show=dict(access="snmp", snmp_version="v3")),
     dict(key="priv_pass", label="Privacy-Passwort", type="password", default="", secret=True, show=dict(access="snmp", snmp_version="v3")),
+    dict(key="block_list", label="Adressliste für die Internetsperre", type="text", default="diktyo-blocked", show=LOGIN),
+    dict(key="block_rule", label="Block-Regel für die Internetsperre", type="select", default="manual", show=LOGIN, options=[
+        ["manual", "lege ich selbst an (Befehl in der Anleitung)"], ["auto", "díktyo legt sie bei der ersten Sperre an"]]),
 ]
+BLOCK_COMMENT = "díktyo: Internetsperre"
 CAN_BACKUP = False
 DEFAULT_PORT = {"api": 8728, "api-ssl": 8729, "snmp": 161, "https": 443, "http": 80}
 WIFI_MENUS = ("interface/wifi", "interface/wifiwave2", "interface/wireless")
@@ -390,6 +394,9 @@ def normalize(raw, state, now=None):
         break
     addrs = [a.get("address", "").split("/")[0] for a in raw["addresses"] if a.get("address")]
     info["addresses"] = addrs
+    # eigene Netze (ohne WAN) – dort kann díktyo den Internetzugang je Gerät sperren
+    info["networks"] = [a["address"] for a in raw["addresses"] if "/" in str(a.get("address") or "") and a.get("interface") not in wan_ifaces
+                        and not _bool(a.get("disabled"))]
     res = dict(info=info, ports=ports, wifi=wifi, clients=out_clients, wan=wan, wifi_menu=raw.get("wifi_menu"),
                fdb_size=sum(len(p["macs"]) for p in ports))
     vl = vlans(raw, ports)
@@ -446,11 +453,62 @@ def poll(conf, state):
     return res, metrics, state
 
 
+def block_list(conf):
+    return (conf.get("block_list") or "").strip() or "diktyo-blocked"
+
+
+def block_command(lst):
+    """Befehl für die Block-Regel (für die Anleitung und die Fehlermeldung)."""
+    return (f'/ip firewall filter add chain=forward action=drop src-address-list={lst} out-interface-list=WAN '
+            f'comment="{BLOCK_COMMENT}" place-before=0')
+
+
+def _block_rule(cl, lst):
+    """Aktive Regel, die Pakete von Adressen der Liste verwirft? -> Regel oder None"""
+    for r in _get(cl, "ip/firewall/filter", optional=True) or []:
+        if r.get("src-address-list") == lst and r.get("action") in ("drop", "reject") and not _bool(r.get("disabled")) \
+                and r.get("chain") == "forward":
+            return r
+    return None
+
+
+def _ensure_rule(cl, conf, lst):
+    if _block_rule(cl, lst):
+        return ""
+    if conf.get("block_rule") != "auto":
+        raise DriverError(f"Am MikroTik fehlt die Regel, die die Adressliste „{lst}“ sperrt – einmal im Terminal anlegen: "
+                          f"{block_command(lst)} (oder in der Integration „díktyo legt sie an“ wählen)")
+    rules = _get(cl, "ip/firewall/filter", optional=True) or []
+    has_wan = any(x.get("name") == "WAN" for x in _get(cl, "interface/list", optional=True) or [])
+    body = {"chain": "forward", "action": "drop", "src-address-list": lst, "comment": BLOCK_COMMENT}
+    if has_wan:
+        body["out-interface-list"] = "WAN"
+    first = next((r.get(".id") for r in rules if r.get(".id") and not _bool(r.get("dynamic"))), None)
+    if first:
+        body["place-before"] = first  # vor „established/related annehmen“ und FastTrack, damit die Sperre sofort greift
+    _req(cl, "POST", "ip/firewall/filter/add", json=body)
+    return "Block-Regel angelegt (nur Richtung WAN)" if has_wan else "Block-Regel angelegt (ohne Interface-Liste „WAN“ – sperrt alle weitergeleiteten Verbindungen)"
+
+
+def _internet(cl, conf, ip, block):
+    lst = block_list(conf)
+    note = _ensure_rule(cl, conf, lst) if block else ""
+    entries = [e for e in _get(cl, "ip/firewall/address-list", optional=True) or [] if e.get("list") == lst and e.get("address") == ip]
+    if block and not entries:
+        _req(cl, "POST", "ip/firewall/address-list/add", json={"list": lst, "address": ip, "comment": "díktyo"})
+    if not block:
+        for e in entries:
+            _req(cl, "POST", "ip/firewall/address-list/remove", json={"numbers": e[".id"]})
+    return f"Internet für {ip} {'gesperrt' if block else 'freigegeben'} (Adressliste {lst})" + (f" – {note}" if note else "")
+
+
 def action(conf, state, kind, params):
-    """kind: port (iface, id, up) | poe_cycle (iface) | wlan (iface, id, menu, on) | wol (mac, iface) | reboot"""
+    """kind: port (iface, id, up) | poe_cycle (iface) | wlan (iface, id, menu, on) | wol (mac, iface) | reboot | internet (ip, block)"""
     if access_of(conf) == "snmp":
         raise DriverError("Mit SNMP kann díktyo bei MikroTik nur lesen – für Aktionen den Zugang „RouterOS-API“ wählen")
     with _client(conf) as cl:
+        if kind == "internet":
+            return _internet(cl, conf, params["ip"], params["block"])
         if kind == "port":
             _req(cl, "PATCH", f"interface/{params['id']}", json={"disabled": "false" if params["up"] else "true"})
             return f"Port {params['iface']} {'eingeschaltet' if params['up'] else 'abgeschaltet'}"
