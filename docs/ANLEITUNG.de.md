@@ -739,16 +739,30 @@ Updates, WAN-Traffic, Traffic je Switch-Port (mit angeschlossenem Gerät) und Sc
 letzter Speedtest, Zustand der Integrationen, Wachliste, offene VLAN-Umstellungen, Posteingang. díktyo liefert jeweils
 den aktuellen Stand – den Verlauf speichert Prometheus.
 
-### Benachrichtigungen (E-Mail, ntfy)
+### Benachrichtigungen (E-Mail, ntfy, Webhook)
 
 *Einstellungen → Profil-Einstellungen → Benachrichtigungen* meldet Ereignisse des Profils per **E-Mail** (über den E-Mail-Versand unter
-*Einstellungen*) und/oder **ntfy** (Push aufs Handy) – unabhängig von Home Assistant.
+*Einstellungen*), **ntfy** (Push aufs Handy) und/oder **Webhook** – unabhängig von Home Assistant.
 
 1. ntfy: die App installieren (Android/iOS) und ein **Thema** abonnieren, z. B. `diktyo-k7x2q9` – bei ntfy.sh kann jeder
    ein Thema lesen, der den Namen kennt, also einen schwer erratbaren Namen wählen oder einen eigenen ntfy-Server
    nutzen (dann Server-Adresse und ggf. Zugangstoken eintragen).
-2. In díktyo ntfy und/oder E-Mail einschalten (Empfänger leer = Besitzer des Profils), die gewünschten Ereignisse
+2. In díktyo ntfy, E-Mail und/oder Webhook einschalten (Empfänger leer = Besitzer des Profils), die gewünschten Ereignisse
    ankreuzen, *Testnachricht senden*, *Speichern*.
+
+**Webhook:** díktyo schickt jede (gebündelte) Meldung als JSON per `POST` an die eingetragene Adresse – z. B. an Home
+Assistant (Automation mit Auslöser *Webhook*, Adresse `http://<home-assistant>:8123/api/webhook/<id>`), n8n oder Node-RED:
+
+```json
+{"source": "diktyo", "version": "0.49.0", "profile": {"id": 1, "name": "Zuhause"},
+ "title": "díktyo · Zuhause: IP-Konflikt: 192.168.1.40 – Drucker (…) ↔ Laptop (…)", "text": "…", "priority": 5,
+ "events": [{"id": 812, "ts": "2026-11-30T20:14:03+01:00", "kind": "ip_conflict", "device_id": 7,
+             "message": "IP-Konflikt: 192.168.1.40 – Drucker (…) ↔ Laptop (…)", "data": {"ip": "192.168.1.40", "who": "…", "live": true}}]}
+```
+
+Die Kopfzeile `X-Diktyo-Event` nennt die Ereignisarten. Mit einem **Geheimnis** trägt jede Nachricht zusätzlich
+`X-Diktyo-Signature: sha256=<HMAC-SHA256 des Inhalts>` (wie bei GitHub) – so kann der Empfänger prüfen, dass sie von díktyo
+kommt. Die Testnachricht hat `"test": true` und keine Ereignisse.
 
 | Ereignis | Wann |
 |---|---|
@@ -763,9 +777,28 @@ den aktuellen Stand – den Verlauf speichert Prometheus.
 | Neue Portfreigabe | ein Router meldet eine neue Portfreigabe oder UPnP-Weiterleitung (siehe *Portfreigaben und UPnP*) |
 | Sicherheits-Check | ein neuer Befund der Stufe hoch oder mittel (siehe *Sicherheits-Check*) |
 | Wachliste | ein beobachtetes System fällt aus oder wechselt IP, MAC, Name oder Anschluss (siehe *Übersicht*) |
+| IP-Konflikt / Doppelte MAC-Adresse | zwei Geräte benutzen gerade dieselbe IP, eine MAC ist gleichzeitig mit mehreren IPs aktiv, oder eine IP/MAC ist bei zwei Geräten eingetragen (siehe *Doppelte IP- und MAC-Adressen*) |
 
 Mehrere Ereignisse werden höchstens einmal pro Minute zu einer Nachricht gebündelt. Beim Einschalten zählen nur neue
 Ereignisse, nicht die bisherigen.
+
+### Doppelte IP- und MAC-Adressen
+
+díktyo merkt sich bei jedem Netzscan und jeder Abfrage einer Router-Integration (FRITZ!Box, ASUS, UniFi, Omada, OpenWrt …),
+welche IP gerade zu welcher MAC-Adresse gehört, und schlägt Alarm:
+
+- **IP-Konflikt im Netz:** Zwei Geräte (verschiedene MACs) benutzen **gleichzeitig** dieselbe IP – typisch bei einer
+  statisch eingestellten Adresse, die der DHCP-Server auch vergibt. Ein normaler DHCP-Wechsel (das alte Gerät ist weg, ein
+  neues bekommt die Adresse) ist kein Konflikt. MACs von Repeatern, Mesh-Knoten, Access Points und Powerline-Adaptern
+  zählen nicht, weil sie oft stellvertretend für Geräte dahinter antworten.
+- **Doppelte MAC im Netz:** Eine MAC ist gleichzeitig mit mehreren IPs im selben Netz aktiv – z. B. eine geklonte VM. Bei
+  Routern, Servern, Hypervisoren und NAS wird das nicht gemeldet (die haben oft absichtlich mehrere Adressen).
+- **Doppelt eingetragen:** Zwei Geräte in díktyo haben dieselbe IP oder MAC.
+
+Konflikte stehen im Reiter **IPAM** unter *Hinweise* und in der Übersicht unter *Braucht Aufmerksamkeit*; dazu kommen die
+Benachrichtigungen *IP-Konflikt* bzw. *Doppelte MAC-Adresse* (einmal je Konflikt; erneut erst, wenn er einen Tag lang weg
+war). Was bewusst so ist, im IPAM mit *gelesen* quittieren. „Gleichzeitig“ heißt: beide Zuordnungen in den letzten
+15 Minuten gesehen, mit überlappenden Zeiträumen; die Beobachtungen werden nach zwei Tagen gelöscht.
 
 ### Geschwindigkeit messen
 

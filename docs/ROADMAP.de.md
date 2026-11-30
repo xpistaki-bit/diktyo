@@ -1,6 +1,6 @@
 # díktyo – Plan, Erweiterungen und Verbesserungen
 
-Stand: Version 0.48.0 (November 2026). Ideen aus NetworkOptimizer, NetAlertX, homelable, reconYa, netronome,
+Stand: Version 0.49.0 (November 2026). Ideen aus NetworkOptimizer, NetAlertX, homelable, reconYa, netronome,
 ZeroTier und ntop sind in Abschnitt 4 eingeordnet (nur Ideen, kein übernommener Code). Die ausführliche Bedienung steht in [ANLEITUNG.de.md](ANLEITUNG.de.md),
 der technische Aufbau in [architecture.md](architecture.md).
 
@@ -70,6 +70,7 @@ der technische Aufbau in [architecture.md](architecture.md).
 | Einstellungsseite neu geordnet | Volle Breite, Updates ganz oben, Benachrichtigungen (Profil) und E-Mail-Versand (System) in einer Kachel nebeneinander, Systemkacheln in Spalten | 0.46.1 |
 | MCP-Server für KI-Assistenten | `/mcp` (Streamable HTTP, zustandslos), Anmeldung mit API-Token, nur lesend; Werkzeuge: Profile, Netzstatus, Geräte suchen, Gerätedetails, IP/MAC/Hostname nachschlagen, Subnetze, Änderungsverlauf, Portfreigaben; Anleitung für Claude Code, Claude Desktop und LM Studio | 0.47 |
 | Sicherheits-Check mit Punktzahl | Reiter *Sicherheit*: Punktzahl 0–100 aus sieben Prüfungen (aus dem Internet erreichbare Dienste und UPnP, riskante Dienste im Heimnetz, Firmware-Updates, IoT/Kameras nicht getrennt, Gastnetz mit Heimnetz-Zugriff (ASUS), unbekannte Geräte, Konten ohne 2FA/offene Registrierung); „nicht prüfbar“ ohne Abzug; Befunde quittierbar mit Notiz; stündliche Prüfung, Tagespunktzahl im Verlauf, Benachrichtigung bei neuen Befunden, Übersicht, PDF, `/stats`, MCP-Werkzeug | 0.48 |
+| Doppelte IP-/MAC-Adressen und Webhook | Live-Erkennung aus Netzscan und Router-Listen (ip_claims): eine IP gleichzeitig bei mehreren MACs, eine MAC gleichzeitig mit mehreren IPs; DHCP-Wechsel und Repeater/Access Points ausgenommen; dazu doppelte Einträge der Dokumentation; im IPAM, in der Übersicht und als Benachrichtigung. Neuer Benachrichtigungsweg Webhook (JSON per POST, optional HMAC-SHA256-Signatur) | 0.49 |
 | MikroTik und Sprache | MikroTik über die RouterOS-API (Port 8728/8729, RouterOS 6 und 7) als Standard, REST weiter wählbar, kein SSH-Backup mehr (RouterOS hat eigene Backups); alle Server-Meldungen, Aktionen, Diagnosen und gespeicherten Fehler auf Englisch, wenn Englisch gewählt ist (auch in Benachrichtigungen), Test gegen fehlende Übersetzungen; automatisch erzeugte Gerätenamen auf Englisch | 0.33.1 |
 | Netzplan-Export | Topologie als SVG, PNG (doppelte Auflösung), draw.io (Geräte mit IP/MAC/Typ/Modell/Standort als Eigenschaften) und Poster-PDF A4–A0 mit Schriftfeld, wahlweise auf A4 gekachelt mit Überlappung und Blattnummern; Gruppen aufklappbar; in Topologie und Ausgabe | 0.33 |
 
@@ -144,7 +145,7 @@ Einschätzung: Nutzen ★–★★★, Aufwand S/M/L.
 | **Verfügbarkeitsbericht als PDF** (je Monat: Verfügbarkeit, Ausfälle, Antwortzeiten der Infrastruktur, Speedtests) | ★★★ | S |
 | TLS-Zertifikate: Warnung vor Ablauf (Daten aus dem Dienste-Scan) | ★★ | S |
 | iperf zwischen zwei beliebigen Geräten (per SSH auf einem der beiden), díktyo als iperf3-Gegenstelle für Handy-Apps | ★ | S |
-| Weitere Benachrichtigungswege: Telegram, Gotify, Webhook, Apprise (ein Anschluss für über 80 Dienste) – **Priorität 5** | ★★ | S |
+| Weitere Benachrichtigungswege: Telegram, Gotify, Apprise (ein Anschluss für über 80 Dienste) – zurückgestellt, Webhook erledigt (0.49) | ★ | S |
 | Latenz und Paketverlust zu festen Zielen (Router, 1.1.1.1, DNS-Server) als Dauermessung, Traceroute auf Knopfdruck, Bufferbloat (Latenz unter Last) beim Speedtest | ★★ | S–M |
 | Prüfung per HTTP/HTTPS/TCP je Gerät statt nur Ping (Statuscode, zusammen mit dem TLS-Ablauf) | ★★ | S |
 | WLAN-Kanäle und Nachbarnetze (FRITZ!Box, ASUS, UniFi) mit Warnung bei Überlappung | ★★ | M |
@@ -154,7 +155,7 @@ Einschätzung: Nutzen ★–★★★, Aufwand S/M/L.
 
 | Idee | Nutzen | Aufwand |
 |---|---|---|
-| Alarme für doppelte IP- oder MAC-Adressen und neue riskante offene Ports – **Priorität 5** | ★★ | S |
+| Alarm bei neuen riskanten offenen Ports – doppelte IP/MAC erledigt (0.49), riskante Ports meldet der Sicherheits-Check (0.48) | ★ | S |
 | IPv6-Geräte passiv erkennen (Neighbor-Tabelle) | ★★ | S |
 | Regeln für neue Geräte („Hersteller X → Gruppe IoT, Standort Keller“) als Erweiterung der Quarantäne | ★★ | M |
 | Passkeys (WebAuthn) und „2FA für alle Pflicht“ | ★★ | M |

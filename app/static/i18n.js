@@ -1270,6 +1270,7 @@ Object.assign(window.I18N_EN, {
   "MAC {mac} mit mehreren IPs: {ips}": "MAC {mac} with several IPs: {ips}",
   "IP {ip} doppelt eingetragen: {d}": "IP {ip} entered twice: {d}",
   "MAC {mac} doppelt eingetragen: {d}": "MAC {mac} entered twice: {d}",
+  "unbekanntes Gerät": "unknown device",
   'Kabel-Etiketten': 'Cable labels', 'Kabel suchen …': 'Search cables …', 'Kein Kabel passt.': 'No cable matches.',
   'je Kabelende ein Etikett (nennt die Gegenstelle)': 'one label per cable end (names the far end)',
   'Noch keine Kabelnummern. Trage sie im Reiter Verkabelung bei den Kabelwegen ein (Patchkabel, Verlegekabel, Anschlusskabel).': 'No cable numbers yet. Enter them for the cable runs in the Cabling tab (patch cable, installation cable, device cable).',
