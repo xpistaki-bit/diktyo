@@ -90,7 +90,8 @@ function speedHud(sp, canEdit, pid) {
       ${hudGauge(l.down_bps, maxD, { label: '↓ ' + t('Download'), cls: q(l.down_bps, maxD), sub: sp.line_down ? `${t('von')} ${fmtMbit(maxD)}` : '' })}
       ${hudGauge(l.up_bps, maxU, { label: '↑ ' + t('Upload'), cls: 'up ' + q(l.up_bps, maxU), sub: sp.line_up ? `${t('von')} ${fmtMbit(maxU)}` : '' })}
       <div class="hstats"><div class="hstat"><span>${t('Ping')}</span><b>${l.ping_ms != null ? nf(l.ping_ms, l.ping_ms < 10 ? 1 : 0) : '–'}</b><i>ms</i></div>
-        ${l.jitter_ms != null ? `<div class="hstat"><span>${t('Jitter')}</span><b>${nf(l.jitter_ms, 1)}</b><i>ms</i></div>` : ''}</div>
+        ${l.jitter_ms != null ? `<div class="hstat"><span>${t('Jitter')}</span><b>${nf(l.jitter_ms, 1)}</b><i>ms</i></div>` : ''}
+        ${l.detail?.bloat_grade ? `<div class="hstat" title="${h(t('Antwortzeit unter Last: Download {d}, Upload {u} (+{i})', { d: fmtMs(l.detail.latency_down), u: fmtMs(l.detail.latency_up), i: fmtMs(l.detail.bloat_ms) }))}"><span>${t('Bufferbloat')}</span><b class="${bloatCls(l.detail.bloat_grade)}">${h(l.detail.bloat_grade)}</b><i>+${nf(l.detail.bloat_ms, 0)} ms</i></div>` : ''}</div>
     </div>
     <p class="muted small" style="margin:4px 0 0">${h(fmtDate(l.ts))} · ${h(l.server)}${l.scheduled ? ' · ' + t('geplant') : ''}</p>
     ${pts.length > 1 ? hudBars([{ name: t('Download'), color: '#00E5FF', points: pts.map(p => [p[0], p[1]]) }, { name: t('Upload'), color: '#19F5C8', points: pts.map(p => [p[0], p[2]]) }],

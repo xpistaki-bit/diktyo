@@ -837,6 +837,7 @@ kommt. Die Testnachricht hat `"test": true` und keine Ereignisse.
 | Sicherheits-Check | ein neuer Befund der Stufe hoch oder mittel (siehe *Sicherheits-Check*) |
 | Wachliste | ein beobachtetes System fällt aus oder wechselt IP, MAC, Name oder Anschluss (siehe *Übersicht*) |
 | Dienst-Prüfung gestört / wieder in Ordnung | eine HTTP-/HTTPS-/TCP-Prüfung schlägt zweimal hintereinander fehl bzw. klappt wieder (siehe *Dienst-Prüfungen*) |
+| Verbindungsqualität verschlechtert | drei Messrunden hintereinander viel Paketverlust oder deutlich höhere Antwortzeit zu einem festen Ziel (siehe *Verbindungsqualität*) |
 | TLS-Zertifikat läuft bald ab | das Zertifikat einer HTTPS-Prüfung läuft in höchstens 14 Tagen ab |
 | IP-Konflikt / Doppelte MAC-Adresse | zwei Geräte benutzen gerade dieselbe IP, eine MAC ist gleichzeitig mit mehreren IPs aktiv, oder eine IP/MAC ist bei zwei Geräten eingetragen (siehe *Doppelte IP- und MAC-Adressen*) |
 
@@ -870,9 +871,33 @@ war). Was bewusst so ist, im IPAM mit *gelesen* quittieren. „Gleichzeitig“ h
   und meldet unter *Braucht Aufmerksamkeit*, wenn der Download unter die Hälfte der Leitung fällt, die die FRITZ!Box
   meldet. Gemessen wird díktyos Weg ins Internet – steht díktyo hinter einem weiteren Router (z. B. ASUS hinter der
   FRITZ!Box), zählt dessen Anbindung mit.
+- **Bufferbloat:** Während Download und Upload misst díktyo laufend die Antwortzeit über eine eigene Verbindung. Steigt
+  sie unter Last stark an, puffert ein Gerät auf dem Weg (meist der Router) zu viel – Videotelefonate und Spiele ruckeln,
+  sobald jemand etwas herunterlädt. Angezeigt werden die Antwortzeit unter Last (Download/Upload) und eine Note nach dem
+  stärksten Anstieg: A+ (< 5 ms), A (< 30 ms), B (< 60 ms), C (< 200 ms), D (< 400 ms), sonst F. Abhilfe schafft meist
+  SQM/Smart Queue (z. B. OpenWrt „SQM QoS“, OPNsense „Shaper“, UniFi „Smart Queues“).
 - **iperf3 zu einem Gerät:** im Gerätedialog *Durchsatz messen (iperf3)*. Auf dem Gerät muss ein iperf3-Server laufen
   (`iperf3 -s`, Port 5201; z. B. NAS, Proxmox-Host, Linux-Rechner). díktyo misst in beide Richtungen und führt den
   Verlauf je Gerät. Der Installer bringt den iperf3-Client mit (ab 0.19; er läuft nicht als Server).
+
+### Verbindungsqualität (Latenz, Paketverlust, Traceroute)
+
+*Integrationen → Verbindungsqualität* misst dauerhaft vom díktyo-Rechner aus **Antwortzeit, Jitter und Paketverlust** zu
+festen Zielen – je Runde 10 Pings im Abstand von 0,2 s, alle 60 Sekunden (einstellbar: 30 s bis 5 min).
+
+- **Ziele:** Vorgabe sind der Router (aus den Integrationen bzw. das Gateway des díktyo-Rechners), `1.1.1.1` (Cloudflare)
+  und der DNS-Server des díktyo-Rechners. *Ziele …* ändert die Liste (eine Zeile je Ziel: `Name = IP oder Hostname`,
+  höchstens 8) oder schaltet die Dauermessung aus. So lässt sich auseinanderhalten, ob es im Heimnetz (Router), an der
+  Leitung (1.1.1.1) oder beim DNS hakt.
+- Die Tafel zeigt den letzten Wert, Mittel, 95-%-Wert und Höchstwert der Antwortzeit sowie den mittleren Verlust, dazu
+  Diagramme über 6 h bis 7 Tage (so lange, wie Messwerte aufbewahrt werden).
+- **Meldung:** Drei Runden hintereinander mit mindestens 10 % Verlust oder einer Antwortzeit über dem Dreifachen des
+  üblichen Werts (mindestens 50 ms) – dann einmal die Benachrichtigung *Verbindungsqualität verschlechtert* und ein
+  Eintrag unter *Braucht Aufmerksamkeit*; nach drei guten Runden ist das Ziel wieder meldebereit.
+- **Traceroute:** je Ziel per Knopf oder zu einer beliebigen Adresse über das Eingabefeld. díktyo nutzt `tracepath`
+  (installiert der Installer ab 0.54 mit), sonst `traceroute`, sonst Pings mit steigender TTL (dann sind die Zeiten
+  Näherungen). Bekannte Geräte des Profils werden an ihrer Station mit Namen angezeigt.
+- Prometheus: `diktyo_netq_rtt_milliseconds`, `diktyo_netq_jitter_milliseconds`, `diktyo_netq_loss_ratio`.
 
 ## 6. Topologie
 
