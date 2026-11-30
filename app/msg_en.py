@@ -397,6 +397,13 @@ PATTERNS = [
     ("Internet für {} {} (Adressliste {})", "Internet for {} {} (address list {})"),
     ("Der MikroTik trägt {} in die Adressliste „{}“ ein; eine Filterregel verwirft deren Verbindungen ins Internet. Das eigene Netz bleibt erreichbar.", "The MikroTik adds {} to the address list “{}”; a filter rule drops its connections to the internet. The local network stays reachable."),
     ("Am MikroTik fehlt die Regel, die die Adressliste „{}“ sperrt – einmal im Terminal anlegen: {} (oder in der Integration „díktyo legt sie an“ wählen)", "The MikroTik has no rule that blocks the address list “{}” – create it once in the terminal: {} (or choose “díktyo creates it” in the integration)"),
+    ("Port {}: keine Antwort", "Port {}: no answer"),
+    ("Port {}: Verbindung abgelehnt", "Port {}: connection refused"),
+    ("HTTP {} (erwartet {})", "HTTP {} (expected {})"),
+    ("Suchwort „{}“ nicht gefunden", "Keyword “{}” not found"),
+    ("Zertifikat ungültig: {}", "Certificate invalid: {}"),
+    ("nicht erreichbar: {}", "not reachable: {}"),
+    ("Keine Antwort auf dem Weg zu {}", "No answer on the way to {}"),
     ("{}: {}", "{}: {}"),  # zuletzt: „Name: Meldung“ – beide Teile einzeln übersetzen
 ]
 
@@ -586,4 +593,21 @@ ERR_EN.update({
     "Für die Quarantäne wird eine FRITZ!Box-, OPNsense- (mit Alias) oder MikroTik-Integration gebraucht": "Quarantine needs a FRITZ!Box, OPNsense (with alias) or MikroTik integration",
     "Internetzugang sperren (MikroTik)": "Block internet access (MikroTik)",
     "Internetzugang freigeben (MikroTik)": "Allow internet access (MikroTik)"
+})
+ERR_EN.update({
+    "Unbekannte Art der Prüfung": "Unknown check type",
+    "Port bitte zwischen 1 und 65535 angeben": "Please enter a port between 1 and 65535",
+    "Erwarteter Status bitte wie „200-399“ oder „200,401“ angeben": "Please give the expected status like “200-399” or “200,401”",
+    "Hostname enthält ungültige Zeichen": "Hostname contains invalid characters",
+    "Diese Prüfung gibt es nicht": "This check does not exist",
+    "Höchstens 500 Prüfungen je Profil": "At most 500 checks per profile",
+    "Gerät hat keine IPv4-Adresse": "Device has no IPv4 address",
+    "keine Antwort (Zeitüberschreitung)": "no answer (timeout)",
+    "Verbindung abgelehnt": "connection refused",
+    "Antwort dauert zu lange": "response takes too long"
+})
+ERR_EN.update({
+    "Ziel bitte als IP-Adresse oder Hostname angeben": "Please enter the target as IP address or hostname",
+    "ping nicht verfügbar": "ping not available",
+    "keine Antwort": "no answer"
 })

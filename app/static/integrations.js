@@ -224,6 +224,7 @@ async function tabIntegrations(ctx) {
           <button class="pri" data-add="docker">${t('+ Docker')}</button><button class="pri" data-add="shelly">${t('+ Shelly / Tasmota')}</button><button class="pri" data-add="dnsfilter">${t('+ Pi-hole / AdGuard')}</button><button class="pri" data-add="devolo">${t('+ devolo Powerline')}</button></div>` : ''}</div>
     </div>
     <div class="grid-out" style="margin-top:16px"><div id="speedbox"></div><div id="prombox"></div></div>
+    <div id="netqbox" style="margin-top:16px"></div>
     <p class="muted small">${t('Benachrichtigungen und Quarantäne stehen jetzt unter')} <a href="#/einstellungen/${ctx.pid}">${t('Einstellungen → Profil-Einstellungen')}</a>, ${t('Zeitpläne und letzte Aktionen im Reiter')} <a href="#/p/${ctx.pid}/aktionen">${t('Aktionen')}</a>.</p>
     <div id="ints" class="ints-grid" style="margin-top:16px">${r.integrations.map(i => `<div class="panel integ ${BIG_CARDS.includes(i.driver) ? 'big' : ''}" data-id="${i.id}">
         <div class="row between int-h"><div class="row"><span class="dot ${st(i)}"></span><b>${h(i.name)}</b><span class="muted mono small">${h(i.host)}</span>
@@ -318,8 +319,9 @@ async function tabIntegrations(ctx) {
   masonry($('#ints', ctx.el));
   // Ansicht aktuell halten, solange der Reiter offen ist
   { const hb = document.createElement('div'); hb.style.marginTop = '16px'; ctx.el.appendChild(hb); waits.push(healthPanel(ctx, hb)); }
+  { const cb = document.createElement('div'); cb.style.marginTop = '16px'; ctx.el.appendChild(cb); waits.push(checksPanel(ctx, cb)); }
   clearTimeout(tabIntegrations.timer);
-  waits.push(speedSettings(ctx, $('#speedbox', ctx.el)), promPanel(ctx, $('#prombox', ctx.el)));
+  waits.push(speedSettings(ctx, $('#speedbox', ctx.el)), promPanel(ctx, $('#prombox', ctx.el)), netqPanel(ctx, $('#netqbox', ctx.el)));
   await Promise.allSettled(waits);
   // jede Minute aktualisieren: neue Ansicht unsichtbar fertig bauen und dann in einem Schritt tauschen
   tabIntegrations.timer = setTimeout(async () => {
@@ -871,3 +873,173 @@ async function integrationDialog(ctx, i, drv) {
 }
 
 window.INV.integrationen = tabIntegrations;
+
+/* ---------------------------------------------------------------- Dienst-Prüfungen (HTTP, HTTPS, TCP) */
+const CK_IV = { 30: '30 s', 60: '1 min', 300: '5 min', 900: '15 min' };
+function ckStatus(x) {
+  if (!x.enabled) return `<span class="muted">${t('pausiert')}</span>`;
+  if (x.status === 'up') return `<span class="okc">● ${t('in Ordnung')}</span>`;
+  if (x.status === 'down') return `<span class="errtxt">● ${t('gestört')}</span>`;
+  return x.last_error ? `<span class="warnc">● ${h(ts(x.last_error))}</span>` : `<span class="muted">${t('noch nicht geprüft')}</span>`;
+}
+function ckCert(x) {
+  if (x.cert_days == null) return '';
+  const cls = x.cert_days < 0 ? 'errtxt' : x.cert_days <= 14 ? 'warnc' : 'muted';
+  return `<span class="${cls}" title="${h(x.cert_subject || '')} · ${h(fmtDate(x.cert_expires))}">🔒 ${x.cert_days < 0 ? t('abgelaufen') : t('{n} Tage', { n: x.cert_days })}</span>`;
+}
+function ckRow(x, canEdit, withDevice) {
+  return `<tr data-ck="${x.id}">${withDevice ? `<td><a href="#" data-ckdev="${x.device_id}">${h(x.device)}</a></td>` : ''}
+    <td><b>${h(x.label)}</b><div class="mono small muted">${h(x.target || t('keine Adresse'))}</div></td>
+    <td class="small">${ckStatus(x)}${x.status === 'down' && x.last_error ? `<div class="small muted">${h(ts(x.last_error))}</div>` : ''}</td>
+    <td class="mono small">${x.last_ms != null ? fmtMs(x.last_ms) : '–'}${x.last_code ? ` · ${x.last_code}` : ''}</td>
+    <td class="mono small">${fmtPct(x.a24 != null ? { pct: x.a24 } : null)}</td><td class="small">${ckCert(x)}</td>
+    <td class="act"><button type="button" class="sm" data-ckrun="${x.id}">${t('Prüfen')}</button>${canEdit ? `<button type="button" class="sm" data-ckedit="${x.id}">${t('Bearbeiten')}</button><button type="button" class="sm danger" data-ckdel="${x.id}">${t('Löschen')}</button>` : ''}</td></tr>`;
+}
+function ckForm(x, intervals) {
+  x = x || {};
+  const iv = intervals || [30, 60, 300, 900];
+  return `<div class="grid3">
+      <div><label>${t('Art')}</label><select name="kind">${[['https', 'HTTPS'], ['http', 'HTTP'], ['tcp', t('TCP-Port')]].map(([k, l]) => `<option value="${k}"${(x.kind || 'https') === k ? ' selected' : ''}>${l}</option>`).join('')}</select></div>
+      <div><label>${t('Port')}</label><input name="port" type="number" min="1" max="65535" value="${h(x.port || '')}" placeholder="443"></div>
+      <div><label>${t('Intervall')}</label><select name="interval_s">${iv.map(v => `<option value="${v}"${(x.interval_s || 60) === v ? ' selected' : ''}>${CK_IV[v] || v + ' s'}</option>`).join('')}</select></div>
+      <div data-http><label>${t('Pfad')}</label><input name="path" value="${h(x.path || '/')}"></div>
+      <div data-http><label>${t('Erwarteter Status')}</label><input name="expect" value="${h(x.expect || '')}" placeholder="200-399"></div>
+      <div data-http><label>${t('Suchwort in der Antwort (optional)')}</label><input name="keyword" value="${h(x.keyword || '')}"></div>
+      <div><label>${t('Name (optional)')}</label><input name="name" value="${h(x.name || '')}" placeholder="${t('z. B. Weboberfläche')}"></div>
+      <div><label>${t('Hostname statt IP (optional)')}</label><input name="host" value="${h(x.host || '')}" placeholder="nas.example.org"></div>
+      <div style="align-self:end"><label class="chk" data-https><input type="checkbox" name="verify_tls" ${x.verify_tls ? 'checked' : ''}> ${t('Zertifikat streng prüfen')}</label>
+        ${x.id ? `<label class="chk"><input type="checkbox" name="enabled" ${x.enabled !== false ? 'checked' : ''}> ${t('aktiv')}</label>` : ''}</div></div>
+    <p class="muted small">${t('Ohne Hostname prüft díktyo die aktuelle IP des Geräts. HTTPS: Ablaufdatum des Zertifikats wird immer gelesen; „streng prüfen“ verlangt zusätzlich eine gültige Zertifikatskette (bei selbst signierten Zertifikaten aus lassen).')}</p>`;
+}
+function ckBindForm(f) {
+  const sync = () => {
+    const k = $('[name=kind]', f).value;
+    $$('[data-http]', f).forEach(e => e.hidden = k === 'tcp');
+    $$('[data-https]', f).forEach(e => e.hidden = k !== 'https');
+    const p = $('[name=port]', f);
+    p.placeholder = k === 'http' ? '80' : k === 'https' ? '443' : '22';
+  };
+  $('[name=kind]', f).onchange = sync; sync();
+}
+function ckRead(f) {
+  const g = n => $(`[name=${n}]`, f);
+  return { kind: g('kind').value, port: +g('port').value || null, interval_s: +g('interval_s').value, path: g('path').value, expect: g('expect').value,
+    keyword: g('keyword').value, name: g('name').value, host: g('host').value, verify_tls: g('verify_tls').checked,
+    ...(g('enabled') ? { enabled: g('enabled').checked } : {}) };
+}
+async function ckEdit(ctx, x, did, intervals, done) {
+  const v = await dialog(x ? t('Prüfung bearbeiten') : t('Prüfung anlegen'), `<div data-ckf>${ckForm(x, intervals)}</div>`,
+    { ok: t('Speichern'), wide: true, onOpen: f => ckBindForm(f), onOk: f => ckRead(f) });
+  if (!v) return done();
+  try {
+    const r = x ? await api('PUT', `/api/profiles/${ctx.pid}/checks/${x.id}`, v) : await api('POST', `/api/profiles/${ctx.pid}/devices/${did}/checks`, v);
+    toast(r.status === 'up' ? t('Prüfung in Ordnung') : r.last_error ? t('Gespeichert – erste Prüfung: {e}', { e: ts(r.last_error) }) : t('gespeichert'), r.status !== 'up' && !!r.last_error);
+    done();
+  } catch (e) { toast(e.message, true); }
+}
+function ckBindRows(ctx, el, list, intervals, reload, back = reload) {
+  $$('[data-ckrun]', el).forEach(b => b.onclick = async () => {
+    b.disabled = true;
+    try { const r = await api('POST', `/api/profiles/${ctx.pid}/checks/${b.dataset.ckrun}/run`); toast(r.status === 'up' ? t('Prüfung in Ordnung') : ts(r.last_error || t('gestört')), r.status !== 'up'); }
+    catch (e) { toast(e.message, true); }
+    reload();
+  });
+  $$('[data-ckedit]', el).forEach(b => b.onclick = () => { const x = list.find(y => y.id === +b.dataset.ckedit); ckEdit(ctx, x, x.device_id, intervals, back); });
+  $$('[data-ckdel]', el).forEach(b => b.onclick = async () => {
+    if (await confirmDlg(t('Prüfung löschen'), t('Diese Prüfung und ihren Verlauf löschen?'), t('Löschen'))) {
+      try { await api('DELETE', `/api/profiles/${ctx.pid}/checks/${b.dataset.ckdel}`); } catch (e) { toast(e.message, true); }
+    }
+    back();
+  });
+  $$('[data-ckdev]', el).forEach(a => a.onclick = ev => { ev.preventDefault(); deviceDialog(ctx, +a.dataset.ckdev); });
+}
+// Gerätedialog
+async function deviceChecks(ctx, did, el) {
+  let r;
+  try { r = await api('GET', `/api/profiles/${ctx.pid}/devices/${did}/checks`); } catch { el.innerHTML = ''; return; }
+  const reload = () => deviceChecks(ctx, did, el);
+  const back = () => deviceDialog(ctx, did);  // Unterdialog hat den Gerätedialog ersetzt
+  const sug = r.suggest.filter(s => !r.checks.some(x => x.kind === s.kind && x.port === s.port));
+  el.innerHTML = `<h4>${t('Dienst-Prüfungen')}</h4>
+    ${r.checks.length ? `<div class="table-wrap"><table class="compact"><thead><tr><th>${t('Prüfung')}</th><th>${t('Status')}</th><th>${t('Antwort')}</th><th>24 h</th><th>${t('Zertifikat')}</th><th></th></tr></thead>
+      <tbody>${r.checks.map(x => ckRow(x, ctx.canEdit, false)).join('')}</tbody></table></div>`
+      : `<p class="muted small">${t('Prüft regelmäßig, ob ein Dienst antwortet – Weboberfläche (HTTP/HTTPS mit Statuscode und Zertifikat) oder ein beliebiger TCP-Port. Meldet sich, wenn das Gerät zwar auf Ping antwortet, der Dienst aber nicht.')}</p>`}
+    ${ctx.canEdit ? `<div class="row" style="gap:6px;flex-wrap:wrap"><button type="button" class="sm" data-ckadd>${t('Prüfung anlegen …')}</button>
+      ${sug.map((s, i) => `<button type="button" class="sm link" data-cksug="${i}">+ ${s.kind.toUpperCase()} ${s.port}</button>`).join('')}</div>` : ''}`;
+  ckBindRows(ctx, el, r.checks, r.intervals, reload, back);
+  const add = $('[data-ckadd]', el); if (add) add.onclick = () => ckEdit(ctx, null, did, r.intervals, back);
+  $$('[data-cksug]', el).forEach(b => b.onclick = async () => {
+    try { await api('POST', `/api/profiles/${ctx.pid}/devices/${did}/checks`, sug[+b.dataset.cksug]); reload(); } catch (e) { toast(e.message, true); }
+  });
+}
+// Integrationen: alle Prüfungen des Profils
+async function checksPanel(ctx, el) {
+  let r;
+  try { r = await api('GET', `/api/profiles/${ctx.pid}/checks`); } catch { return; }
+  const down = r.checks.filter(x => x.status === 'down').length;
+  el.innerHTML = `<div class="panel"><div class="row between"><h3 style="margin:0">${t('Dienst-Prüfungen')}</h3>
+      <span class="muted small">${r.checks.length ? (down ? `<span class="errtxt">${t('{n} gestört', { n: down })}</span>` : t('alle in Ordnung')) : ''}</span></div>
+    ${r.checks.length ? `<div class="table-wrap"><table class="compact"><thead><tr><th>${t('Gerät')}</th><th>${t('Prüfung')}</th><th>${t('Status')}</th><th>${t('Antwort')}</th><th>24 h</th><th>${t('Zertifikat')}</th><th></th></tr></thead>
+      <tbody>${r.checks.map(x => ckRow(x, ctx.canEdit, true)).join('')}</tbody></table></div>`
+      : `<p class="muted small">${t('Noch keine Prüfungen. Im Gerätedialog unter „Dienst-Prüfungen“ anlegen – z. B. HTTPS für NAS, Proxmox oder Home Assistant, TCP für SSH oder eine Datenbank.')}</p>`}</div>`;
+  ckBindRows(ctx, el, r.checks, null, () => checksPanel(ctx, el));
+}
+
+/* ---------------------------------------------------------------- Verbindungsqualität: Latenz, Jitter, Verlust; Traceroute */
+const NQ_COLORS = ['#00E5FF', '#19F5C8', '#FFB020', '#B388FF', '#FF6B9A', '#7FA6C4', '#2D7BFF', '#C6FF00'];
+const fmtLoss = v => v == null ? '–' : `${(+v).toLocaleString(LANG === 'en' ? 'en-GB' : 'de-DE', { maximumFractionDigits: 1 })} %`;
+async function netqPanel(ctx, el, hours) {
+  hours = hours || netqPanel.hours || 24; netqPanel.hours = hours;
+  let r;
+  try { r = await api('GET', `/api/profiles/${ctx.pid}/netq?hours=${hours}`); } catch { el.innerHTML = ''; return; }
+  const s = r.settings, ch = r.chart.series;
+  const series = what => r.targets.map((x, i) => ({ name: x.label, color: NQ_COLORS[i % NQ_COLORS.length], points: ch[`q:${x.host}:${what}`] || [] }));
+  el.innerHTML = `<div class="panel"><div class="row between"><h3 style="margin:0">${t('Verbindungsqualität')}</h3>
+      <span class="row" style="gap:6px;flex-wrap:nowrap"><select class="sm" data-nqh style="width:auto;margin:0">${[[6, '6 h'], [24, '24 h'], [48, '48 h'], [168, t('7 Tage')]].map(([v, l]) => `<option value="${v}"${v === hours ? ' selected' : ''}>${l}</option>`).join('')}</select>
+      ${ctx.canEdit ? `<button class="sm" data-nqrun>${t('Jetzt messen')}</button><button class="sm" data-nqedit>${t('Ziele …')}</button>` : ''}</span></div>
+    <p class="muted small" style="margin-top:4px">${s.enabled ? t('Misst alle {i} Antwortzeit, Jitter und Paketverlust vom díktyo-Rechner zu festen Zielen (je 10 Pings). Steigt der Verlust oder die Antwortzeit deutlich, meldet díktyo das.', { i: s.interval_s >= 60 ? `${s.interval_s / 60} min` : `${s.interval_s} s` }) : t('Dauermessung ist ausgeschaltet.')}</p>
+    <div class="table-wrap"><table class="compact"><thead><tr><th>${t('Ziel')}</th><th>${t('jetzt')}</th><th>${t('Jitter')}</th><th>${t('Verlust')}</th><th>Ø / p95 / max</th><th>${t('Ø Verlust')}</th><th></th></tr></thead><tbody>
+      ${r.targets.map((x, i) => `<tr><td><span class="dot" style="background:${NQ_COLORS[i % NQ_COLORS.length]}"></span> <b>${h(x.label)}</b> <span class="mono small muted">${h(x.host)}</span>${x.degraded ? ` <span class="warnc small">${t('verschlechtert')}</span>` : ''}</td>
+        <td class="mono small">${fmtMs(x.rtt)}</td><td class="mono small">${fmtMs(x.jitter)}</td><td class="mono small ${x.loss > 0 ? 'warnc' : ''}">${fmtLoss(x.loss)}</td>
+        <td class="mono small">${x.rtt_avg != null ? `${fmtMs(x.rtt_avg)} / ${fmtMs(x.rtt_p95)} / ${fmtMs(x.rtt_max)}` : '–'}</td><td class="mono small">${fmtLoss(x.loss_avg)}</td>
+        <td class="act"><button class="sm" data-nqtr="${h(x.host)}">${t('Traceroute')}</button></td></tr>`).join('')}
+    </tbody></table></div>
+    ${r.targets.some(x => (ch[`q:${x.host}:rtt`] || []).length > 1) ? `<div class="grid2"><div><p class="muted small" style="margin:6px 0 0">${t('Antwortzeit')}</p><div class="chartbox">${chartSvg(series('rtt'), hours * 3600, { height: 120, fmt: v => fmtMs(v) })}</div></div>
+      <div><p class="muted small" style="margin:6px 0 0">${t('Paketverlust')}</p><div class="chartbox">${chartSvg(series('loss'), hours * 3600, { height: 120, fmt: v => fmtLoss(v) })}</div></div></div>` : ''}
+    <div class="row" style="gap:6px;margin-top:8px"><input data-nqhost placeholder="${t('Traceroute zu … (IP oder Hostname)')}" style="max-width:260px;margin:0"><button class="sm" data-nqtrfree>${t('Traceroute')}</button></div></div>`;
+  $('[data-nqh]', el).onchange = ev => netqPanel(ctx, el, +ev.target.value);
+  const run = $('[data-nqrun]', el);
+  if (run) run.onclick = async () => { run.disabled = true; try { await api('POST', `/api/profiles/${ctx.pid}/netq/run`); } catch (e) { toast(e.message, true); } netqPanel(ctx, el); };
+  const ed = $('[data-nqedit]', el);
+  if (ed) ed.onclick = () => netqEdit(ctx, r, () => netqPanel(ctx, el));
+  $$('[data-nqtr]', el).forEach(b => b.onclick = () => traceDialog(ctx, b.dataset.nqtr));
+  $('[data-nqtrfree]', el).onclick = () => { const v = $('[data-nqhost]', el).value.trim(); if (v) traceDialog(ctx, v); };
+  $('[data-nqhost]', el).onkeydown = ev => { if (ev.key === 'Enter') { ev.preventDefault(); $('[data-nqtrfree]', el).click(); } };
+}
+async function netqEdit(ctx, r, done) {
+  const s = r.settings;
+  const lines = s.targets.map(x => `${x.label} = ${x.host}`).join('\n');
+  const v = await dialog(t('Ziele der Verbindungsqualität'), `<label class="chk"><input type="checkbox" name="enabled" ${s.enabled ? 'checked' : ''}> ${t('Dauermessung eingeschaltet')}</label>
+    <label>${t('Intervall')}</label><select name="interval_s">${r.intervals.map(i => `<option value="${i}"${i === s.interval_s ? ' selected' : ''}>${i >= 60 ? i / 60 + ' min' : i + ' s'}</option>`).join('')}</select>
+    <label>${t('Ziele (eine Zeile je Ziel: Name = IP oder Hostname, höchstens 8)')}</label><textarea name="targets" rows="6" class="mono">${h(lines)}</textarea>
+    <p class="muted small">${t('Leer lassen für die Vorgabe: {d}.', { d: r.defaults.map(x => `${x.label} = ${x.host}`).join(', ') })}</p>`,
+    { onOk: f => ({ enabled: $('[name=enabled]', f).checked, interval_s: +$('[name=interval_s]', f).value,
+      targets: $('[name=targets]', f).value.split('\n').map(l => l.trim()).filter(Boolean).map(l => { const [a, b] = l.includes('=') ? l.split('=') : [l, l]; return { label: a.trim(), host: (b || a).trim() }; }) }) });
+  if (!v) return;
+  try { await api('PUT', `/api/profiles/${ctx.pid}/netq`, v); toast(t('gespeichert')); done(); } catch (e) { toast(e.message, true); }
+}
+async function traceDialog(ctx, host) {
+  const p = dialog(t('Traceroute zu {h}', { h: host }), `<div data-trout><p class="muted">${t('läuft … (bis zu einer halben Minute)')}</p></div>`, { ok: null });
+  try {
+    const r = await api('POST', `/api/profiles/${ctx.pid}/netq/traceroute`, { host });
+    const box = $('[data-trout]');
+    if (box) box.innerHTML = `<div class="table-wrap"><table class="compact"><thead><tr><th>#</th><th>${t('Station')}</th><th>${t('Antwortzeit')}</th></tr></thead><tbody>
+      ${r.hops.map(x => `<tr><td class="mono small">${x.hop}</td><td>${x.ip ? `<span class="mono">${h(x.ip)}</span>${x.device ? ` <b>${h(x.device)}</b>` : ''}` : '<span class="muted">*</span>'}</td>
+        <td class="mono small">${x.ms != null ? (x.approx ? '≈ ' : '') + fmtMs(x.ms) : '–'}</td></tr>`).join('')}</tbody></table></div>
+      <p class="muted small">${t('Werkzeug: {w}. „*“ = Station antwortet nicht (üblich bei Routern beim Provider).', { w: h(r.tool) })}${r.tool === 'ping' ? ' ' + t('Zeiten sind Näherungen (ohne tracepath gemessen).') : ''}</p>`;
+  } catch (e) {
+    const box = $('[data-trout]');
+    if (box) box.innerHTML = `<p class="errtxt">${h(e.message)}</p>`;
+  }
+  return p;
+}

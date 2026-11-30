@@ -106,6 +106,18 @@ def render(c, pid):
     o.add("diktyo_devices_offline", "Bestätigte überwachte Geräte, die gerade offline sind", "gauge", sum(1 for d in conf if d["online"] == 0))
     o.add("diktyo_inbox_devices", "Gefundene, noch nicht übernommene Geräte (Posteingang)", "gauge", sum(1 for d in devs if d["status"] == "discovered"))
     lat = _latest(c, pid)
+    from . import checks, netquality
+    for tq in netquality.settings(c, pid)["targets"]:
+        ql = dict(target=tq["label"], host=tq["host"])
+        if f"q:{tq['host']}:rtt" in lat:
+            o.add("diktyo_netq_rtt_milliseconds", "Antwortzeit zum festen Ziel (Mittel der letzten Messrunde)", "gauge", lat[f"q:{tq['host']}:rtt"][0], **ql)
+        if f"q:{tq['host']}:jitter" in lat:
+            o.add("diktyo_netq_jitter_milliseconds", "Jitter zum festen Ziel (letzte Messrunde)", "gauge", lat[f"q:{tq['host']}:jitter"][0], **ql)
+        if f"q:{tq['host']}:loss" in lat:
+            o.add("diktyo_netq_loss_ratio", "Paketverlust zum festen Ziel (0–1, letzte Messrunde)", "gauge", lat[f"q:{tq['host']}:loss"][0] / 100, **ql)
+    chk = {}
+    for k in c.execute("SELECT * FROM service_checks WHERE profile_id=? AND enabled=1", (pid,)):
+        chk.setdefault(k["device_id"], []).append(k)
     for d in conf:
         did = str(d["id"])  # id-Label: eindeutig, auch wenn zwei Geräte gleich heißen
         lab = dict(id=did, device=d["name"], type=d["type"], ip=d["ip"] or "", location=d["loc"] or "", infra="1" if d["type"] in INFRA else "0")
@@ -119,6 +131,15 @@ def render(c, pid):
             a = health.availability(c, d["id"], 24)
             if a:
                 o.add("diktyo_device_availability_ratio", "Verfügbarkeit der letzten 24 Stunden (0–1)", "gauge", a["pct"] / 100, id=did, device=d["name"], window="24h")
+        for k in chk.get(d["id"], []):
+            kl = dict(id=did, device=d["name"], check=str(k["id"]), check_name=checks.label(k), kind=k["kind"])
+            if k["status"] in ("up", "down"):
+                o.add("diktyo_check_up", "Dienst-Prüfung (HTTP/HTTPS/TCP) in Ordnung (1) oder gestört (0)", "gauge", 1 if k["status"] == "up" else 0, **kl)
+            if k["last_ms"] is not None and k["status"] == "up":
+                o.add("diktyo_check_response_milliseconds", "Antwortzeit der Dienst-Prüfung (letzte Messung)", "gauge", k["last_ms"], **kl)
+            if k["cert_expires"]:
+                o.add("diktyo_cert_expiry_days", "Tage bis zum Ablauf des TLS-Zertifikats", "gauge",
+                      round((parse_ts(k["cert_expires"]).timestamp() - time.time()) / 86400, 1), **kl)
         fw = (json.loads(d["data"] or "{}").get("firmware") or {})
         if fw.get("installed"):
             o.add("diktyo_device_firmware_update_available", "Firmware-Update verfügbar (1) oder nicht (0)", "gauge", 1 if fw.get("update") else 0,

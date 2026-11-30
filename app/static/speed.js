@@ -3,6 +3,8 @@
    Die Messungen laufen im Hintergrunddienst; hier wird der Auftrag gestartet und sein Fortschritt angezeigt. */
 
 const fmtMbit = v => v == null ? '–' : `${(v / 1e6).toLocaleString(LANG === 'en' ? 'en-GB' : 'de-DE', { maximumFractionDigits: v < 1e7 ? 1 : 0 })} Mbit/s`;
+const bloatCls = g => !g ? '' : g.startsWith('A') ? 'okc' : g === 'B' ? '' : g === 'C' ? 'warnc' : 'errtxt';
+const bloatBadge = d => d?.bloat_grade ? `<span class="${bloatCls(d.bloat_grade)}" title="${h(t('Antwortzeit unter Last: Download {d}, Upload {u} (+{i})', { d: fmtMs(d.latency_down), u: fmtMs(d.latency_up), i: fmtMs(d.bloat_ms) }))}">${t('Bufferbloat')} <b class="mono">${h(d.bloat_grade)}</b></span>` : '';
 const SCHED_NAME = { 0: 'aus (nur von Hand)', 24: 'täglich', 12: 'alle 12 Stunden', 6: 'alle 6 Stunden', 3: 'alle 3 Stunden' };
 
 async function pollJob(jid, onTick, isAlive = () => true) {
@@ -36,7 +38,7 @@ function speedPanel(sp, canEdit, pid) {
       ${canEdit ? `<button class="sm" data-speedrun>${t('Jetzt messen')}</button>` : ''}</div>
     <div data-speedjob></div>
     ${l ? `<div class="speed-now"><span>↓ <b class="mono">${fmtMbit(l.down_bps)}</b></span><span>↑ <b class="mono">${fmtMbit(l.up_bps)}</b></span>
-        <span>${t('Ping')} <b class="mono">${fmtMs(l.ping_ms)}</b></span>${l.jitter_ms != null ? `<span>${t('Jitter')} <b class="mono">${fmtMs(l.jitter_ms)}</b></span>` : ''}</div>
+        <span>${t('Ping')} <b class="mono">${fmtMs(l.ping_ms)}</b></span>${l.jitter_ms != null ? `<span>${t('Jitter')} <b class="mono">${fmtMs(l.jitter_ms)}</b></span>` : ''}${l.detail?.bloat_grade ? `<span>${bloatBadge(l.detail)}</span>` : ''}</div>
       <p class="muted small" style="margin:2px 0 6px">${h(fmtDate(l.ts))} · ${h(l.server)}${l.scheduled ? ' · ' + t('geplant') : ''}</p>
       ${line}<div class="chartbox">${speedChart(sp.points)}</div>`
     : `<p class="muted small">${t('Noch keine Messung. „Jetzt messen“ prüft Ping, Download und Upload des díktyo-Rechners gegen speed.cloudflare.com (einige hundert MB Datenverkehr). Automatische Messungen: Integrationen → Speedtest.')}</p>`}
@@ -82,9 +84,10 @@ async function speedSettings(ctx, el) {
       <div><label>${t('Dauer je Richtung')}</label><select name="seconds" ${dis}>${[5, 8, 12, 20].map(v => `<option value="${v}" ${v === s.seconds ? 'selected' : ''}>${v} s</option>`).join('')}</select></div>
     </form>
     ${r.history.length > 1 ? `<div class="chartbox">${speedChart(r.history.slice().reverse().map(x => [x.ts, x.down_bps, x.up_bps]), 130)}</div>` : ''}
-    ${rows.length ? `<div class="table-wrap"><table class="compact"><thead><tr><th>${t('Zeit')}</th><th>↓</th><th>↑</th><th>${t('Ping')}</th><th>${t('Jitter')}</th><th>${t('Server')}</th></tr></thead><tbody>
+    ${rows.length ? `<div class="table-wrap"><table class="compact"><thead><tr><th>${t('Zeit')}</th><th>↓</th><th>↑</th><th>${t('Ping')}</th><th>${t('Jitter')}</th><th title="${t('Antwortzeit unter Last (Download / Upload) und Bewertung A+ bis F')}">${t('unter Last')}</th><th>${t('Server')}</th></tr></thead><tbody>
       ${rows.map(x => `<tr><td class="mono small">${h(fmtDate(x.ts))}${x.scheduled ? ` <span class="badge">${t('geplant')}</span>` : ''}</td><td class="mono small">${fmtMbit(x.down_bps)}</td><td class="mono small">${fmtMbit(x.up_bps)}</td>
-        <td class="mono small">${fmtMs(x.ping_ms)}</td><td class="mono small">${fmtMs(x.jitter_ms)}</td><td class="small">${h(x.server)}</td></tr>`).join('')}</tbody></table></div>
+        <td class="mono small">${fmtMs(x.ping_ms)}</td><td class="mono small">${fmtMs(x.jitter_ms)}</td>
+        <td class="mono small">${x.detail?.bloat_grade ? `${fmtMs(x.detail.latency_down)} / ${fmtMs(x.detail.latency_up)} <b class="${bloatCls(x.detail.bloat_grade)}">${h(x.detail.bloat_grade)}</b>` : '–'}</td><td class="small">${h(x.server)}</td></tr>`).join('')}</tbody></table></div>
       ${r.history.length > rows.length ? `<p class="muted small">${t('{n} Messungen gespeichert, die letzten 8 sind aufgeführt.', { n: r.history.length })}</p>` : ''}` : ''}</div>`;
   $$('#speedform select', el).forEach(sel => sel.onchange = async () => {
     try { await api('PUT', `${P}/speedtest`, fd($('#speedform', el))); toast(t('gespeichert')); } catch (e) { toast(e.message, true); }

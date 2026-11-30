@@ -16,9 +16,14 @@ from .db import now, parse_ts
 def availability(c, did, hours=24, t=None):
     """-> dict(pct, outages, longest_s, covered_s) oder None, wenn das Gerät in diesem Zeitraum nicht überwacht wurde.
     Zerlegt den Zeitraum in Abschnitte zwischen den Online/Offline-Wechseln; vor dem ersten bekannten Zustand wird nicht gezählt."""
+    evs = [(parse_ts(r["ts"]), r["online"]) for r in c.execute("SELECT ts, online FROM status_events WHERE device_id=? ORDER BY ts, id", (did,))]
+    return availability_of(evs, hours, t)
+
+
+def availability_of(evs, hours=24, t=None):
+    """Wie availability, aber für eine fertige Liste [(Zeit, 1|0)] (auch für Dienst-Prüfungen)."""
     t = t or dt.datetime.now().astimezone()
     t0 = t - dt.timedelta(hours=hours)
-    evs = [(parse_ts(r["ts"]), r["online"]) for r in c.execute("SELECT ts, online FROM status_events WHERE device_id=? ORDER BY ts, id", (did,))]
     before = [on for ts, on in evs if ts <= t0]
     state = before[-1] if before else None
     cursor = t0

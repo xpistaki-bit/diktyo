@@ -31,9 +31,14 @@ KINDS = {  # Art -> (deutsch, englisch, ntfy-Priorität, ntfy-Tag)
     "security_finding": ("Sicherheits-Check: {title_de}", "Security check: {title_en}", 4, "shield"),
     "ip_conflict": ("IP-Konflikt: {ip} – {who}", "IP conflict: {ip} – {who}", 5, "warning"),
     "mac_conflict": ("Doppelte MAC-Adresse: {mac} – {who}", "Duplicate MAC address: {mac} – {who}", 4, "warning"),
+    "check_down": ("Dienst gestört: {name} – {error}", "Service down: {name} – {error}", 4, "red_circle"),
+    "check_up": ("Dienst wieder erreichbar: {name}", "Service back up: {name}", 3, "green_circle"),
+    "net_quality": ("Verbindungsqualität: {target} – {loss} % Verlust, {rtt} ms", "Connection quality: {target} – {loss} % loss, {rtt} ms", 4, "chart_with_downwards_trend"),
+    "cert_expiring": ("Zertifikat läuft ab: {name} – noch {days} Tage (bis {expires})", "Certificate expiring: {name} – {days} days left (until {expires})", 4, "lock"),
 }
 DEFAULT_KINDS = ["device_offline", "new_device", "quarantined", "action_undo_failed", "schedule_failed", "speed_slow", "backup_failed",
-                 "integration_failed", "line_degraded", "port_forward_new", "watch_change", "security_finding", "ip_conflict", "mac_conflict"]
+                 "integration_failed", "line_degraded", "port_forward_new", "watch_change", "security_finding", "ip_conflict", "mac_conflict",
+                 "check_down", "cert_expiring", "net_quality"]
 DEFAULTS = dict(email=False, email_to="", ntfy=False, ntfy_url="https://ntfy.sh", ntfy_topic="", ntfy_token="", kinds=DEFAULT_KINDS,
                 lang="de", only_infra_offline=False, webhook=False, webhook_url="", webhook_secret="", monthly_report=False, monthly_from="")
 SECRETS = ("ntfy_token", "webhook_secret")

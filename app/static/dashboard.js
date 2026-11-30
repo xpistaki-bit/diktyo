@@ -52,6 +52,10 @@ function issuesPanel(r, pid) {
     ...(r.addr || []).map(x => `<li class="bad"><span class="ic">⇆</span><a href="#/p/${pid}/ipam">${x.code === 'live_ip' ? t('IP-Konflikt {ip}: {d}', { ip: h(x.ip), d: x.parties.map(p => h(p.device || p.mac)).join(' ↔ ') })
       : x.code === 'live_mac' ? t('MAC {mac} mit mehreren IPs: {ips}', { mac: h(x.mac), ips: h(x.ips.join(', ')) })
       : x.code === 'dup_ip' ? t('IP {ip} doppelt eingetragen: {d}', { ip: h(x.ip), d: x.devices.map(h).join(', ') }) : t('MAC {mac} doppelt eingetragen: {d}', { mac: h(x.mac), d: x.devices.map(h).join(', ') })}</a></li>`),
+    ...(r.netq || []).map(x => `<li class="warn"><span class="ic">〰</span><a href="#/p/${pid}/integrationen">${t('Verbindung zu {n}: {l} % Verlust, {r}', { n: h(x.label), l: x.loss ?? '–', r: fmtMs(x.rtt) })}</a></li>`),
+    ...(r.checks || []).map(x => x.kind === 'down'
+      ? `<li class="bad"><span class="ic">◍</span><span>${devLink(x.device_id, x.device)}: ${t('{c} gestört – {e}', { c: h(x.label), e: h(ts(x.error || '')) })}</span></li>`
+      : `<li class="warn"><span class="ic">🔒</span><span>${devLink(x.device_id, x.device)}: ${x.days < 0 ? t('Zertifikat ({c}) ist abgelaufen', { c: h(x.label) }) : t('Zertifikat ({c}) läuft in {n} Tagen ab', { c: h(x.label), n: x.days })}</span></li>`),
     ...(c.security?.high ? [`<li class="bad"><span class="ic">⛨</span><a href="#/p/${pid}/sicherheit">${t('Sicherheits-Check: {n} wichtige Befunde (Punktzahl {s})', { n: c.security.high, s: c.security.score })}</a></li>`] : []),
     ...(c.portfw_new ? [`<li class="warn"><span class="ic">⇄</span><a href="#/p/${pid}/portfreigaben">${c.portfw_new === 1 ? t('1 neue Portfreigabe') : t('{n} neue Portfreigaben', { n: c.portfw_new })}</a></li>`] : []),
     ...(c.quarantine ? [`<li class="warn"><span class="ic">⛔</span><a href="#/einstellungen/${pid}">${t('{n} in Quarantäne', { n: c.quarantine })}</a></li>`] : []),

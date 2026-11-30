@@ -542,6 +542,33 @@ MIGRATIONS = [
         PRIMARY KEY(device_id, day));
     CREATE INDEX rtt_daily_profile ON rtt_daily(profile_id, day);
     """,
+    # Dienst-Prüfungen je Gerät (HTTP, HTTPS, TCP) mit TLS-Ablauf; Wechsel up/down für die Verfügbarkeit
+    """
+    CREATE TABLE service_checks(
+        id INTEGER PRIMARY KEY,
+        profile_id INTEGER NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+        device_id INTEGER NOT NULL REFERENCES devices(id) ON DELETE CASCADE,
+        name TEXT NOT NULL DEFAULT '',
+        kind TEXT NOT NULL,
+        host TEXT NOT NULL DEFAULT '',
+        port INTEGER NOT NULL,
+        path TEXT NOT NULL DEFAULT '/',
+        expect TEXT NOT NULL DEFAULT '',
+        keyword TEXT NOT NULL DEFAULT '',
+        verify_tls INTEGER NOT NULL DEFAULT 0,
+        interval_s INTEGER NOT NULL DEFAULT 60,
+        enabled INTEGER NOT NULL DEFAULT 1,
+        created TEXT NOT NULL,
+        status TEXT, since TEXT, fails INTEGER NOT NULL DEFAULT 0,
+        last_ts REAL, last_ms REAL, last_code INTEGER, last_error TEXT NOT NULL DEFAULT '',
+        cert_expires TEXT, cert_subject TEXT NOT NULL DEFAULT '', cert_warned TEXT);
+    CREATE INDEX service_checks_device ON service_checks(device_id);
+    CREATE TABLE check_events(
+        check_id INTEGER NOT NULL REFERENCES service_checks(id) ON DELETE CASCADE,
+        ts TEXT NOT NULL,
+        ok INTEGER NOT NULL);
+    CREATE INDEX check_events_check ON check_events(check_id, ts);
+    """,
 ]
 
 

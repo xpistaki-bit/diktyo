@@ -173,6 +173,7 @@ async function deviceDialog(ctx, did) {
     ${d && d.status === 'confirmed' ? `<div class="row between qr-row"><span class="muted small">${t('Aufkleber mit QR-Code, der dieses Gerät in díktyo öffnet.')}</span><button type="button" class="sm" data-qrlabel>${QR_ICON} ${t('QR-Etikett')}</button></div><div id="watchbox"></div>` : ''}
     ${d ? '<div id="cablebox"></div>' : ''}
     ${d ? '<div id="healthbox"></div>' : ''}
+    ${d && d.status === 'confirmed' ? '<div id="checkbox"></div>' : ''}
     ${d && d.connected.length ? `<h4>${t('Verbundene Geräte')} (${d.connected.length})</h4><div class="table-wrap"><table class="compact"><thead><tr><th>${t('Name')}</th><th>${t('Verbindung')}</th><th>${t('IP')}</th><th>${t('MAC')}</th></tr></thead><tbody>
       ${d.connected.map(k => `<tr><td>${h(k.name)}</td><td>${t(MEDIUM_SHORT[k.medium])}${k.port_name ? ' · ' + t('Port') + ' ' + h(k.port_name) : ''}</td><td class="mono">${h(k.ip)}</td><td class="mono">${h(k.mac)}</td></tr>`).join('')}
       </tbody></table></div>` : ''}`;
@@ -201,6 +202,7 @@ async function deviceDialog(ctx, did) {
       const ql = $('[data-qrlabel]', f);
       if (ql) ql.onclick = () => openLabels(ctx.pid, [d.id], labelPrefs());
       if (d && $('#healthbox', f)) deviceHealth(ctx, d.id, $('#healthbox', f));
+      if (d && $('#checkbox', f)) deviceChecks(ctx, d.id, $('#checkbox', f));
       const bindIps = () => $$('[data-rmip]', f).forEach(b => b.onclick = () => b.closest('.iprow').remove());
       bindIps();
       const addip = $('#addip', f);

@@ -5,6 +5,7 @@ const NOTIFY_KIND = {
   device_offline: 'Gerät offline', device_online: 'Gerät wieder online', new_device: 'Neues Gerät', quarantined: 'Quarantäne',
   firmware_update: 'Firmware-Update', action_undo_failed: 'Zurückschalten fehlgeschlagen', schedule_failed: 'Zeitplan fehlgeschlagen',
   speed_slow: 'Internet langsam', backup_failed: 'Konfigurations-Backup fehlgeschlagen', integration_failed: 'Integration gestört', line_degraded: 'Leitung verschlechtert (DSL/Kabel)', port_forward_new: 'Neue Portfreigabe (auch UPnP)', security_finding: 'Sicherheits-Check: neuer Befund (hoch/mittel)', ip_conflict: 'IP-Konflikt (doppelte IP-Adresse)', mac_conflict: 'Doppelte MAC-Adresse',
+  check_down: 'Dienst-Prüfung gestört (HTTP/TCP)', check_up: 'Dienst-Prüfung wieder in Ordnung', cert_expiring: 'TLS-Zertifikat läuft bald ab', net_quality: 'Verbindungsqualität verschlechtert (Latenz/Paketverlust)',
   watch_change: 'Wachliste: Ausfall oder Änderung',
 };
 

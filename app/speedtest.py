@@ -143,18 +143,71 @@ def upload(cl, streams=4, seconds=8, limit=MAX_UP):
     return _measure(work, streams, seconds, limit)
 
 
+class LoadedLatency:
+    """Antwortzeit unter Last (Bufferbloat): misst während Download/Upload alle 250 ms mit einer eigenen Verbindung."""
+
+    def __init__(self, make_client=None):
+        self.make_client = make_client or _client
+        self.vals, self._stop = [], threading.Event()
+
+    def _run(self):
+        try:
+            with self.make_client() as cl:
+                while not self._stop.is_set():
+                    t0 = time.perf_counter()
+                    try:
+                        r = cl.get("/__down", params={"bytes": 0})
+                        if r.status_code == 200:
+                            self.vals.append(max(0.1, (time.perf_counter() - t0) * 1000 - _server_ms(r)))
+                    except httpx.HTTPError:
+                        pass
+                    self._stop.wait(0.25)
+        except Exception:  # noqa: BLE001 – Bufferbloat ist eine Zugabe, die Messung selbst soll nicht scheitern
+            pass
+
+    def __enter__(self):
+        self._th = threading.Thread(target=self._run, daemon=True)
+        self._th.start()
+        return self
+
+    def __exit__(self, *a):
+        self._stop.set()
+        self._th.join(5)
+
+    def median(self):
+        v = self.vals[2:] or self.vals  # die ersten Werte fallen in den Anlauf
+        return round(statistics.median(v), 1) if v else None
+
+
+GRADES = ((5, "A+"), (30, "A"), (60, "B"), (200, "C"), (400, "D"))
+
+
+def bloat_grade(idle, loaded_down, loaded_up):
+    """Bewertung nach dem stärksten Anstieg der Antwortzeit unter Last (Stufen wie bei verbreiteten Bufferbloat-Tests)."""
+    inc = [x - idle for x in (loaded_down, loaded_up) if x is not None and idle is not None]
+    if not inc:
+        return None, None
+    worst = max(0.0, max(inc))
+    return round(worst, 1), next((g for limit, g in GRADES if worst < limit), "F")
+
+
 def internet(streams=4, seconds=8, progress=lambda p, m: None):
-    """-> dict(down_bps, up_bps, ping_ms, jitter_ms, server, detail)"""
+    """-> dict(down_bps, up_bps, ping_ms, jitter_ms, server, detail) – detail mit Antwortzeit unter Last (Bufferbloat)"""
     info = {}
     with _client() as cl:
         progress(5, "Antwortzeit")
         ping, jitter = latency(cl, info=info)
         progress(20, "Download")
-        down, dbytes = download(cl, streams, seconds, MAX_DOWN)
+        with LoadedLatency() as ld:
+            down, dbytes = download(cl, streams, seconds, MAX_DOWN)
         progress(60, "Upload")
-        up, ubytes = upload(cl, streams, seconds, MAX_UP)
+        with LoadedLatency() as lu:
+            up, ubytes = upload(cl, streams, seconds, MAX_UP)
+    lat_down, lat_up = ld.median(), lu.median()
+    inc, grade = bloat_grade(ping, lat_down, lat_up)
     return dict(down_bps=down, up_bps=up, ping_ms=ping, jitter_ms=jitter, server=" ".join(x for x in ("Cloudflare", info.get("colo")) if x),
-                detail=dict(bytes_down=dbytes, bytes_up=ubytes, streams=streams, seconds=seconds))
+                detail=dict(bytes_down=dbytes, bytes_up=ubytes, streams=streams, seconds=seconds, latency_down=lat_down, latency_up=lat_up,
+                            bloat_ms=inc, bloat_grade=grade))
 
 
 # ------------------------------------------------------------ iperf3

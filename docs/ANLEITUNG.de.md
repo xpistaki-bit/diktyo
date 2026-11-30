@@ -731,6 +731,26 @@ mitschicken** setzen – dann kommt am Monatsersten der Bericht des Vormonats al
 Empfänger. Der erste Bericht betrifft den Monat, in dem das Häkchen gesetzt wurde. Voraussetzung ist der eingerichtete
 E-Mail-Versand.
 
+### Dienst-Prüfungen (HTTP, HTTPS, TCP)
+
+Der Ping sagt nur, dass ein Gerät antwortet – nicht, ob die Weboberfläche des NAS, Home Assistant oder der SSH-Dienst
+läuft. Dafür gibt es im Gerätedialog den Abschnitt **Dienst-Prüfungen**:
+
+- *Prüfung anlegen …* oder einer der Vorschläge (aus den beim Scan gesehenen offenen Ports, z. B. „+ HTTPS 443“).
+- **HTTP/HTTPS:** Port, Pfad, *erwarteter Status* (Standard 200–399; z. B. „200-399,401“, wenn die Seite eine Anmeldung
+  verlangt) und optional ein **Suchwort**, das in der Antwort vorkommen muss. Bei HTTPS liest díktyo immer das
+  **Ablaufdatum des Zertifikats**; „Zertifikat streng prüfen“ verlangt zusätzlich eine gültige Kette (bei selbst
+  signierten Zertifikaten, wie sie NAS und Router meist haben, aus lassen).
+- **TCP-Port:** nur, ob der Port eine Verbindung annimmt (SSH, Datenbank, MQTT …).
+- Geprüft wird die aktuelle IP des Geräts; für Zertifikate mit Namen kann stattdessen ein **Hostname** eingetragen
+  werden. Intervall 30 s bis 15 min.
+- Als **gestört** gilt eine Prüfung nach zwei Fehlschlägen hintereinander. Benachrichtigungen: *Dienst-Prüfung gestört*
+  (nicht zusätzlich, wenn das ganze Gerät offline ist), *wieder in Ordnung* und *TLS-Zertifikat läuft bald ab* (14 Tage
+  vorher, einmal je Zertifikat).
+- Alle Prüfungen des Profils stehen unter *Integrationen → Dienst-Prüfungen* (gestörte zuerst), gestörte und bald
+  ablaufende Zertifikate auch in der Übersicht unter *Braucht Aufmerksamkeit*. Prometheus: `diktyo_check_up`,
+  `diktyo_check_response_milliseconds`, `diktyo_cert_expiry_days`. Die Prüfungen sind Teil der Sicherung.
+
 ### Anmeldung über OIDC (Authentik, Keycloak, Logto …)
 
 Unter *Einstellungen → Anmeldung über OIDC (SSO)* (nur Administratoren) lässt sich ein eigener Identity Provider
@@ -816,6 +836,8 @@ kommt. Die Testnachricht hat `"test": true` und keine Ereignisse.
 | Neue Portfreigabe | ein Router meldet eine neue Portfreigabe oder UPnP-Weiterleitung (siehe *Portfreigaben und UPnP*) |
 | Sicherheits-Check | ein neuer Befund der Stufe hoch oder mittel (siehe *Sicherheits-Check*) |
 | Wachliste | ein beobachtetes System fällt aus oder wechselt IP, MAC, Name oder Anschluss (siehe *Übersicht*) |
+| Dienst-Prüfung gestört / wieder in Ordnung | eine HTTP-/HTTPS-/TCP-Prüfung schlägt zweimal hintereinander fehl bzw. klappt wieder (siehe *Dienst-Prüfungen*) |
+| TLS-Zertifikat läuft bald ab | das Zertifikat einer HTTPS-Prüfung läuft in höchstens 14 Tagen ab |
 | IP-Konflikt / Doppelte MAC-Adresse | zwei Geräte benutzen gerade dieselbe IP, eine MAC ist gleichzeitig mit mehreren IPs aktiv, oder eine IP/MAC ist bei zwei Geräten eingetragen (siehe *Doppelte IP- und MAC-Adressen*) |
 
 Mehrere Ereignisse werden höchstens einmal pro Minute zu einer Nachricht gebündelt. Beim Einschalten zählen nur neue

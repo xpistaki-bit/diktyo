@@ -1,6 +1,6 @@
 # díktyo – Plan, Erweiterungen und Verbesserungen
 
-Stand: Version 0.52.0 (November 2026). Ideen aus NetworkOptimizer, NetAlertX, homelable, reconYa, netronome,
+Stand: Version 0.53.0 (November 2026). Ideen aus NetworkOptimizer, NetAlertX, homelable, reconYa, netronome,
 ZeroTier und ntop sind in Abschnitt 4 eingeordnet (nur Ideen, kein übernommener Code). Die ausführliche Bedienung steht in [ANLEITUNG.de.md](ANLEITUNG.de.md),
 der technische Aufbau in [architecture.md](architecture.md).
 
@@ -74,6 +74,7 @@ der technische Aufbau in [architecture.md](architecture.md).
 | Verfügbarkeitsbericht als PDF | Je Monat für Infrastruktur und Wachliste: Verfügbarkeit, Ausfälle mit Beginn/Ende/Dauer, Ausfallzeit je Tag, mittlere und höchste Antwortzeit (neue Tageswerte `rtt_daily`, weil die Rohwerte nur Tage bleiben), Internet-Speedtests; Monatsauswahl unter *Erreichbarkeit & Firmware*, Versand am Monatsersten als E-Mail-Anhang, MCP-Werkzeug | 0.50 |
 | Quarantäne und Internetsperre über OPNsense/MikroTik | Quarantäne sperrt über die Integration, in deren Netz das Gerät liegt (FRITZ!Box, OPNsense mit Alias, MikroTik; bei Überschneidung FRITZ!Box), IP-Wechsel und Freigabe über dieselbe Integration; MikroTik-Internetsperre über Adressliste mit Block-Regel (selbst angelegt oder von díktyo ganz oben in der Forward-Kette), ohne Regel bricht die Sperre ab | 0.51 |
 | Topologie: Filter und Suche | *Zeigen*: nur Infrastruktur, nur offline, Standort (mit Unter-Standorten), VLAN, eigene Gruppe oder Tag – Treffer plus abgeblendeter Weg nach oben, eigene Anordnung; Netzplan-Export wahlweise nur für den Ausschnitt. Suche nach Name/IP/MAC/Hostname mit Markierung (auch in Gruppen) und Sprung zum Treffer | 0.52 |
+| Dienst-Prüfungen (HTTP/HTTPS/TCP) | Je Gerät: HTTP/HTTPS mit erwartetem Status und Suchwort, TCP-Port; Antwortzeit, Verfügbarkeit, gestört nach zwei Fehlschlägen; TLS-Ablauf (Warnung 14 Tage vorher), strenge Zertifikatsprüfung wählbar; Benachrichtigungen, Übersicht, Prometheus, Sicherung | 0.53 |
 | MikroTik und Sprache | MikroTik über die RouterOS-API (Port 8728/8729, RouterOS 6 und 7) als Standard, REST weiter wählbar, kein SSH-Backup mehr (RouterOS hat eigene Backups); alle Server-Meldungen, Aktionen, Diagnosen und gespeicherten Fehler auf Englisch, wenn Englisch gewählt ist (auch in Benachrichtigungen), Test gegen fehlende Übersetzungen; automatisch erzeugte Gerätenamen auf Englisch | 0.33.1 |
 | Netzplan-Export | Topologie als SVG, PNG (doppelte Auflösung), draw.io (Geräte mit IP/MAC/Typ/Modell/Standort als Eigenschaften) und Poster-PDF A4–A0 mit Schriftfeld, wahlweise auf A4 gekachelt mit Überlappung und Blattnummern; Gruppen aufklappbar; in Topologie und Ausgabe | 0.33 |
 
@@ -146,11 +147,9 @@ Einschätzung: Nutzen ★–★★★, Aufwand S/M/L.
 
 | Idee | Nutzen | Aufwand |
 |---|---|---|
-| TLS-Zertifikate: Warnung vor Ablauf (Daten aus dem Dienste-Scan) | ★★ | S |
 | iperf zwischen zwei beliebigen Geräten (per SSH auf einem der beiden), díktyo als iperf3-Gegenstelle für Handy-Apps | ★ | S |
 | Weitere Benachrichtigungswege: Telegram, Gotify, Apprise (ein Anschluss für über 80 Dienste) – zurückgestellt, Webhook erledigt (0.49) | ★ | S |
 | Latenz und Paketverlust zu festen Zielen (Router, 1.1.1.1, DNS-Server) als Dauermessung, Traceroute auf Knopfdruck, Bufferbloat (Latenz unter Last) beim Speedtest | ★★ | S–M |
-| Prüfung per HTTP/HTTPS/TCP je Gerät statt nur Ping (Statuscode, zusammen mit dem TLS-Ablauf) | ★★ | S |
 | WLAN-Kanäle und Nachbarnetze (FRITZ!Box, ASUS, UniFi) mit Warnung bei Überlappung | ★★ | M |
 | Erledigt: ~~Leitungswerte der FRITZ!Box (DSL/Kabel)~~ (0.44), ~~Latenz/Verfügbarkeit~~ (0.15), ~~Firmware-Hinweise~~ (0.15), ~~Speedtest/iperf~~ (0.19), ~~E-Mail/ntfy~~ (0.21) | | |
 

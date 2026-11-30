@@ -137,6 +137,21 @@ def poller():
             for iid in cfg_due:
                 res = configbackup.run(iid)
                 log(f"Konfigurations-Backup Integration {iid}: {res['status']} {res.get('message', '')}".strip())
+            try:  # Verbindungsqualität: Latenz/Verlust zu festen Zielen
+                from . import netquality
+                for p in profiles:
+                    with db() as c:
+                        iv = netquality.settings(c, p["id"])["interval_s"]
+                    if t - last_sync.get(f"netq{p['id']}", 0) >= iv:
+                        last_sync[f"netq{p['id']}"] = t
+                        netquality.run(p["id"], log)
+            except Exception as ex:  # noqa: BLE001
+                log(f"Verbindungsqualität: {type(ex).__name__}: {ex}")
+            try:  # Dienst-Prüfungen (HTTP/HTTPS/TCP) im eigenen Intervall
+                from . import checks
+                checks.run_due(log)
+            except Exception as ex:  # noqa: BLE001
+                log(f"Dienst-Prüfungen: {type(ex).__name__}: {ex}")
             if t - last_sync.get("addr", 0) >= 60:  # doppelte IP-/MAC-Adressen melden
                 last_sync["addr"] = t
                 try:
@@ -163,9 +178,11 @@ def poller():
             if t - last_prune > 3600:
                 try:  # Antwortzeiten zu Tageswerten (vor dem Löschen der Rohwerte), Monatsbericht per E-Mail
                     from . import report
+                    from . import checks
                     with db() as c:
                         report.rollup(c)
                         report.prune(c)
+                        checks.prune(c)
                     report.send_monthly(log)
                 except Exception as ex:  # noqa: BLE001
                     log("Verfügbarkeitsbericht:", ex)
