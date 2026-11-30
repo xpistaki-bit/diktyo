@@ -145,7 +145,7 @@ async def catalog_import(file: UploadFile = File(...), admin=Depends(require_adm
 
 # ------------------------------------------------------------ Erkennungsregeln
 rules_router = APIRouter(prefix="/api/rules")
-RULE_TEXT = ("vendor", "hostname", "mdns", "ssdp", "http")
+RULE_TEXT = ("vendor", "hostname", "mdns", "ssdp", "http", "dhcp")
 RULE_COLS = ["key", "label", "label_en", "type", "weight", *RULE_TEXT, "ports", "any_ports", "random"]
 
 

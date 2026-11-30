@@ -11,7 +11,7 @@ in German and English.
 
 [![Topology with live throughput](docs/img/start/en-08-topology.webp)](docs/GETTING-STARTED.md)
 
-> **Status: v0.54 – MVP (M0–M6) complete, phase 2 in progress.** German step-by-step guide:
+> **Status: v0.55 – MVP (M0–M6) complete, phase 2 in progress.** German step-by-step guide:
 > [docs/ANLEITUNG.de.md](docs/ANLEITUNG.de.md). Plan, add-ons and improvements: [docs/ROADMAP.de.md](docs/ROADMAP.de.md).
 
 ## Installation
@@ -290,6 +290,10 @@ entries. A changed DHCP address is updated, static addresses stay untouched.
   UPnP data or the web interface (for example "ExpertWiFi_EBM68" → ASUS ExpertWiFi EBM68 with its ports).
 - **Manufacturer list:** the IEEE OUI lists are downloaded at runtime (not shipped in the repository) and renewed
   every 30 days; Settings → Detection shows the state.
+- **Passive DHCP detection:** the background service listens to DHCP requests in its network segment (read only, raw
+  socket with a BPF filter, no port taken): new devices show up in the inbox immediately without a scan, known devices
+  get hostname and online state, and the requested DHCP options (55) and vendor class (60) give an operating-system
+  estimate (Windows, macOS, iOS, Android, Linux, embedded); custom detection rules can match the `dhcp` field.
 - **Fingerbank** (optional, external): with a free API key (Settings → Detection) and switched on per profile,
   MAC address and hostname of unknown devices are sent to fingerbank.org for a better guess.
 - **Networks behind a router:** a scan sees MAC addresses, mDNS and UPnP only in the networks the container is

@@ -8,7 +8,7 @@ const MODE = {
 const SCHEDULE = [[0, 'nur von Hand'], [1, 'stündlich'], [6, 'alle 6 Stunden'], [12, 'alle 12 Stunden'], [24, 'täglich'], [168, 'wöchentlich']];
 const REASON = {
   vendor: 'Hersteller (MAC): {v}', hostname: 'Name: {v}', mdns: 'mDNS: {v}', ssdp: 'UPnP: {v}', http: 'Weboberfläche: {v}', port: 'Port {v} offen',
-  random: 'zufällige MAC-Adresse', model: 'Modell erkannt: {v}', fingerbank: 'Fingerbank: {v}', own: 'dieser Rechner',
+  random: 'zufällige MAC-Adresse', model: 'Modell erkannt: {v}', fingerbank: 'Fingerbank: {v}', own: 'dieser Rechner', dhcp: 'DHCP: {v}',
 };
 const identLabel = i => i ? (LANG === 'en' ? i.label_en || i.label : i.label) : '';
 /* Name aus der Erkennung („<Bezeichnung> .67“), solange unverändert: auf Englisch mit der englischen Bezeichnung */
@@ -120,6 +120,7 @@ async function tabScan(ctx) {
         : `<tr><td colspan="8" class="empty">${t('Noch kein Scan.')}</td></tr>`}
     </tbody></table></div>`;
 
+  { const db_ = document.createElement('div'); db_.style.marginTop = '16px'; ctx.el.appendChild(db_); dhcpPanel(ctx, db_); }
   const collect = () => {
     const f = $('#scanform', ctx.el), v = fd(f);
     return { mode: v.mode, targets: $$('[data-net]', ctx.el).filter(x => x.checked).map(x => x.dataset.net),
@@ -160,3 +161,30 @@ async function tabScan(ctx) {
 
 window.INV.posteingang = tabInbox;
 window.INV.netzscan = tabScan;
+
+/* Passive DHCP-Erkennung: Zustand des Lauschers und zuletzt gesehene DHCP-Anfragen */
+async function dhcpPanel(ctx, el) {
+  let r;
+  try { r = await api('GET', `/api/profiles/${ctx.pid}/dhcp`); } catch { el.innerHTML = ''; return; }
+  const st = r.status;
+  const state = !st.enabled ? `<span class="muted">${t('ausgeschaltet')}</span>`
+    : st.error ? `<span class="errtxt">${h(ts(st.error))}</span>`
+    : st.running && !st.stale ? `<span class="okc">● ${t('lauscht')}</span> <span class="muted small">${t('{n} Anfragen seit {d}', { n: st.packets || 0, d: st.since ? fmtDate(st.since) : '–' })}</span>`
+    : `<span class="warnc">${t('wartet auf den Hintergrunddienst')}</span>`;
+  const rows = r.seen.slice(0, tabScan.dhcpAll ? 100 : 12);
+  el.innerHTML = `<div class="panel"><div class="row between"><h3 style="margin:0">${t('Passive DHCP-Erkennung')}</h3>
+      <span class="row" style="gap:8px">${state}${r.admin ? `<label class="chk small" style="margin:0"><input type="checkbox" data-dhen ${st.enabled ? 'checked' : ''}> ${t('eingeschaltet')}</label>` : ''}</span></div>
+    <p class="muted small" style="margin-top:4px">${t('díktyo liest DHCP-Anfragen im eigenen Netzsegment mit (nur lesend). Neue Geräte landen sofort im Posteingang – ohne Scan –, und aus den erfragten DHCP-Optionen schätzt díktyo das Betriebssystem. Geräte in anderen VLANs sieht díktyo nur, wenn es selbst in diesem VLAN hängt.')}</p>
+    ${rows.length ? `<div class="table-wrap"><table class="compact"><thead><tr><th>${t('Zuletzt')}</th><th>${t('Gerät')}</th><th>${t('IP')}</th><th>${t('MAC')}</th><th>${t('System (Schätzung)')}</th><th>${t('Kennung')}</th><th>${t('Anfragen')}</th></tr></thead><tbody>
+      ${rows.map(x => `<tr><td class="mono small">${h(fmtDate(new Date(x.last_seen * 1000).toISOString()))}</td>
+        <td>${x.device_id ? `<a href="#" data-dhdev="${x.device_id}">${h(x.device)}</a>${x.device_status === 'discovered' ? ` <span class="badge">${t('Posteingang')}</span>` : ''}` : `<span class="muted">${h(x.hostname || '–')}</span>`}</td>
+        <td class="mono small">${h(x.ip || '–')}</td><td class="mono small">${h(x.mac)}</td>
+        <td class="small">${x.os ? `${h(t(x.os))} <span class="muted">${x.confidence} %</span>` : `<span class="muted" title="${h(x.prl)}">${t('unbekannt')}</span>`}</td>
+        <td class="mono small" title="${h(x.prl)}">${h(x.vendor || '')}</td><td class="mono small">${x.count}</td></tr>`).join('')}</tbody></table></div>
+      ${r.seen.length > 12 ? `<button class="sm link" data-dhall>${tabScan.dhcpAll ? t('weniger anzeigen') : t('alle {n} anzeigen', { n: r.seen.length })}</button>` : ''}`
+      : `<p class="muted small">${st.enabled ? t('Noch keine DHCP-Anfrage gesehen. Sie kommen, wenn sich ein Gerät neu verbindet oder seine Adresse verlängert (bei vielen Routern alle paar Stunden).') : ''}</p>`}</div>`;
+  const en = $('[data-dhen]', el);
+  if (en) en.onchange = async () => { try { await api('PUT', '/api/dhcp/settings', { enabled: en.checked }); toast(t('gespeichert')); dhcpPanel(ctx, el); } catch (e) { toast(e.message, true); } };
+  $$('[data-dhdev]', el).forEach(a => a.onclick = ev => { ev.preventDefault(); deviceDialog(ctx, +a.dataset.dhdev); });
+  const all = $('[data-dhall]', el); if (all) all.onclick = () => { tabScan.dhcpAll = !tabScan.dhcpAll; dhcpPanel(ctx, el); };
+}

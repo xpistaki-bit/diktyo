@@ -137,6 +137,11 @@ def poller():
             for iid in cfg_due:
                 res = configbackup.run(iid)
                 log(f"Konfigurations-Backup Integration {iid}: {res['status']} {res.get('message', '')}".strip())
+            try:  # passive DHCP-Erkennung: Lauscher nach Einstellung starten/anhalten
+                from . import dhcpwatch
+                dhcpwatch.ensure(log)
+            except Exception as ex:  # noqa: BLE001
+                log(f"DHCP-Erkennung: {type(ex).__name__}: {ex}")
             try:  # Verbindungsqualität: Latenz/Verlust zu festen Zielen
                 from . import netquality
                 for p in profiles:
@@ -183,6 +188,8 @@ def poller():
                         report.rollup(c)
                         report.prune(c)
                         checks.prune(c)
+                        from . import dhcpwatch
+                        dhcpwatch.prune(c)
                     report.send_monthly(log)
                 except Exception as ex:  # noqa: BLE001
                     log("Verfügbarkeitsbericht:", ex)

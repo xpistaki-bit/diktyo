@@ -1,6 +1,6 @@
 # díktyo – Plan, Erweiterungen und Verbesserungen
 
-Stand: Version 0.54.0 (November 2026). Ideen aus NetworkOptimizer, NetAlertX, homelable, reconYa, netronome,
+Stand: Version 0.55.0 (November 2026). Ideen aus NetworkOptimizer, NetAlertX, homelable, reconYa, netronome,
 ZeroTier und ntop sind in Abschnitt 4 eingeordnet (nur Ideen, kein übernommener Code). Die ausführliche Bedienung steht in [ANLEITUNG.de.md](ANLEITUNG.de.md),
 der technische Aufbau in [architecture.md](architecture.md).
 
@@ -76,6 +76,7 @@ der technische Aufbau in [architecture.md](architecture.md).
 | Topologie: Filter und Suche | *Zeigen*: nur Infrastruktur, nur offline, Standort (mit Unter-Standorten), VLAN, eigene Gruppe oder Tag – Treffer plus abgeblendeter Weg nach oben, eigene Anordnung; Netzplan-Export wahlweise nur für den Ausschnitt. Suche nach Name/IP/MAC/Hostname mit Markierung (auch in Gruppen) und Sprung zum Treffer | 0.52 |
 | Dienst-Prüfungen (HTTP/HTTPS/TCP) | Je Gerät: HTTP/HTTPS mit erwartetem Status und Suchwort, TCP-Port; Antwortzeit, Verfügbarkeit, gestört nach zwei Fehlschlägen; TLS-Ablauf (Warnung 14 Tage vorher), strenge Zertifikatsprüfung wählbar; Benachrichtigungen, Übersicht, Prometheus, Sicherung | 0.53 |
 | Verbindungsqualität und Bufferbloat | Dauermessung von Antwortzeit, Jitter und Paketverlust zu festen Zielen (Router, 1.1.1.1, DNS; änderbar), Meldung bei Verschlechterung, Diagramme, Traceroute auf Knopfdruck (tracepath/traceroute/Ping-TTL, bekannte Geräte benannt); Speedtest misst die Antwortzeit unter Last und bewertet Bufferbloat (A+ bis F) | 0.54 |
+| Passive DHCP-Erkennung | Hintergrunddienst liest DHCP-Anfragen im eigenen Segment mit (Raw-Socket mit BPF-Filter, nur lesend): neue Geräte sofort im Posteingang, bekannte mit Hostname und online; Betriebssystem-Schätzung aus Option 55/60, Rohwerte am Gerät, Regeln mit Feld *DHCP*, Fingerbank mit DHCP-Werten; Tafel im Reiter *Netzscan* | 0.55 |
 | MikroTik und Sprache | MikroTik über die RouterOS-API (Port 8728/8729, RouterOS 6 und 7) als Standard, REST weiter wählbar, kein SSH-Backup mehr (RouterOS hat eigene Backups); alle Server-Meldungen, Aktionen, Diagnosen und gespeicherten Fehler auf Englisch, wenn Englisch gewählt ist (auch in Benachrichtigungen), Test gegen fehlende Übersetzungen; automatisch erzeugte Gerätenamen auf Englisch | 0.33.1 |
 | Netzplan-Export | Topologie als SVG, PNG (doppelte Auflösung), draw.io (Geräte mit IP/MAC/Typ/Modell/Standort als Eigenschaften) und Poster-PDF A4–A0 mit Schriftfeld, wahlweise auf A4 gekachelt mit Überlappung und Blattnummern; Gruppen aufklappbar; in Topologie und Ausgabe | 0.33 |
 
@@ -84,7 +85,7 @@ der technische Aufbau in [architecture.md](architecture.md).
 | # | Inhalt | Anmerkung |
 |---|---|---|
 | P2.4 | Weitere Integrationen: Netgear (Smart Switches/Router), devolo (Powerline) | Docker erledigt in 0.16, Netgear (SNMP-Profil) und devolo in 0.38 |
-| P2.8 | Passive DHCP-Erkennung (Fingerprinting aus DHCP-Anfragen) | braucht einen Lauscher im Netz bzw. DHCP-Logs vom Router; erster Schritt: DHCP-Leases allgemein einlesen (dnsmasq, ISC, Kea, Pi-hole – Idee aus NetAlertX) |
+| ~~P2.8~~ | ~~Passive DHCP-Erkennung (Fingerprinting aus DHCP-Anfragen)~~ | erledigt in 0.55 (Lauscher im eigenen Segment); offen: DHCP-Leases aus dnsmasq, ISC, Kea, Pi-hole einlesen – für Netze, in denen díktyo nicht selbst hängt (Idee aus NetAlertX) |
 | ~~Phase 3~~ | ~~REST-API mit Tokens~~ (0.46), ~~Änderungsverlauf zwischen Scans~~ (0.14), ~~Kabel- und Patchpanel-Dokumentation~~ (0.29), ~~Prometheus-Endpunkt~~ (0.31) | erledigt |
 
 ## 3. An echter Hardware noch zu testen
@@ -106,6 +107,7 @@ der technische Aufbau in [architecture.md](architecture.md).
 | iperf3 zu einem Gerät | gegen nachgebildete iperf3-Ausgabe getestet | Nutzer |
 | Portfreigaben: FRITZ!Box (TR-064 GetGenericPortMappingEntry; Weboberfläche data.lua *portoverview* – Feldnamen der eingerichteten Freigaben noch unbestätigt), ASUS (vts_rulelist, get_upnp_array), OpenWrt (uci firewall, luci.upnp), MikroTik (ip/firewall/nat), OPNsense (firewall/d_nat, ab 25.7), UniFi (rest/portforward) | gegen nachgebildete Antworten getestet; ASUS-UPnP-Liste und OPNsense-Feldnamen nach Firmware/Version unterschiedlich, tolerant ausgewertet | Nutzer/Tester |
 | Sicherheits-Check: ASUS-Gastnetz „Zugriff auf Intranet“ (nvram wlX.Y_lanaccess) | gegen nachgebildete Antworten getestet; Name der Einstellung je nach Firmware zu bestätigen | Nutzer/Tester |
+| Passive DHCP-Erkennung | Pakete und BPF-Filter gegen nachgebildete Rahmen getestet (Filter identisch mit `tcpdump -dd`); Fingerprint-Tabelle mit verbreiteten Mustern, Trefferquote im echten Netz offen; Rechte im LXC/Docker | Nutzer |
 | Internetsperre und Quarantäne über MikroTik (Adressliste, Block-Regel anlegen) und Quarantäne über OPNsense | gegen nachgebildete RouterOS-REST-Antworten getestet; RouterOS-API-Weg (Befehle add/remove) und `place-before` mit echter Regel-ID noch nicht am Gerät | Tester mit MikroTik/OPNsense |
 | FRITZ!Box-Leitungswerte (Kabel: docInfo der Weboberfläche, DSL: WANDSLInterfaceConfig) | Feldnamen nach bekannten Auswertungen der FRITZ!OS-Seiten, gegen nachgebildete Antworten getestet; Richtwerte sind übliche Empfehlungen, nicht die des Netzbetreibers | Nutzer (6591 Cable) |
 | Switch-Aktionen (SNMP-SET) | gegen Test-Agent getestet; Zyxel mit Schreibrechten offen | Tester |

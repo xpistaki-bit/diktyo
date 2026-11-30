@@ -32,7 +32,7 @@ def load_rules(c):
     for r in c.execute("SELECT * FROM ident_rules ORDER BY weight DESC"):
         cond = json.loads(r["cond"] or "{}")
         try:
-            comp = {k: re.compile(v, re.I) for k, v in cond.items() if k in ("vendor", "hostname", "mdns", "ssdp", "http") and isinstance(v, str)}
+            comp = {k: re.compile(v, re.I) for k, v in cond.items() if k in ("vendor", "hostname", "mdns", "ssdp", "http", "dhcp") and isinstance(v, str)}
         except re.error:
             continue
         out.append(dict(key=r["key"], label=r["label"], label_en=r["label_en"] or r["label"], type=r["type"], weight=r["weight"], cond=cond, re=comp))
@@ -48,6 +48,8 @@ def facts(h):
         mdns=" ".join([*m.get("services", []), *m.get("names", []), *(f"{k}={v}" for k, v in m.get("txt", {}).items())]),
         ssdp=" ".join(str(v) for v in s.values() if v), http=" ".join(str(w.get(k, "")) for k in ("title", "server", "realm")),
         ports=set(h.get("ports", [])), random=bool(h.get("random")),
+        dhcp=" ".join(x for x in ((h.get("dhcp") or {}).get("vendor"), (h.get("dhcp") or {}).get("os"),
+                                  "prl=" + (h.get("dhcp") or {}).get("prl", "") if (h.get("dhcp") or {}).get("prl") else "") if x),
     )
 
 
@@ -130,10 +132,16 @@ def match_catalog(index, h, f):
 
 # ------------------------------------------------------------ Fingerbank
 def fingerbank(key, h, timeout=6.0):
-    """Fragt Fingerbank (externer Dienst). Gesendet werden nur MAC-Adresse und Hostname."""
+    """Fragt Fingerbank (externer Dienst). Gesendet werden MAC-Adresse und Hostname, bei passiver DHCP-Erkennung auch
+    die DHCP-Optionsliste und die Herstellerkennung (Option 55/60)."""
     params = dict(key=key, mac=h.get("mac", "").lower())
     if h.get("hostname"):
         params["hostname"] = h["hostname"]
+    dh = h.get("dhcp") or {}
+    if dh.get("prl"):
+        params["dhcp_fingerprint"] = dh["prl"]
+    if dh.get("vendor"):
+        params["dhcp_vendor"] = dh["vendor"]
     try:
         r = httpx.get(FINGERBANK_URL, params=params, timeout=timeout)
         if r.status_code != 200:
@@ -227,6 +235,13 @@ def identify(rules, index, h, fb_key=None):
                 seen_l.add(x["label"])
                 also.append(dict(label=x["label"], label_en=x["label_en"], weight=x["weight"]))
         out["also"] = also
+    dh = h.get("dhcp") or {}
+    if dh.get("os"):  # passive DHCP-Erkennung: Betriebssystem als Begründung, Geräteart nur als Rückfall
+        out["reasons"].append(dict(k="dhcp", v=dh["os"]))
+        if out["type"] == "other" and dh.get("type"):
+            out.update(type=dh["type"], confidence=max(out["confidence"], dh.get("confidence") or 0))
+            if not out["label"]:
+                out["label"] = out["label_en"] = dh["os"]
     m = match_catalog(index, h, f)
     if m:
         out.update(model_id=m["id"], manufacturer=m["manufacturer"], model=m["model"], confidence=max(out["confidence"], 85) + 5)

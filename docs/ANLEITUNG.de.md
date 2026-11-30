@@ -256,6 +256,18 @@ Spalten ein, einfache eine.
   AdGuard (nur Platzhalternamen im Posteingang), neue Geräte aus FRITZ!Box, ASUS, Shelly usw. bekommen den Namen dort.
   **Ein Name, den du selbst änderst, ist geschützt** – keine Integration überschreibt ihn mehr. Die Shelly-Karte zeigt
   zusätzlich den Namen, der im Shelly selbst eingetragen ist („im Gerät: …“), falls er abweicht.
+- **Passive DHCP-Erkennung** (Reiter *Netzscan*, unten): Der Hintergrunddienst liest DHCP-Anfragen im eigenen
+  Netzsegment mit – nur lesend, es wird nichts gesendet und kein Port belegt (ein DHCP-Server auf demselben Rechner,
+  z. B. Pi-hole, wird nicht gestört). Verbindet sich ein neues Gerät, steht es **sofort im Posteingang**, ohne Scan –
+  zusammen mit der Quarantäne bekommt es so gleich keinen Internetzugang. Bei bekannten Geräten aktualisiert díktyo
+  Hostname und „online“. Aus der Liste der erfragten DHCP-Optionen (Option 55) und der Herstellerkennung (Option 60)
+  schätzt díktyo das **Betriebssystem** (Windows, macOS, iOS/iPadOS, Android, Linux, eingebettete Geräte wie ESP32);
+  unbekannte Muster bleiben „unbekannt“, die Rohwerte stehen im Gerätedialog unter *DHCP-Anfrage*. Eigene
+  Erkennungsregeln können das Feld *DHCP* nutzen (z. B. `prl=1,3,28,6`); ist Fingerbank eingeschaltet, schickt díktyo
+  die DHCP-Werte für neue Geräte mit. Grenzen: Gesehen werden nur Rundsendungen im Segment von díktyo (Geräte in anderen
+  VLANs nur, wenn díktyo dort eine Schnittstelle hat), Neuanmeldungen und Verlängerungen kommen je nach Router alle paar
+  Stunden. Braucht das Recht `CAP_NET_RAW` für den Hintergrunddienst (richtet der Installer ein; fehlt es, steht das in
+  der Tafel). Ausschalten: Häkchen *eingeschaltet* in der Tafel (Administratoren, gilt für alle Profile).
 - **IPAM:** Subnetze mit Gateway, DHCP-Bereich und VLAN, Belegung und freie Adressen. Hinweise (z. B. doppelte IP,
   statische IP im DHCP-Bereich) lassen sich als gelesen markieren.
 - **Standorte:** Baum aus Haus › Etage › Raum. Home Assistant kann seine Bereiche als Standorte liefern. Ein Klick auf

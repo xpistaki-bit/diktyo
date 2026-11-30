@@ -569,6 +569,24 @@ MIGRATIONS = [
         ok INTEGER NOT NULL);
     CREATE INDEX check_events_check ON check_events(check_id, ts);
     """,
+    # Passive DHCP-Erkennung: zuletzt gesehene DHCP-Anfragen je Profil und MAC mit Fingerprint
+    """
+    CREATE TABLE dhcp_seen(
+        profile_id INTEGER NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+        mac TEXT NOT NULL,
+        first_seen REAL NOT NULL,
+        last_seen REAL NOT NULL,
+        count INTEGER NOT NULL DEFAULT 1,
+        ip TEXT NOT NULL DEFAULT '',
+        hostname TEXT NOT NULL DEFAULT '',
+        vendor TEXT NOT NULL DEFAULT '',
+        prl TEXT NOT NULL DEFAULT '',
+        os TEXT NOT NULL DEFAULT '',
+        type TEXT,
+        confidence INTEGER NOT NULL DEFAULT 0,
+        msg TEXT NOT NULL DEFAULT '',
+        PRIMARY KEY(profile_id, mac));
+    """,
 ]
 
 

@@ -151,7 +151,7 @@ async function catalogDialog(m, intro = '') {
 }
 
 /* ---------------------------------------------------------------- Erkennungsregeln */
-const RULE_FIELDS = [['vendor', 'Hersteller (MAC)'], ['hostname', 'Hostname'], ['mdns', 'mDNS'], ['ssdp', 'UPnP'], ['http', 'Weboberfläche']];
+const RULE_FIELDS = [['vendor', 'Hersteller (MAC)'], ['hostname', 'Hostname'], ['mdns', 'mDNS'], ['ssdp', 'UPnP'], ['http', 'Weboberfläche'], ['dhcp', 'DHCP (Kennung, System, prl=…)']];
 function catalogTabs(active) {
   return `<nav class="tabs"><a href="#/katalog" class="${active === 'geraete' ? 'on' : ''}">${t('Geräte')}</a><a href="#/katalog/regeln" class="${active === 'regeln' ? 'on' : ''}">${t('Erkennungsregeln')}</a></nav>`;
 }

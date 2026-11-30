@@ -404,6 +404,7 @@ PATTERNS = [
     ("Zertifikat ungültig: {}", "Certificate invalid: {}"),
     ("nicht erreichbar: {}", "not reachable: {}"),
     ("Keine Antwort auf dem Weg zu {}", "No answer on the way to {}"),
+    ("Lauscher nicht gestartet: {}", "Listener not started: {}"),
     ("{}: {}", "{}: {}"),  # zuletzt: „Name: Meldung“ – beide Teile einzeln übersetzen
 ]
 
@@ -610,4 +611,7 @@ ERR_EN.update({
     "Ziel bitte als IP-Adresse oder Hostname angeben": "Please enter the target as IP address or hostname",
     "ping nicht verfügbar": "ping not available",
     "keine Antwort": "no answer"
+})
+ERR_EN.update({
+    "Keine Berechtigung für Raw-Sockets (CAP_NET_RAW fehlt dem Hintergrunddienst)": "No permission for raw sockets (the background service lacks CAP_NET_RAW)"
 })

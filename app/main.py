@@ -8,7 +8,7 @@ from fastapi import Body, Depends, FastAPI, HTTPException, Request, Response
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 
-from . import catalog, mailer, msg_en, oidc, selfupdate, twofa, routes_actions, routes_backup, routes_catalog, routes_integrations, routes_inventory, routes_scan, routes_speed, routes_cabling, routes_locplan, routes_vlans, routes_prometheus, routes_oidc, routes_tokens, routes_security, routes_report, routes_checks, routes_netq, security, users
+from . import catalog, mailer, msg_en, oidc, selfupdate, twofa, routes_actions, routes_backup, routes_catalog, routes_integrations, routes_inventory, routes_scan, routes_speed, routes_cabling, routes_locplan, routes_vlans, routes_prometheus, routes_oidc, routes_tokens, routes_security, routes_report, routes_checks, routes_netq, routes_dhcp, security, users
 from .scan import ident
 from .auth import (COOKIE, ROLES, bearer, client_ip, current_user, lang_of, profile_access, rate_limit, require_admin, require_user,
                    start_session, text, touch)
@@ -59,6 +59,7 @@ app.include_router(routes_security.router)
 app.include_router(routes_report.router)
 app.include_router(routes_checks.router)
 app.include_router(routes_netq.router)
+app.include_router(routes_dhcp.router)
 
 
 def owner_count(c, pid):
