@@ -405,6 +405,13 @@ PATTERNS = [
     ("nicht erreichbar: {}", "not reachable: {}"),
     ("Keine Antwort auf dem Weg zu {}", "No answer on the way to {}"),
     ("Lauscher nicht gestartet: {}", "Listener not started: {}"),
+    ("Kea Control Agent nicht erreichbar: {}", "Kea Control Agent not reachable: {}"),
+    ("Lease-Datei nicht erreichbar: {}", "Lease file not reachable: {}"),
+    ("Kea meldet: {}", "Kea reports: {}"),
+    ("Lease-Datei: HTTP {}", "Lease file: HTTP {}"),
+    ("Kea: HTTP {}", "Kea: HTTP {}"),
+    ("Keine lesbare Lease-Datei gefunden ({})", "No readable lease file found ({})"),
+    ("Keine lesbare Lease-Datei gefunden – probiert: {}", "No readable lease file found – tried: {}"),
     ("{}: {}", "{}: {}"),  # zuletzt: „Name: Meldung“ – beide Teile einzeln übersetzen
 ]
 
@@ -614,4 +621,39 @@ ERR_EN.update({
 })
 ERR_EN.update({
     "Keine Berechtigung für Raw-Sockets (CAP_NET_RAW fehlt dem Hintergrunddienst)": "No permission for raw sockets (the background service lacks CAP_NET_RAW)"
+})
+ERR_EN.update({
+    "Format der Lease-Datei nicht erkannt (dnsmasq, ISC dhcpd oder Kea-CSV erwartet)": "Lease file format not recognised (dnsmasq, ISC dhcpd or Kea CSV expected)",
+    "Für SSH den Benutzer angeben": "Enter the user for SSH",
+    "Pfad enthält ungültige Zeichen": "Path contains invalid characters",
+    "Kea: Anmeldung abgelehnt – Benutzer/Passwort prüfen": "Kea: sign-in refused – check user/password",
+    "Kea: keine JSON-Antwort – läuft der Control Agent (kea-ctrl-agent) auf diesem Port?": "Kea: no JSON answer – is the Control Agent (kea-ctrl-agent) running on this port?",
+    "Für SSH das Passwort angeben – oder einen Schlüssel wählen": "Enter the password for SSH – or choose a key",
+    "Diese Integration kann nur lesen": "This integration is read-only",
+    "Keine lesbare Lease-Datei gefunden": "No readable lease file found",
+    "DHCP-Leases (dnsmasq, ISC, Kea)": "DHCP leases (dnsmasq, ISC, Kea)",
+    "Quelle": "Source",
+    "Lease-Datei per SSH (OpenWrt, Pi-hole v5, ISC dhcpd, pfSense/OPNsense, Kea)": "Lease file via SSH (OpenWrt, Pi-hole v5, ISC dhcpd, pfSense/OPNsense, Kea)",
+    "Kea Control Agent (REST)": "Kea Control Agent (REST)",
+    "Lease-Datei per HTTP": "Lease file via HTTP",
+    "Adresse des DHCP-Servers": "Address of the DHCP server",
+    "Port (leer = 22 für SSH, 8000 für Kea, 80 für HTTP)": "Port (empty = 22 for SSH, 8000 for Kea, 80 for HTTP)",
+    "SSH-Anmeldung": "SSH sign-in",
+    "Passwort": "Password",
+    "Schlüssel von díktyo": "díktyo’s key",
+    "eigener Schlüssel": "own key",
+    "Öffentlicher Schlüssel von díktyo (auf den Server laden)": "díktyo’s public key (put it on the server)",
+    "Privater Schlüssel (Inhalt der Datei, z. B. id_ed25519)": "Private key (file content, e.g. id_ed25519)",
+    "Pfad der Lease-Datei bzw. URL-Pfad (leer = übliche Orte probieren)": "Path of the lease file or URL path (empty = try the usual places)",
+    "Format": "Format",
+    "automatisch erkennen": "detect automatically",
+    "dnsmasq (OpenWrt, Pi-hole v5)": "dnsmasq (OpenWrt, Pi-hole v5)",
+    "ISC dhcpd (dhcpd.leases)": "ISC dhcpd (dhcpd.leases)",
+    "Kea (CSV)": "Kea (CSV)",
+    "HTTPS": "HTTPS",
+    "nein": "no",
+    "ja (Zertifikat wird nicht geprüft)": "yes (certificate is not verified)",
+    "DHCP-Leases übernehmen (wenn Pi-hole/AdGuard DHCP-Server ist)": "Use DHCP leases (if Pi-hole/AdGuard is the DHCP server)",
+    "ja – neue Geräte in den Posteingang, IPs aktuell halten": "yes – new devices to the inbox, keep IPs current",
+    "nein – nur Namen": "no – names only"
 })

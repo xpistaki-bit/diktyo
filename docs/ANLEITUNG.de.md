@@ -593,6 +593,33 @@ díktyo liest Schnittstellen (Status, Adressen, Traffic), Clients aus DHCP-Lease
 - **Aktion** am Pi-hole-Gerät: *Werbeblocker ausschalten* – mit *Zurückschalten nach* z. B. nur für 15 Minuten.
 - Gespeichert werden nur Zahlen je Gerät und die meistblockierten Domains insgesamt, keine besuchten Domains einzelner
   Geräte.
+- **DHCP-Leases:** Ist Pi-hole (v6) bzw. AdGuard Home auch der DHCP-Server, übernimmt díktyo die Leases: neue Geräte
+  landen im Posteingang, IP und Hostname bekannter Geräte bleiben aktuell. Abschaltbar in der Integration
+  (*DHCP-Leases übernehmen → nein – nur Namen*). Pi-hole v5 liefert keine Leases über die API – dafür die Integration
+  *DHCP-Leases* per SSH nutzen.
+
+### DHCP-Leases (dnsmasq, ISC, Kea)
+
+Liest die vergebenen Adressen direkt beim DHCP-Server – für Netze, in denen díktyo selbst nicht hängt (dort sieht die
+passive DHCP-Erkennung nichts), oder wenn der DHCP-Server keine eigene Integration hat.
+
+- *+ DHCP-Leases*, Quelle wählen:
+  - **Lease-Datei per SSH:** Benutzer, der die Datei lesen darf; Passwort, Schlüssel von díktyo oder eigener
+    Schlüssel. Ohne Pfad probiert díktyo die üblichen Orte: `/tmp/dhcp.leases` (OpenWrt), `/etc/pihole/dhcp.leases`
+    (Pi-hole v5), `/var/lib/misc/dnsmasq.leases` (dnsmasq), `/var/lib/dhcp/dhcpd.leases` (ISC dhcpd),
+    `/var/dhcpd/var/db/dhcpd.leases` (pfSense/OPNsense mit ISC), `/var/lib/kea/kea-leases4.csv` bzw.
+    `/var/db/kea/kea-leases4.csv` (Kea). Gelesen wird nur (`cat`), der Host-Schlüssel wird beim ersten Mal gemerkt.
+  - **Kea Control Agent:** REST-Schnittstelle des Kea-Servers (Standard-Port 8000), Befehl `lease4-get-all`;
+    Benutzer/Passwort nur, wenn im Control Agent Basic-Auth eingerichtet ist.
+  - **Lease-Datei per HTTP:** falls ein Webserver die Datei ausliefert.
+- Das Format (dnsmasq, ISC dhcpd, Kea-CSV) erkennt díktyo selbst. Gezählt werden nur gültige Leases (nicht abgelaufen,
+  nicht frei); bei ISC und Kea gilt je Adresse der neueste Eintrag.
+- **Wirkung:** unbekannte Geräte erscheinen im Posteingang (Benachrichtigung *Neues Gerät*, Quarantäne greift), bekannte
+  bekommen ihre aktuelle IP (nur wenn die Adresse nicht von Hand eingetragen ist) und den Hostnamen, falls er fehlt. Im
+  Gerätedialog steht unter *Erkennung* „DHCP-Lease laut …“ mit Ablaufzeit. Speichert ISC die Herstellerkennung
+  (Option 60), fließt sie in die Betriebssystem-Schätzung ein.
+- Ein Lease sagt **nichts über die Erreichbarkeit**: Der Online-Status bleibt Sache von Ping, Scan und
+  Router-Integrationen.
 
 ### Shelly / Tasmota (direkt, ohne Cloud)
 

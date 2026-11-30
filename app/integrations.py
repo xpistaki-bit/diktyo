@@ -173,7 +173,9 @@ def _slim_view(driver, res):
         return dict(info=res.get("info"))
     if driver == "dnsfilter":
         return dict(info=res.get("info"), summary=res.get("summary"), top_domains=res.get("top_domains"),
-                    clients=[c for c in res.get("clients", []) if c["queries"]][:30])
+                    clients=[c for c in res.get("clients", []) if c["queries"]][:30], leases=len(res.get("leases") or []))
+    if driver == "dhcpleases":
+        return dict(info=res.get("info"), leases=[{k: x.get(k) for k in ("ip", "mac", "hostname", "expires")} for x in res.get("leases", [])][:300])
     if driver == "shelly":
         return dict(info=res.get("info"), devices=[{k: d.get(k) for k in ("ip", "mac", "kind", "gen", "model", "name", "channels", "power_w", "energy_kwh",
                                                                           "rssi", "voltage", "firmware")} for d in res.get("devices", [])])
@@ -899,7 +901,42 @@ def apply_dnsfilter(c, row, res):
         sets["data"] = json.dumps(data, ensure_ascii=False)
         c.execute(f"UPDATE devices SET {', '.join(k + '=?' for k in sets)} WHERE id=?", (*sets.values(), did))
         named += 1 if ("hostname" in sets or "name" in sets) else 0
-    return dict(device_id=own, clients=len(res.get("clients", [])), matched=matched, named=named)
+    out = dict(device_id=own, clients=len(res.get("clients", [])), matched=matched, named=named)
+    if res.get("leases") and json.loads(row["options"] or "{}").get("leases", "yes") != "no":
+        lz = apply_leases(c, row, res)
+        out.update(leases=lz["leases"], new=lz["new"])
+    return out
+
+
+def apply_leases(c, row, res):
+    """DHCP-Leases (eigener Treiber oder Pi-hole/AdGuard): unbekannte Geräte in den Posteingang, IP und Hostname bekannter
+    Geräte aktuell halten, Lease am Gerät ablegen (data.lease). Ein Lease sagt nichts über die Erreichbarkeit – der
+    Online-Status bleibt unberührt."""
+    from .scan import dhcpfp
+    pid = row["profile_id"]
+    leases = res.get("leases") or []
+    rules, index = ident.load_rules(c), ident.catalog_index(c)
+    hosts = []
+    for x in leases:
+        h = dict(ip=x["ip"], mac=x["mac"], vendor=oui.vendor(x["mac"]), random=oui.is_random(x["mac"]), hostname=x.get("hostname") or "",
+                 netbios="", mdns=None, ssdp=None, http=None, ports=[], services={}, os="")
+        if x.get("vendor"):  # ISC speichert die Herstellerkennung (Option 60) mit
+            g = dhcpfp.guess("", x["vendor"]) or {}
+            h["dhcp"] = dict(vendor=x["vendor"], prl="", os=g.get("os", ""), type=g.get("type"), confidence=g.get("confidence", 0))
+        h["ident"] = ident.identify(rules, index, h)
+        hosts.append(h)
+    stats = runner.merge(c, pid, None, hosts, source=row["driver"], record=False, online=False) if hosts else dict(new=0, known=0)
+    by_mac = _device_by_mac(c, pid)
+    for x in leases:
+        d = by_mac.get(x["mac"])
+        if not d:
+            continue
+        r = c.execute("SELECT data FROM devices WHERE id=?", (d["id"],)).fetchone()
+        data = json.loads(r["data"] or "{}")
+        data["lease"] = dict(integration=row["id"], source=row["name"], ip=x["ip"], hostname=x.get("hostname") or "", expires=x.get("expires"),
+                             vendor=x.get("vendor") or "", ts=now())
+        c.execute("UPDATE devices SET data=? WHERE id=?", (json.dumps(data, ensure_ascii=False), d["id"]))
+    return dict(leases=len(leases), new=stats.get("new", 0), known=stats.get("known", 0))
 
 
 def apply_shelly(c, row, res):
@@ -975,4 +1012,4 @@ def apply_devolo(c, row, res):
 
 APPLY = {"fritzbox": apply_fritz, "snmp": apply_snmp, "asuswrt": apply_asus, "proxmox": apply_proxmox, "homeassistant": apply_ha,
          "omada": apply_controller, "unifi": apply_controller, "mikrotik": apply_mikrotik, "opnsense": apply_mikrotik, "openwrt": apply_mikrotik, "docker": apply_docker,
-         "shelly": apply_shelly, "dnsfilter": apply_dnsfilter, "devolo": apply_devolo}
+         "shelly": apply_shelly, "dnsfilter": apply_dnsfilter, "devolo": apply_devolo, "dhcpleases": apply_leases}

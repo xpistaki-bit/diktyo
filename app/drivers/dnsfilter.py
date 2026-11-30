@@ -24,6 +24,8 @@ FIELDS = [
     dict(key="scheme", label="Protokoll", type="select", default="http", options=[["http", "HTTP"], ["https", "HTTPS"]]),
     dict(key="username", label="Benutzer (nur AdGuard Home)", type="text", default="", show=dict(kind="adguard")),
     dict(key="password", label="Passwort (Pi-hole: App-Passwort bzw. Web-Passwort)", type="password", default="", secret=True),
+    dict(key="leases", label="DHCP-Leases übernehmen (wenn Pi-hole/AdGuard DHCP-Server ist)", type="select", default="yes",
+         options=[["yes", "ja – neue Geräte in den Posteingang, IPs aktuell halten"], ["no", "nein – nur Namen"]]),
 ]
 TOP = 50
 QUERYLOG = 1000
@@ -117,9 +119,13 @@ def _pihole(conf, state):
         clients.setdefault(c["ip"], dict(ip=c["ip"], name=c.get("name") or "", queries=0, blocked=0))["blocked"] = int(c.get("count") or 0)
     q = summ.get("queries") or {}
     core = ((ver.get("core") or {}).get("local") or {}).get("version") or ((ver.get("ftl") or {}).get("local") or {}).get("version") or ""
-    return _result("pihole", core, blocking.get("blocking") == "enabled", int(q.get("total") or 0), int(q.get("blocked") or 0),
-                   int((summ.get("gravity") or {}).get("domains_being_blocked") or 0), clients, names,
-                   [dict(domain=d.get("domain", ""), count=int(d.get("count") or 0)) for d in doms], window="24 h")
+    res = _result("pihole", core, blocking.get("blocking") == "enabled", int(q.get("total") or 0), int(q.get("blocked") or 0),
+                  int((summ.get("gravity") or {}).get("domains_being_blocked") or 0), clients, names,
+                  [dict(domain=d.get("domain", ""), count=int(d.get("count") or 0)) for d in doms], window="24 h")
+    res["leases"] = [dict(ip=x["ip"], mac=norm_mac(x.get("hwaddr")), hostname="" if x.get("name") in (None, "*") else x["name"],
+                          expires=int(x.get("expires") or 0) or None) for x in leases
+                     if x.get("ip") and norm_mac(x.get("hwaddr")) and (not x.get("expires") or int(x["expires"]) > time.time())]
+    return res
 
 
 def _pihole_v5(cl, conf):
@@ -181,8 +187,21 @@ def _adguard(conf, state):
             clients.setdefault(ip, dict(ip=ip, name=(e.get("client_info") or {}).get("name") or "", queries=0, blocked=0))["blocked"] += 1
     doms = [dict(domain=d, count=int(n)) for item in (stats.get("top_blocked_domains") or [])[:10] for d, n in item.items()]
     window = f"letzte {len(log)} blockierte Anfragen" if len(log) >= QUERYLOG else "Abfrage-Protokoll"
-    return _result("adguard", st.get("version", ""), bool(st.get("protection_enabled")), int(stats.get("num_dns_queries") or 0),
-                   int(stats.get("num_blocked_filtering") or 0), None, clients, names, doms, window=window)
+    res = _result("adguard", st.get("version", ""), bool(st.get("protection_enabled")), int(stats.get("num_dns_queries") or 0),
+                  int(stats.get("num_blocked_filtering") or 0), None, clients, names, doms, window=window)
+    res["leases"] = []
+    if dhcp.get("enabled"):
+        import datetime as _dt
+        for x in (dhcp.get("leases") or []) + (dhcp.get("static_leases") or []):
+            exp = None
+            if x.get("expires"):
+                try:
+                    exp = int(_dt.datetime.fromisoformat(str(x["expires"]).replace("Z", "+00:00")).timestamp())
+                except ValueError:
+                    exp = None
+            if x.get("ip") and norm_mac(x.get("mac")) and (not exp or exp > time.time()):
+                res["leases"].append(dict(ip=x["ip"], mac=norm_mac(x["mac"]), hostname=x.get("hostname") or "", expires=exp))
+    return res
 
 
 # ------------------------------------------------------------ gemeinsam

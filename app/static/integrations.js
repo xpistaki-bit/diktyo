@@ -104,6 +104,13 @@ DRIVER_STEPS.openwrt = [
   "Welcher LAN-Port zu welchem Gerät führt, verrät OpenWrt nicht – das ergänzen ein Switch per SNMP oder die Topologie von Hand. WLAN-Geräte werden dem Router zugeordnet.",
   "Das Konfigurations-Backup entspricht „Sicherung herunterladen“ in LuCI und lässt sich dort wieder einspielen.",
 ];
+DRIVER_HELP.dhcpleases = 'díktyo liest nur die vergebenen Adressen des DHCP-Servers: neue Geräte landen im Posteingang, IPs und Hostnamen bekannter Geräte bleiben aktuell.';
+DRIVER_STEPS.dhcpleases = [
+  'Für Netze, in denen díktyo nicht selbst hängt (dort sieht die passive DHCP-Erkennung nichts), oder wenn der Router keine eigene Integration hat. Pi-hole v6 und AdGuard Home liefern ihre Leases schon über die Pi-hole/AdGuard-Integration.',
+  '<b>SSH:</b> Benutzer, der die Lease-Datei lesen darf (OpenWrt: root; ISC/Kea: Mitglied der passenden Gruppe). Ohne Pfad probiert díktyo die üblichen Orte: <span class="mono">/tmp/dhcp.leases</span> (OpenWrt), <span class="mono">/etc/pihole/dhcp.leases</span> (Pi-hole v5), <span class="mono">/var/lib/dhcp/dhcpd.leases</span> (ISC), <span class="mono">/var/dhcpd/var/db/dhcpd.leases</span> (pfSense/OPNsense), <span class="mono">/var/lib/kea/kea-leases4.csv</span> (Kea). Statt Passwort geht auch der Schlüssel von díktyo.',
+  '<b>Kea Control Agent:</b> REST-Schnittstelle (Standard-Port 8000), Befehl lease4-get-all; Benutzer/Passwort nur, wenn im Control Agent Basic-Auth eingerichtet ist.',
+  'Ein Lease sagt nichts darüber, ob ein Gerät gerade online ist – das bleibt Sache von Ping, Scan und Router-Integrationen.',
+];
 DRIVER_HELP.mikrotik = 'díktyo liest Ports, Clients (DHCP, ARP, Bridge, WLAN), Nachbarn und WAN; schalten nur über „Aktionen“ mit Bestätigung.';
 DRIVER_STEPS.mikrotik = [
   'Zugang <b>RouterOS-API</b> (Standard, RouterOS 6 und 7): unter IP → Services den Dienst <b>api</b> (Port 8728) einschalten und bei „Available From“ die Adresse von díktyo erlauben. Mit TLS: <b>api-ssl</b> (Port 8729, braucht ein Zertifikat).',
@@ -236,7 +243,7 @@ async function tabIntegrations(ctx) {
         ${i.can_backup ? `<p class="small cfgline"><b>${t('Konfiguration')}:</b> ${i.cfg_ok ? t('zuletzt gesichert {d}', { d: h(ago(i.cfg_ok)) }) : t('noch nicht gesichert')}
           ${i.cfg_result?.status === 'error' ? ` · <span class="${i.cfg_result.second_factor ? 'warnc' : 'errtxt'}">${h(t(i.cfg_result.message))}</span>` : i.cfg_result?.status === 'unchanged' ? ` · <span class="muted">${t('unverändert')}</span>` : ''}
           ${ctx.canEdit ? `<button class="sm" data-cfg>${t('Konfiguration sichern')}</button>` : ''}</p>` : ''}
-        ${i.driver === 'fritzbox' ? fritzCard(i) : i.driver === 'snmp' ? snmpCard(i) : i.driver === 'asuswrt' ? asusCard(i) : i.driver === 'proxmox' ? pveCard(i) : ['omada', 'unifi'].includes(i.driver) ? ctrlCard(i) : ['mikrotik', 'opnsense', 'openwrt'].includes(i.driver) ? mtCard(i) : i.driver === 'docker' ? dockerCard(i) : i.driver === 'shelly' ? shellyCard(i) : i.driver === 'dnsfilter' ? dnsCard(i) : i.driver === 'devolo' ? devoloCard(i) : haCard(i)}
+        ${i.driver === 'fritzbox' ? fritzCard(i) : i.driver === 'snmp' ? snmpCard(i) : i.driver === 'asuswrt' ? asusCard(i) : i.driver === 'proxmox' ? pveCard(i) : ['omada', 'unifi'].includes(i.driver) ? ctrlCard(i) : ['mikrotik', 'opnsense', 'openwrt'].includes(i.driver) ? mtCard(i) : i.driver === 'docker' ? dockerCard(i) : i.driver === 'shelly' ? shellyCard(i) : i.driver === 'dnsfilter' ? dnsCard(i) : i.driver === 'devolo' ? devoloCard(i) : i.driver === 'dhcpleases' ? leaseCard(i) : haCard(i)}
       </div>`).join('') || `<div class="panel empty-box">${t('Noch keine Integration. Füge deine FRITZ!Box hinzu – das geht auch ohne Passwort.')}</div>`}</div>
     <h2>${t('Letzte Ereignisse')}</h2><div id="events"></div>`;
   api('GET', `${P}/events?limit=15`).then(({ events }) => {
@@ -767,6 +774,17 @@ function pveCard(i) {
       ${r.guests != null ? `<span>${t('VMs und Container')}: <b>${r.running} ${t('laufen')} / ${r.guests}</b></span>` : ''}
       ${(r.nodes || []).map(n => `<span><span class="dot ${n.online ? 'on' : 'off'}"></span> <b>${h(n.name)}</b> <span class="mono small">${h(n.ip)}</span></span>`).join('')}</div>
     ${s.links != null ? `<p class="muted small">${t('Letzte Abfrage: {n} neu im Posteingang, {l} Verbindungen gesetzt.', { n: s.new, l: s.links })}</p>` : ''}`;
+}
+
+function leaseCard(i) {
+  const r = i.result || {}, inf = r.info || {}, s = i.summary || {}, ls = r.leases || [];
+  const fmtName = { dnsmasq: 'dnsmasq', isc: 'ISC dhcpd', kea: 'Kea (CSV)', 'kea-api': 'Kea API' };
+  return `<div class="kv">${inf.format ? `<span>${t('Format')}: <b>${h(fmtName[inf.format] || inf.format)}</b></span>` : ''}${inf.path ? `<span class="mono small">${h(inf.path)}</span>` : ''}
+      <span>${t('Leases')}: <b>${inf.leases ?? ls.length}</b></span>${inf.named != null ? `<span>${t('mit Namen')}: <b>${inf.named}</b></span>` : ''}
+      ${s.new ? `<span>${t('neu im Posteingang')}: <b>${s.new}</b></span>` : ''}</div>
+    ${ls.length ? `<details><summary class="small">${t('Leases anzeigen')} (${ls.length})</summary><div class="table-wrap"><table class="compact"><thead><tr><th>${t('IP')}</th><th>${t('MAC')}</th><th>${t('Hostname')}</th><th>${t('läuft ab')}</th></tr></thead><tbody>
+      ${ls.slice().sort((a, b) => ipNum(a.ip) - ipNum(b.ip)).map(x => `<tr><td class="mono small">${h(x.ip)}</td><td class="mono small">${h(x.mac)}</td><td class="small">${h(x.hostname || '')}</td>
+        <td class="mono small">${x.expires ? h(fmtDate(new Date(x.expires * 1000).toISOString())) : t('unbegrenzt')}</td></tr>`).join('')}</tbody></table></div></details>` : ''}`;
 }
 
 function haCard(i) {

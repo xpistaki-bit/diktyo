@@ -213,7 +213,9 @@ def _seen_summary(h):
         services=h.get("services"), os=h.get("os"), random=h.get("random")).items() if v}
 
 
-def merge(c, pid, job_id, hosts, probed=(), source="scan", record=True):
+def merge(c, pid, job_id, hosts, probed=(), source="scan", record=True, online=True):
+    """Beobachtete Hosts mit dem Bestand abgleichen; unbekannte landen im Posteingang.
+    online=False: Quelle sagt nichts über die Erreichbarkeit (z. B. DHCP-Leases) – Online-Status bleibt unberührt."""
     ts = now()
     by_mac = {r["mac"]: r["device_id"] for r in c.execute(
         "SELECT i.mac, i.device_id FROM interfaces i JOIN devices d ON d.id=i.device_id WHERE d.profile_id=? AND i.mac<>''", (pid,))}
@@ -233,12 +235,18 @@ def merge(c, pid, job_id, hosts, probed=(), source="scan", record=True):
         if did:
             d = c.execute("SELECT * FROM devices WHERE id=?", (did,)).fetchone()
             data = json.loads(d["data"] or "{}")
-            data["ident"], data["seen"] = idt, _seen_summary(h)
+            if source == "scan":
+                data["ident"], data["seen"] = idt, _seen_summary(h)
+            else:  # Router-Listen, Leases …: Scan-Beobachtungen (Ports, mDNS, UPnP) nicht verwerfen, Erkennung nur verbessern
+                data["seen"] = {**(data.get("seen") or {}), **_seen_summary(h)}
+                if (idt.get("confidence") or 0) >= ((data.get("ident") or {}).get("confidence") or 0):
+                    data["ident"] = idt
+            best = data.get("ident") or idt
             sets = dict(data=json.dumps(data, ensure_ascii=False))
             if not d["hostname"] and ident.good_host(h["hostname"]):
                 sets["hostname"] = ident.good_host(h["hostname"])
             if d["status"] == "discovered":  # Vorschläge im Posteingang dürfen sich verbessern
-                sets.update(type=idt["type"], manufacturer=idt["manufacturer"], model=idt["model"], model_id=idt["model_id"])
+                sets.update(type=best["type"], manufacturer=best["manufacturer"], model=best["model"], model_id=best["model_id"])
             c.execute(f"UPDATE devices SET {', '.join(k + '=?' for k in sets)} WHERE id=?", (*sets.values(), did))
             nic = inventory.nic_of(c, did)
             if h["mac"] and not nic["mac"] and h["mac"] not in by_mac:
@@ -270,6 +278,8 @@ def merge(c, pid, job_id, hosts, probed=(), source="scan", record=True):
             stats["new"] += 1
             event(c, pid, "new_device", did, name=body["name"], ip=h["ip"], mac=h["mac"], label=idt.get("label", ""), source=source)
         seen.add(did)
+        if not online:
+            continue
         from .. import addrconflict
         addrconflict.claim(c, pid, h["ip"], h["mac"], source, did)
         if record:

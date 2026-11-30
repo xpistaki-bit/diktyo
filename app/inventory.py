@@ -325,7 +325,7 @@ def device_detail(c, pid, did):
     from .configbackup import listing
     configs = listing(c, pid, did)
     return dict(base, ports=ports, port_groups=catalog.network_groups(data.get("ports", [])), connected=sorted(kids, key=lambda x: x["name"].lower()),
-                seen=data.get("seen"), dhcp=data.get("dhcp"), ident_full=None if (data.get("ident") or {}).get("label") and (data.get("ident") or {}).get("label") == data.get("ident_dismissed") else data.get("ident"), events=events, integrations=integ, configs=configs,
+                seen=data.get("seen"), dhcp=data.get("dhcp"), lease=data.get("lease"), ident_full=None if (data.get("ident") or {}).get("label") and (data.get("ident") or {}).get("label") == data.get("ident_dismissed") else data.get("ident"), events=events, integrations=integ, configs=configs,
                 services_scan=data.get("services_scan"), smart=data.get("smart"), software=data.get("software", ""), dns=data.get("dns"), firmware_info=data.get("firmware"),
                 services_job=_services_job(c, pid, did))
 

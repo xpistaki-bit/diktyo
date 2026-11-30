@@ -127,7 +127,7 @@ async function deviceDialog(ctx, did) {
       ${dis ? '' : `<button type="button" class="sm" data-rmip title="${t('Entfernen')}">×</button>`}</div>`;
   const html = `
     ${did && ctx.canEdit ? `<div class="dlg-actions"><button type="button" class="sm danger" data-del>${t('Gerät löschen')}</button></div>` : ''}
-    ${d && (d.ident_full || d.seen || d.dhcp) ? identBox(d, ctx.canEdit) : ''}
+    ${d && (d.ident_full || d.seen || d.dhcp || d.lease) ? identBox(d, ctx.canEdit) : ''}
     ${d?.forwards?.length ? `<div class="hint-box small pf-dev"><b>${t('Aus dem Internet erreichbar')}</b> · <a href="#/p/${ctx.pid}/portfreigaben" data-pfgo>${t('Portfreigaben')}</a>
       <ul>${d.forwards.map(x => `<li class="${x.enabled ? '' : 'muted'}"><span class="mono">${h(x.proto)} ${h(x.ext || t('alle'))}${x.port && x.port !== x.ext ? ' → ' + h(x.port) : ''}</span>
         ${x.kind === 'upnp' ? ' · UPnP' : ''}${x.desc ? ' · ' + h(x.desc) : ''} · ${h(x.source)}${x.new ? ` <span class="badge warn">${t('neu')}</span>` : ''}${x.enabled ? '' : ` <span class="badge">${t('aus')}</span>`}
@@ -363,6 +363,7 @@ function identBox(d, canEdit = false) {
       <div class="reasons">${reasonsHtml(i)}</div>` : ''}
     <div class="row small muted" style="margin-top:6px">${onlineDot(d)} ${d.online ? t('online') : d.online === 0 ? t('offline') : t('noch nicht geprüft')}${d.last_seen ? ' · ' + t('zuletzt gesehen') + ' ' + h(fmtDate(d.last_seen)) : ''}
       ${d.events && d.events.length > 1 ? ' · ' + t('Wechsel') + ': ' + d.events.slice(0, 5).map(e => `<span class="${e.online ? 'okc' : 'offc'}">${e.online ? '▲' : '▼'} ${h(fmtDate(e.ts))}</span>`).join(' ') : ''}</div>
+    ${d.lease ? `<p class="small muted" style="margin:6px 0 0">${t('DHCP-Lease laut {s}', { s: h(d.lease.source) })}: <span class="mono">${h(d.lease.ip)}</span>${d.lease.hostname ? ' · ' + h(d.lease.hostname) : ''} · ${d.lease.expires ? t('läuft ab {d}', { d: h(fmtDate(new Date(d.lease.expires * 1000).toISOString())) }) : t('unbegrenzt')}</p>` : ''}
     ${d.dhcp ? `<details><summary>${t('DHCP-Anfrage (passiv mitgelesen)')}${d.dhcp.os ? ': ' + h(t(d.dhcp.os)) : ''}</summary><table class="compact kvt">
       ${[[t('Betriebssystem (Schätzung)'), d.dhcp.os ? `${t(d.dhcp.os)} (${d.dhcp.confidence} %)` : t('unbekannt')], [t('Herstellerkennung (Option 60)'), d.dhcp.vendor],
         [t('Hostname (Option 12)'), d.dhcp.hostname], [t('Erfragte Optionen (Option 55)'), d.dhcp.prl], [t('Zuletzt'), d.dhcp.last ? fmtDate(d.dhcp.last) + ' · ' + d.dhcp.msg.toUpperCase() : '']]

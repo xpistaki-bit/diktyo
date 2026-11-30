@@ -11,7 +11,7 @@ in German and English.
 
 [![Topology with live throughput](docs/img/start/en-08-topology.webp)](docs/GETTING-STARTED.md)
 
-> **Status: v0.55 – MVP (M0–M6) complete, phase 2 in progress.** German step-by-step guide:
+> **Status: v0.56 – MVP (M0–M6) complete, phase 2 in progress.** German step-by-step guide:
 > [docs/ANLEITUNG.de.md](docs/ANLEITUNG.de.md). Plan, add-ons and improvements: [docs/ROADMAP.de.md](docs/ROADMAP.de.md).
 
 ## Installation
@@ -439,6 +439,17 @@ dialog, card) and in total, the most blocked domains, and queries/blocked per mi
 v6 uses an app password and keeps one session (Pi-hole limits sessions); Pi-hole v5 works with the API token (summary and
 top clients only); AdGuard Home uses the web login (blocked per client from the recent query log). Action: turn the ad
 blocker/protection off and on, with automatic switch-back. Only numbers per device are stored, no visited domains.
+If Pi-hole v6 or AdGuard Home is also the DHCP server, its leases bring new devices into the inbox and keep IPs current
+(can be switched off).
+
+## DHCP leases (dnsmasq, ISC, Kea)
+
+The integration "DHCP leases" reads the active leases of a DHCP server – via SSH (lease file of OpenWrt/dnsmasq,
+Pi-hole v5, ISC dhcpd incl. pfSense/OPNsense, Kea CSV; the usual paths are tried automatically, password or díktyo's
+key), via the Kea Control Agent REST API (`lease4-get-all`) or via HTTP. The format is detected automatically. Unknown
+devices go to the inbox, known devices get their current IP and host name; the online state is not touched (a lease
+says nothing about reachability). Useful for networks díktyo is not connected to, where passive DHCP detection sees
+nothing.
 
 ## Shelly / Tasmota
 
