@@ -565,3 +565,9 @@ ERR_EN.update({
 })
 ERR_EN_PREFIX["Webhook nicht erreichbar: "] = "Webhook not reachable: "
 ERR_EN_RE.append((r"^Webhook meldet HTTP (\d+): (.*)$", r"Webhook returns HTTP \1: \2"))
+
+# ------------------------------------------------------------ 0.50: Verfügbarkeitsbericht
+ERR_EN.update({
+    "Für diesen Monat gibt es keinen Bericht": "There is no report for this month",
+    "month bitte als JJJJ-MM angeben": "Please give month as YYYY-MM",
+})

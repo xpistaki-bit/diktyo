@@ -19,6 +19,7 @@ async function notifySettings(ctx, el) {
     <div class="grid2">
       <div><label class="chk"><input type="checkbox" name="email" ${s.email ? 'checked' : ''} ${dis}> <b>${t('E-Mail')}</b></label>
         <label>${t('Empfänger (leer = Besitzer des Profils)')}</label><input name="email_to" value="${h(s.email_to)}" placeholder="ich@example.com, du@example.com" ${dis}>
+        <label class="chk small"><input type="checkbox" name="monthly_report" ${s.monthly_report ? 'checked' : ''} ${dis}> ${t('Verfügbarkeitsbericht (PDF) am Monatsersten mitschicken')}</label>
         ${r.mail_enabled ? '' : `<small class="warnc">${t('E-Mail-Versand ist noch nicht eingerichtet (Einstellungen → E-Mail-Versand, nur Administratoren).')}</small>`}</div>
       <div><label class="chk"><input type="checkbox" name="ntfy" ${s.ntfy ? 'checked' : ''} ${dis}> <b>ntfy</b></label>
         <div class="grid2" style="gap:0 10px"><div><label>${t('Server')}</label><input name="ntfy_url" value="${h(s.ntfy_url)}" placeholder="https://ntfy.sh" ${dis}></div>
@@ -41,7 +42,7 @@ async function notifySettings(ctx, el) {
     const v = fd(f);
     return { email: !!v.email, ntfy: !!v.ntfy, webhook: !!v.webhook, email_to: v.email_to, ntfy_url: v.ntfy_url, ntfy_topic: v.ntfy_topic, ntfy_token: v.ntfy_token,
       webhook_url: v.webhook_url, webhook_secret: v.webhook_secret, lang: v.lang,
-      only_infra_offline: !!v.only_infra_offline, kinds: r.kinds.filter(k => v[`k_${k}`]) };
+      only_infra_offline: !!v.only_infra_offline, monthly_report: !!v.monthly_report, kinds: r.kinds.filter(k => v[`k_${k}`]) };
   };
   f.onsubmit = async ev => {
     ev.preventDefault();

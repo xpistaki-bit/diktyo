@@ -530,6 +530,18 @@ MIGRATIONS = [
         PRIMARY KEY(profile_id, ip, mac));
     CREATE INDEX ip_claims_seen ON ip_claims(profile_id, last_seen);
     """,
+    # Verfügbarkeitsbericht: Antwortzeit je Gerät und Tag (die Rohwerte bleiben nur wenige Tage)
+    """
+    CREATE TABLE rtt_daily(
+        profile_id INTEGER NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+        device_id INTEGER NOT NULL REFERENCES devices(id) ON DELETE CASCADE,
+        day TEXT NOT NULL,
+        avg REAL NOT NULL,
+        max REAL NOT NULL,
+        n INTEGER NOT NULL,
+        PRIMARY KEY(device_id, day));
+    CREATE INDEX rtt_daily_profile ON rtt_daily(profile_id, day);
+    """,
 ]
 
 

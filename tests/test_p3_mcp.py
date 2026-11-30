@@ -51,7 +51,7 @@ def test_mcp_protocol_and_tools():
     assert rpc(m, "ping").json()["result"] == {}
     tools = {t["name"]: t for t in rpc(m, "tools/list").json()["result"]["tools"]}
     assert set(tools) == {"list_profiles", "network_status", "find_devices", "get_device", "lookup_address", "list_subnets", "recent_changes",
-                          "port_forwards", "security_check"}
+                          "port_forwards", "security_check", "availability_report"}
     assert all(t["annotations"]["readOnlyHint"] for t in tools.values()) and tools["get_device"]["inputSchema"]["required"] == ["profile_id", "device_id"]
     assert rpc(m, "nope").json()["error"]["code"] == -32601
     assert rpc(m, "tools/call", {"name": "nope"}).json()["error"]["code"] == -32602

@@ -32,7 +32,7 @@ def enabled(c):
     return bool(smtp_config(c).get("host"))
 
 
-def send(cfg, to, subject, text):
+def send(cfg, to, subject, text, attachments=()):
     if not cfg.get("host"):
         raise RuntimeError("E-Mail-Versand ist nicht eingerichtet")
     msg = EmailMessage()
@@ -40,6 +40,9 @@ def send(cfg, to, subject, text):
     msg["To"] = to
     msg["Subject"] = subject
     msg.set_content(text)
+    for name, mime, data in attachments:  # (Dateiname, Typ, Bytes), z. B. der Verfügbarkeitsbericht als PDF
+        main, sub = mime.split("/", 1)
+        msg.add_attachment(data, maintype=main, subtype=sub, filename=name)
     port = int(cfg.get("port") or 587)
     mode = cfg.get("security") or "starttls"
     password = security.decrypt(cfg["password"]) if cfg.get("password") else ""

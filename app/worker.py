@@ -161,6 +161,14 @@ def poller():
                     last_mon[p["id"]] = t
                     monitor.run(p["id"])
             if t - last_prune > 3600:
+                try:  # Antwortzeiten zu Tageswerten (vor dem Löschen der Rohwerte), Monatsbericht per E-Mail
+                    from . import report
+                    with db() as c:
+                        report.rollup(c)
+                        report.prune(c)
+                    report.send_monthly(log)
+                except Exception as ex:  # noqa: BLE001
+                    log("Verfügbarkeitsbericht:", ex)
                 with db() as c:
                     n = metrics.prune(c)
                 if n:

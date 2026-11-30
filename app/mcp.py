@@ -64,6 +64,12 @@ TOOLS = [
                      "IoT/cameras not separated from PCs and NAS, guest network with LAN access, unknown devices, accounts without 2FA), "
                      "checks that could not run and findings the user acknowledged as intentional.",
          inputSchema={"type": "object", "properties": dict(PID), "required": ["profile_id"]}),
+    dict(name="availability_report", title="Availability report",
+         description="Monthly availability report of a profile: availability (%), outages, downtime and response times of the "
+                     "infrastructure devices (router, switches, access points, servers, NAS …) and watched devices, the list of "
+                     "outages and the internet speed tests of that month. Data covers the last months (outage history is kept 90 days).",
+         inputSchema={"type": "object", "properties": dict(PID, **{
+             "month": {"type": "string", "description": "Month as YYYY-MM; default: current month"}}), "required": ["profile_id"]}),
 ]
 for _t in TOOLS:
     _t["annotations"] = {"readOnlyHint": True, "openWorldHint": False}
@@ -284,6 +290,26 @@ def t_security_check(user, args):
                           for f in res["findings"]],
                 not_checkable=[dict(check=x["name"][lang], reason=x["reason"][lang]) for x in res["checks"] if x["status"] == "skipped"],
                 acknowledged=[dict(title=f["title"][lang], note=f["ack"].get("note") or None) for f in res["accepted"]])
+
+
+def t_availability_report(user, args):
+    import re
+
+    from . import report
+    from .auth import profile_access
+    pid = _pid(user, args)
+    month = str(args.get("month") or "").strip()
+    if month and not re.fullmatch(r"\d{4}-\d{2}", month):
+        raise ToolError("month bitte als JJJJ-MM angeben")
+    with db() as c:
+        profile_access(c, user, pid)
+        if month and month not in report.months(c, pid):
+            raise ToolError("Für diesen Monat gibt es keinen Bericht")
+        r = report.build(c, pid, month or None, "en" if user.get("lang") == "en" else "de")
+    return dict(month=r["month"], period=dict(start=r["start"], end=r["end"], running=r["running"]), summary=r["summary"],
+                devices=[{k: v for k, v in d.items() if v is not None and k != "covered_s"} for d in r["devices"]],
+                outages=sorted(r["outages"], key=lambda o: -o["duration_s"])[:50],
+                speed_tests={k: v for k, v in (r["speed"] or {}).items() if k != "points"} or None)
 
 
 HANDLERS = {t["name"]: globals()[f"t_{t['name']}"] for t in TOOLS}

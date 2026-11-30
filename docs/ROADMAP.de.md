@@ -1,6 +1,6 @@
 # díktyo – Plan, Erweiterungen und Verbesserungen
 
-Stand: Version 0.49.0 (November 2026). Ideen aus NetworkOptimizer, NetAlertX, homelable, reconYa, netronome,
+Stand: Version 0.50.0 (November 2026). Ideen aus NetworkOptimizer, NetAlertX, homelable, reconYa, netronome,
 ZeroTier und ntop sind in Abschnitt 4 eingeordnet (nur Ideen, kein übernommener Code). Die ausführliche Bedienung steht in [ANLEITUNG.de.md](ANLEITUNG.de.md),
 der technische Aufbau in [architecture.md](architecture.md).
 
@@ -71,6 +71,7 @@ der technische Aufbau in [architecture.md](architecture.md).
 | MCP-Server für KI-Assistenten | `/mcp` (Streamable HTTP, zustandslos), Anmeldung mit API-Token, nur lesend; Werkzeuge: Profile, Netzstatus, Geräte suchen, Gerätedetails, IP/MAC/Hostname nachschlagen, Subnetze, Änderungsverlauf, Portfreigaben; Anleitung für Claude Code, Claude Desktop und LM Studio | 0.47 |
 | Sicherheits-Check mit Punktzahl | Reiter *Sicherheit*: Punktzahl 0–100 aus sieben Prüfungen (aus dem Internet erreichbare Dienste und UPnP, riskante Dienste im Heimnetz, Firmware-Updates, IoT/Kameras nicht getrennt, Gastnetz mit Heimnetz-Zugriff (ASUS), unbekannte Geräte, Konten ohne 2FA/offene Registrierung); „nicht prüfbar“ ohne Abzug; Befunde quittierbar mit Notiz; stündliche Prüfung, Tagespunktzahl im Verlauf, Benachrichtigung bei neuen Befunden, Übersicht, PDF, `/stats`, MCP-Werkzeug | 0.48 |
 | Doppelte IP-/MAC-Adressen und Webhook | Live-Erkennung aus Netzscan und Router-Listen (ip_claims): eine IP gleichzeitig bei mehreren MACs, eine MAC gleichzeitig mit mehreren IPs; DHCP-Wechsel und Repeater/Access Points ausgenommen; dazu doppelte Einträge der Dokumentation; im IPAM, in der Übersicht und als Benachrichtigung. Neuer Benachrichtigungsweg Webhook (JSON per POST, optional HMAC-SHA256-Signatur) | 0.49 |
+| Verfügbarkeitsbericht als PDF | Je Monat für Infrastruktur und Wachliste: Verfügbarkeit, Ausfälle mit Beginn/Ende/Dauer, Ausfallzeit je Tag, mittlere und höchste Antwortzeit (neue Tageswerte `rtt_daily`, weil die Rohwerte nur Tage bleiben), Internet-Speedtests; Monatsauswahl unter *Erreichbarkeit & Firmware*, Versand am Monatsersten als E-Mail-Anhang, MCP-Werkzeug | 0.50 |
 | MikroTik und Sprache | MikroTik über die RouterOS-API (Port 8728/8729, RouterOS 6 und 7) als Standard, REST weiter wählbar, kein SSH-Backup mehr (RouterOS hat eigene Backups); alle Server-Meldungen, Aktionen, Diagnosen und gespeicherten Fehler auf Englisch, wenn Englisch gewählt ist (auch in Benachrichtigungen), Test gegen fehlende Übersetzungen; automatisch erzeugte Gerätenamen auf Englisch | 0.33.1 |
 | Netzplan-Export | Topologie als SVG, PNG (doppelte Auflösung), draw.io (Geräte mit IP/MAC/Typ/Modell/Standort als Eigenschaften) und Poster-PDF A4–A0 mit Schriftfeld, wahlweise auf A4 gekachelt mit Überlappung und Blattnummern; Gruppen aufklappbar; in Topologie und Ausgabe | 0.33 |
 
@@ -142,7 +143,6 @@ Einschätzung: Nutzen ★–★★★, Aufwand S/M/L.
 
 | Idee | Nutzen | Aufwand |
 |---|---|---|
-| **Verfügbarkeitsbericht als PDF** (je Monat: Verfügbarkeit, Ausfälle, Antwortzeiten der Infrastruktur, Speedtests) | ★★★ | S |
 | TLS-Zertifikate: Warnung vor Ablauf (Daten aus dem Dienste-Scan) | ★★ | S |
 | iperf zwischen zwei beliebigen Geräten (per SSH auf einem der beiden), díktyo als iperf3-Gegenstelle für Handy-Apps | ★ | S |
 | Weitere Benachrichtigungswege: Telegram, Gotify, Apprise (ein Anschluss für über 80 Dienste) – zurückgestellt, Webhook erledigt (0.49) | ★ | S |
@@ -210,7 +210,7 @@ Einschätzung: Nutzen ★–★★★, Aufwand S/M/L.
 
 ## 6. Vorschlag für die nächsten Schritte
 
-1. **Verfügbarkeitsbericht als PDF** – liegt seit 0.15 als Rest offen, die Daten sind vorhanden.
+1. ~~**Verfügbarkeitsbericht als PDF**~~ (0.50).
 2. **Quarantäne und Internetsperre auch über OPNsense/MikroTik** (bisher Quarantäne nur über die FRITZ!Box).
 3. ~~**Topologie: Gruppen**~~ (0.37) – offen bleibt ein reiner Filter (nur ein VLAN/Standort einblenden).
 4. ~~**REST-API mit Tokens**~~ (0.46) – offen bleiben ausgehende Webhooks (zusammen mit den Benachrichtigungen, Priorität 5).

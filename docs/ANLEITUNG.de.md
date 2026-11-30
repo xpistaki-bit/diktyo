@@ -159,7 +159,8 @@ riskant?“, „Was hat sich diese Woche geändert?“.
 - **Nur lesend:** Der Assistent kann nichts ändern und nichts schalten. Er sieht nur, was das Konto des Tokens sehen darf.
 - **Werkzeuge:** Profile, Netzstatus (offline, Fehler, Updates, Posteingang, Leitung), Geräte suchen, Gerätedetails
   (Ports mit Gerät dahinter, Verbindungen, Firmware, Portfreigaben), IP/MAC/Hostname nachschlagen (mit Subnetz und ob die
-  IP frei ist), Subnetze/VLANs, Änderungsverlauf, Portfreigaben (riskante Dienste markiert).
+  IP frei ist), Subnetze/VLANs, Änderungsverlauf, Portfreigaben (riskante Dienste markiert), Sicherheits-Check,
+  Verfügbarkeitsbericht eines Monats.
 - Die Antworten der Werkzeuge gehen an den Anbieter des Sprachmodells (z. B. Anthropic) – mit einem lokalen Modell
   (LM Studio, Ollama) bleibt alles im Heimnetz.
 
@@ -691,6 +692,28 @@ Der Reiter **Sicherheit** bewertet das Netz mit einer **Punktzahl von 0 bis 100*
   ausstehenden Paket-Updates. Geräte mit Update sind in der Topologie mit ⬆ markiert; neue Updates können per Home
   Assistant gemeldet werden; ein Versionswechsel steht im Verlauf.
 - *Integrationen → Erreichbarkeit & Firmware* zeigt alles auf einen Blick – Geräte mit Problemen zuerst.
+
+#### Verfügbarkeitsbericht (PDF)
+
+Oben rechts in *Integrationen → Erreichbarkeit & Firmware* den Monat wählen und **Bericht (PDF)** klicken. Der Bericht
+enthält für die Infrastruktur (Router, Modem, Firewall, Switches, Access Points, Mesh, Repeater, Powerline, Hypervisor,
+Server, NAS) und die Geräte auf der **Wachliste**:
+
+- Zusammenfassung: mittlere Verfügbarkeit der Infrastruktur, Zahl der Ausfälle, Ausfallzeit, längster Ausfall, Gerät mit
+  der niedrigsten Verfügbarkeit,
+- Ausfallzeit je Tag als Balkendiagramm,
+- je Gerät Verfügbarkeit, Ausfälle, Ausfallzeit, längster Ausfall, mittlere und höchste Antwortzeit,
+- die Liste der Ausfälle mit Beginn, Ende und Dauer (bei sehr vielen die 80 längsten),
+- die Internet-Speedtests des Monats (Mittel, Minimum, Maximum und Verlauf).
+
+Der laufende Monat steht als „bisher“ zur Wahl. Die Online/Offline-Wechsel bewahrt díktyo 90 Tage auf, deshalb gibt es
+Berichte für die letzten Monate. Die Antwortzeiten fasst díktyo stündlich zu Tageswerten zusammen; die gibt es ab
+Version 0.50 (für frühere Tage steht im Bericht „–“).
+
+**Per E-Mail:** Unter *Benachrichtigungen* bei *E-Mail* das Häkchen **Verfügbarkeitsbericht (PDF) am Monatsersten
+mitschicken** setzen – dann kommt am Monatsersten der Bericht des Vormonats als PDF-Anhang an die eingetragenen
+Empfänger. Der erste Bericht betrifft den Monat, in dem das Häkchen gesetzt wurde. Voraussetzung ist der eingerichtete
+E-Mail-Versand.
 
 ### Anmeldung über OIDC (Authentik, Keycloak, Logto …)
 

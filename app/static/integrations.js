@@ -537,7 +537,9 @@ async function healthPanel(ctx, el) {
   const ups = r.devices.filter(d => d.firmware?.update);
   const show = r.devices.slice(0, tabIntegrations.healthAll ? 500 : 15);
   el.innerHTML = `<div class="panel"><div class="row between"><h3 style="margin:0">${t('Erreichbarkeit & Firmware')}</h3>
-      <span class="muted small">${ups.length ? `<span class="warnc">${ups.length === 1 ? t('1 Firmware-Update verfügbar') : t('{n} Firmware-Updates verfügbar', { n: ups.length })}</span>` : t('Firmware aktuell, soweit bekannt')}</span></div>
+      <span class="row" style="gap:6px;flex-wrap:nowrap;align-items:center"><select class="sm" style="width:auto;margin:0" data-rmonth title="${t('Verfügbarkeitsbericht')}"></select>
+        <a class="btn sm" data-rpdf href="#">${t('Bericht (PDF)')}</a></span></div>
+    <div class="muted small" style="text-align:right;margin:4px 0">${ups.length ? `<span class="warnc">${ups.length === 1 ? t('1 Firmware-Update verfügbar') : t('{n} Firmware-Updates verfügbar', { n: ups.length })}</span>` : t('Firmware aktuell, soweit bekannt')}</div>
     <div class="table-wrap"><table class="compact"><thead><tr><th>${t('Gerät')}</th><th>24 h</th><th>7 ${t('Tage')}</th><th>${t('Ausfälle')}</th><th>${t('Ø Antwortzeit')}</th><th>${t('Firmware')}</th></tr></thead><tbody>
       ${show.map(d => `<tr><td><span class="dot ${d.online === 1 ? 'on' : d.online === 0 ? 'off' : ''}"></span> <a href="#" data-hdev="${d.id}">${h(d.name)}</a></td>
         <td class="mono small">${fmtPct(d.a24)}</td><td class="mono small">${fmtPct(d.a7)}</td>
@@ -548,6 +550,16 @@ async function healthPanel(ctx, el) {
     <p class="muted small">${t('Verfügbarkeit aus der Online-Überwachung (nur der überwachte Zeitraum zählt), Antwortzeit als Mittel der letzten 24 Stunden. Firmware-Angaben liefern FRITZ!Box, ASUS, MikroTik, UniFi, Omada und Proxmox.')}</p></div>`;
   $$('[data-hdev]', el).forEach(a => a.onclick = ev => { ev.preventDefault(); deviceDialog(ctx, +a.dataset.hdev); });
   const all = $('[data-hall]', el); if (all) all.onclick = () => { tabIntegrations.healthAll = !tabIntegrations.healthAll; healthPanel(ctx, el); };
+  reportPicker(ctx, $('[data-rmonth]', el), $('[data-rpdf]', el));
+}
+
+// Verfügbarkeitsbericht je Monat als PDF (Verfügbarkeit, Ausfälle, Antwortzeiten der Infrastruktur, Speedtests)
+async function reportPicker(ctx, sel, a) {
+  let r;
+  try { r = await api('GET', `/api/profiles/${ctx.pid}/report/months?lang=${LANG}`); } catch { sel.remove(); a.remove(); return; }
+  sel.innerHTML = r.months.map((m, i) => `<option value="${m.key}">${h(m.label)}${i === 0 ? ' · ' + t('bisher') : ''}</option>`).join('');
+  const upd = () => { a.href = `/api/profiles/${ctx.pid}/report/availability.pdf?month=${sel.value}&lang=${LANG}`; };
+  sel.onchange = upd; upd();
 }
 
 async function deviceHealth(ctx, did, el) {

@@ -35,7 +35,7 @@ KINDS = {  # Art -> (deutsch, englisch, ntfy-Priorität, ntfy-Tag)
 DEFAULT_KINDS = ["device_offline", "new_device", "quarantined", "action_undo_failed", "schedule_failed", "speed_slow", "backup_failed",
                  "integration_failed", "line_degraded", "port_forward_new", "watch_change", "security_finding", "ip_conflict", "mac_conflict"]
 DEFAULTS = dict(email=False, email_to="", ntfy=False, ntfy_url="https://ntfy.sh", ntfy_topic="", ntfy_token="", kinds=DEFAULT_KINDS,
-                lang="de", only_infra_offline=False, webhook=False, webhook_url="", webhook_secret="")
+                lang="de", only_infra_offline=False, webhook=False, webhook_url="", webhook_secret="", monthly_report=False, monthly_from="")
 SECRETS = ("ntfy_token", "webhook_secret")
 
 
@@ -64,9 +64,12 @@ def save_settings(c, profile_row, body):
     st = json.loads(profile_row["settings"] or "{}")
     old = settings(profile_row, reveal=False)
     s = dict(old)
-    for k in ("email", "ntfy", "only_infra_offline", "webhook"):
+    for k in ("email", "ntfy", "only_infra_offline", "webhook", "monthly_report"):
         if k in body:
             s[k] = bool(body[k])
+    if s["monthly_report"] and not old["monthly_report"]:  # erster Bericht für den Monat, in dem er eingeschaltet wurde
+        import datetime as _dt
+        s["monthly_from"] = _dt.date.today().strftime("%Y-%m")
     for k, n in (("email_to", 300), ("ntfy_url", 200), ("ntfy_topic", 120), ("webhook_url", 500)):
         if k in body:
             s[k] = str(body[k] or "").strip()[:n]

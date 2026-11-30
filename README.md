@@ -11,7 +11,7 @@ in German and English.
 
 [![Topology with live throughput](docs/img/start/en-08-topology.webp)](docs/GETTING-STARTED.md)
 
-> **Status: v0.49 – MVP (M0–M6) complete, phase 2 in progress.** German step-by-step guide:
+> **Status: v0.50 – MVP (M0–M6) complete, phase 2 in progress.** German step-by-step guide:
 > [docs/ANLEITUNG.de.md](docs/ANLEITUNG.de.md). Plan, add-ons and improvements: [docs/ROADMAP.de.md](docs/ROADMAP.de.md).
 
 ## Installation
@@ -323,6 +323,9 @@ The tab **Integrations** connects devices that díktyo queries directly (read-on
   internet or open in the LAN (Telnet, FTP, SMB on IoT, Docker API …), pending firmware updates, IoT devices and cameras in
   the same network as PCs and NAS, guest networks with LAN access, unknown devices, accounts without 2FA. Findings can be
   acknowledged with a note, the score is kept per day, new findings trigger a notification, PDF report included.
+- **Monthly availability report (PDF)**: availability, outages, downtime per day and response times of the
+  infrastructure and watched devices, the list of outages and the internet speed tests of the month; download per
+  month or receive it as e-mail attachment on the first of each month (also as MCP tool `availability_report`).
 - **Duplicate IP/MAC alarm**: every network scan and router poll records which IP belongs to which MAC; two devices
   using the same IP at the same time (or one MAC active with several IPs, or duplicates in the documentation) show up in
   IPAM and the overview and trigger a notification – repeaters/APs answering on behalf of clients and normal DHCP changes
