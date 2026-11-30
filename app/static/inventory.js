@@ -547,11 +547,12 @@ function netplanPrefs() {
 }
 function netplanUrl(pid, fmt, o) {
   const q = new URLSearchParams({ lang: LANG, expand: o.expand ? '1' : '0' });
+  if (o.filter) q.set('filter', o.filter);
   if (fmt === 'pdf') { q.set('paper', o.paper); q.set('tiles', o.tiles ? '1' : '0'); }
   return `/api/profiles/${pid}/export/netplan.${fmt}?${q}`;
 }
-function netplanForm(o) {
-  return `<label class="chk"><input type="checkbox" data-np="expand" ${o.expand ? 'checked' : ''}> ${t('Gruppen aufklappen (jedes WLAN-Gerät und jede VM einzeln)')}</label>
+function netplanForm(o, flt) {
+  return `${flt ? `<label class="chk"><input type="checkbox" data-np="filter" value="${h(flt.q)}" checked> ${t('nur der gefilterte Ausschnitt ({f})', { f: h(flt.label) })}</label>` : ''}<label class="chk"><input type="checkbox" data-np="expand" ${o.expand ? 'checked' : ''}> ${t('Gruppen aufklappen (jedes WLAN-Gerät und jede VM einzeln)')}</label>
     <div class="grid2"><div><label>${t('Papierformat (Poster-PDF)')}</label><select data-np="paper">${[['a4', 'A4'], ['a3', 'A3'], ['a2', 'A2'], ['a1', 'A1'], ['a0', 'A0']]
       .map(([k, n]) => `<option value="${k}" ${o.paper === k ? 'selected' : ''}>${n}</option>`).join('')}</select></div>
       <div style="align-self:end"><label class="chk"><input type="checkbox" data-np="tiles" ${o.tiles ? 'checked' : ''}> ${t('auf A4-Blätter kacheln')}</label></div></div>
@@ -561,10 +562,11 @@ function netplanForm(o) {
     <p class="muted small">${t('Die Anordnung entspricht der Topologie – auch von Hand verschobene Geräte. In draw.io stehen IP, MAC, Typ, Modell und Standort als Eigenschaften an jedem Gerät (Rechtsklick → Daten bearbeiten).')}</p>`;
 }
 function bindNetplan(pid, el) {
-  const read = () => ({ expand: $('[data-np=expand]', el).checked, tiles: $('[data-np=tiles]', el).checked, paper: $('[data-np=paper]', el).value });
+  const read = () => ({ expand: $('[data-np=expand]', el).checked, tiles: $('[data-np=tiles]', el).checked, paper: $('[data-np=paper]', el).value,
+    filter: $('[data-np=filter]', el)?.checked ? $('[data-np=filter]', el).value : '' });
   $$('[data-npfmt]', el).forEach(b => b.onclick = () => {
     const o = read();
-    try { localStorage.setItem('dk_netplan', JSON.stringify(o)); } catch { }
+    try { localStorage.setItem('dk_netplan', JSON.stringify({ ...o, filter: undefined })); } catch { }
     const url = netplanUrl(pid, b.dataset.npfmt, o);
     if (b.dataset.npfmt === 'pdf') window.open(url, '_blank');
     else { const a = document.createElement('a'); a.href = url; a.download = ''; document.body.append(a); a.click(); a.remove(); }
@@ -574,8 +576,8 @@ function netplanPanel(ctx, el) {
   el.innerHTML = `<h3>${t('Netzplan')}</h3><p class="muted">${t('Die Topologie als Poster-PDF (A4 bis A0), Bild (SVG, PNG) oder zum Weiterbearbeiten in draw.io.')}</p>${netplanForm(netplanPrefs())}`;
   bindNetplan(ctx.pid, el);
 }
-async function netplanDialog(ctx) {
-  await dialog(t('Netzplan exportieren'), netplanForm(netplanPrefs()), { ok: null, onOpen: f => bindNetplan(ctx.pid, f) });
+async function netplanDialog(ctx, flt) {
+  await dialog(t('Netzplan exportieren'), netplanForm(netplanPrefs(), flt), { ok: null, onOpen: f => bindNetplan(ctx.pid, f) });
 }
 
 /* ---------- QR-Etiketten ---------- */

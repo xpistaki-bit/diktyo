@@ -893,6 +893,16 @@ war). Was bewusst so ist, im IPAM mit *gelesen* quittieren. „Gleichzeitig“ h
   Position im Profil (gilt für alle, die das Profil sehen, und für das PDF). *Anordnung zurücksetzen* stellt die
   automatische Anordnung wieder her.
 - *Vollbild* vergrößert die Topologie auf den ganzen Bildschirm unter der Kopfzeile; *Normalgröße* oder Esc schaltet zurück.
+- **Zeigen** (Filter) blendet nur einen Teil des Netzes ein: *Nur Infrastruktur* (Router, Switches, Access Points,
+  Mesh, Server, NAS, Proxmox …), *Nur offline*, einen **Standort** (mit seinen Unter-Standorten), ein **VLAN** (wie beim
+  Gruppieren: VLAN des Switch-Ports, VLAN-Tag der VM oder Subnetz der IP), eine **eigene Gruppe** oder einen **Tag**.
+  Zur Auswahl stehen nur Werte, die bei Geräten vorkommen. Damit der Baum zusammenhängt, bleibt der Weg nach oben
+  (z. B. Access Point, Switch, Router) abgeblendet sichtbar. Mit Filter ordnet díktyo neu an – von Hand verschobene
+  Positionen gelten nur ohne Filter, und solange ein Filter aktiv ist, lässt sich nichts verschieben. Der Filter bleibt
+  im Browser gespeichert (je Profil); *Filter aufheben* zeigt wieder alles. *Exportieren* bietet dann an, nur den
+  gefilterten Ausschnitt als Netzplan auszugeben.
+- **Gerät suchen:** Name, IP, MAC oder Hostname eintippen – Treffer werden gelb umrandet, auch Gruppen-Boxen, in denen
+  ein passendes Gerät steckt. *Enter* springt zum nächsten Treffer und öffnet ihn in der Seitenleiste.
 
 ### Verlauf
 

@@ -20,10 +20,82 @@ def _rank(d):
     return (ROOT_ORDER.index(d["type"]) if d["type"] in ROOT_ORDER else len(ROOT_ORDER), inventory.natural(d["name"]))
 
 
-def build(c, pid, expanded=(), status="confirmed", traffic=False):
+INFRA_TYPES = ("modem", "router", "firewall", "switch", "ap", "mesh", "repeater", "powerline", "hypervisor", "server", "nas")
+FILTER_KINDS = ("infra", "offline", "location", "vlan", "group", "tag")
+
+
+def _loc_tree(c, pid, lid):
+    """Standort mit allen Unter-Standorten."""
+    kids = {}
+    for r in c.execute("SELECT id, parent_id FROM locations WHERE profile_id=?", (pid,)):
+        kids.setdefault(r["parent_id"], []).append(r["id"])
+    out, todo = set(), [lid]
+    while todo:
+        x = todo.pop()
+        if x not in out:
+            out.add(x)
+            todo += kids.get(x, [])
+    return out
+
+
+def filter_options(c, pid, devs):
+    """Was sich als Filter wählen lässt (nur Werte, die bei Geräten vorkommen)."""
+    locs = {}
+    for d in devs.values():
+        if d.get("location_id"):
+            locs[d["location_id"]] = d["location"]
+    vl = {}
+    for key, label, _ in topogroups.keys(c, pid, devs, "vlan").values():
+        vl[key[1:]] = label
+    tags = sorted({str(t) for d in devs.values() for t in d.get("tags") or [] if str(t).strip()}, key=str.lower)
+    groups = [dict(id=g["id"], name=g["name"]) for g in topogroups.list_groups(c, pid) if g["members"]]
+    return dict(location=[dict(value=str(k), label=v) for k, v in sorted(locs.items(), key=lambda x: x[1].lower())],
+                vlan=[dict(value=k, label=v) for k, v in sorted(vl.items(), key=lambda x: int(x[0]))],
+                group=[dict(value=str(g["id"]), label=g["name"]) for g in groups], tag=[dict(value=t, label=t) for t in tags])
+
+
+def matches(c, pid, devs, kind, value):
+    """Geräte, die der Filter trifft. -> set(device_id)"""
+    if kind == "infra":
+        return {i for i, d in devs.items() if d["type"] in INFRA_TYPES}
+    if kind == "offline":
+        return {i for i, d in devs.items() if d["online"] == 0}
+    if kind == "location":
+        try:
+            lids = _loc_tree(c, pid, int(value))
+        except ValueError:
+            return set()
+        return {i for i, d in devs.items() if d.get("location_id") in lids}
+    if kind == "vlan":
+        return {i for i, (key, _, _) in topogroups.keys(c, pid, devs, "vlan").items() if key == f"v{value}"}
+    if kind == "group":
+        g = next((g for g in topogroups.list_groups(c, pid) if str(g["id"]) == str(value)), None)
+        return set(g["members"]) & set(devs) if g else set()
+    if kind == "tag":
+        return {i for i, d in devs.items() if value in [str(t) for t in d.get("tags") or []]}
+    return set(devs)
+
+
+def build(c, pid, expanded=(), status="confirmed", traffic=False, filt=None):
+    """filt = (Art, Wert) aus FILTER_KINDS: nur passende Geräte und ihre Uplink-Kette (als context markiert) zeigen;
+    die Anordnung entsteht dann neu (von Hand verschobene Positionen gelten nur ohne Filter)."""
     COLW = globals()["COLW"] + (90 if traffic else 0)  # Platz für die Durchsatz-Angaben an den Linien
     devs = {d["id"]: d for d in inventory.list_devices(c, pid, status)}
     _root_at_gateway(devs, _gateway(c, pid, devs))
+    options = filter_options(c, pid, devs)
+    context, fstate = set(), None
+    if filt and filt[0] in FILTER_KINDS:
+        hit = matches(c, pid, devs, *filt)
+        keep = set(hit)
+        for i in hit:  # Uplink-Kette bis zur Wurzel, damit der Baum zusammenhängt
+            u, seen = devs[i].get("uplink"), set()
+            while u and u["device_id"] in devs and u["device_id"] not in seen:
+                seen.add(u["device_id"])
+                keep.add(u["device_id"])
+                u = devs[u["device_id"]].get("uplink")
+        context = keep - hit
+        fstate = dict(kind=filt[0], value=filt[1], matched=len(hit), total=len(devs))
+        devs = {i: d for i, d in devs.items() if i in keep}
     children = {}
     for d in devs.values():
         u = d.get("uplink")
@@ -43,7 +115,8 @@ def build(c, pid, expanded=(), status="confirmed", traffic=False):
     def node_of(d, depth):
         return dict(id=f"d{d['id']}", device_id=d["id"], kind="device", name=d["name"], type=d["type"], ip=(d["ips"] or [{}])[0].get("address", ""),
                     mac=d["mac"], online=d["online"], last_seen=d["last_seen"], model=" ".join(x for x in (d["manufacturer"], d["model"]) if x),
-                    ports_total=d["ports_total"], ports_used=d["ports_used"], location=d["location"], depth=depth, fw_update=d.get("fw_update", False))
+                    ports_total=d["ports_total"], ports_used=d["ports_used"], location=d["location"], depth=depth, fw_update=d.get("fw_update", False),
+                    context=d["id"] in context, hostname=d.get("hostname") or "")
 
     def place(d, depth):
         n = node_of(d, depth)
@@ -85,7 +158,9 @@ def build(c, pid, expanded=(), status="confirmed", traffic=False):
                     on = sum(1 for x in ms if x["online"] == 1)
                     gn = dict(id=gid, kind="group", key=key, group_kind=g["kind"], label=g["label"], color=g["color"], medium=m,
                               parent=d["id"], count=len(ms), online_count=on, depth=depth + 1,
-                              names=[x["name"] for x in ms][:40], member_ids=[x["id"] for x in ms], x=(depth + 1) * COLW, y=row[0] * ROWH)
+                              names=[x["name"] for x in ms][:40], member_ids=[x["id"] for x in ms], x=(depth + 1) * COLW, y=row[0] * ROWH,
+                              search=" ".join(" ".join([x["name"], x.get("hostname") or "", x["mac"] or ""] + [i["address"] for i in x["ips"] or []])
+                                              for x in ms).lower()[:4000])
                     row[0] += 1
                     nodes.append(gn)
                     edges.append(dict(source=n["id"], target=gid, medium=m, label=""))
@@ -156,7 +231,7 @@ def build(c, pid, expanded=(), status="confirmed", traffic=False):
                 max([n["x"] + NODE_W + 60 for n in nodes] or [0]))
     height = max(row[0], 1) * ROWH
     # von Hand verschobene Knoten
-    pos = {r["node"]: (r["x"], r["y"]) for r in c.execute("SELECT node, x, y FROM topo_positions WHERE profile_id=?", (pid,))}
+    pos = {} if fstate else {r["node"]: (r["x"], r["y"]) for r in c.execute("SELECT node, x, y FROM topo_positions WHERE profile_id=?", (pid,))}
     for n in nodes:
         if n["id"] in pos:
             n["x"], n["y"] = pos[n["id"]]
@@ -169,7 +244,7 @@ def build(c, pid, expanded=(), status="confirmed", traffic=False):
             max([n["x"] + NODE_W for n in nodes] or [0]), max([n["y"] + NODE_H / 2 for n in nodes] or [0])]
     return dict(nodes=nodes, edges=edges, width=width, height=height, node_w=NODE_W, node_h=NODE_H,
                 loose_from=(loose_start + 0.6) * ROWH if loose and not any(n.get("pinned") for n in nodes) else None, total=len(devs),
-                pinned=sum(1 for n in nodes if n.get("pinned")), bbox=bbox, grouping=gs)
+                pinned=sum(1 for n in nodes if n.get("pinned")), bbox=bbox, grouping=gs, filter=fstate, filters=options)
 
 
 def save_positions(c, pid, positions):

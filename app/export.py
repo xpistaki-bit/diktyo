@@ -1,4 +1,5 @@
 """CSV- und PDF-Ausgabe eines Profils (DE/EN)."""
+import contextvars
 import csv
 import datetime
 import io
@@ -90,14 +91,18 @@ def group_label(n, lang):
     return tr("group_wlan" if n["medium"] != "virtual" else "group_virtual", lang, n=n["count"])
 
 
+LAYOUT_FILTER = contextvars.ContextVar("LAYOUT_FILTER", default=None)  # (Art, Wert) – Topologie-Filter für den Netzplan-Export
+
+
 def topology_layout(c, pid, expand=False):
-    """Topologie wie in der Oberfläche (inkl. von Hand verschobener Knoten); expand: Gruppen (WLAN, VMs) aufgeklappt."""
+    """Topologie wie in der Oberfläche (inkl. von Hand verschobener Knoten, außer mit Filter); expand: Gruppen (WLAN, VMs) aufgeklappt."""
     from . import topology
-    t = topology.build(c, pid)
+    filt = LAYOUT_FILTER.get()
+    t = topology.build(c, pid, filt=filt)
     if expand:
         groups = [n["id"][1:] for n in t["nodes"] if n["kind"] == "group"]
         if groups:
-            t = topology.build(c, pid, expanded=groups)
+            t = topology.build(c, pid, expanded=groups, filt=filt)
     return t
 
 

@@ -331,12 +331,15 @@ def export_pdf(pid: int, request: Request, sections: str = "", user=Depends(requ
 
 
 @router.get("/export/netplan.{fmt}")
-def export_netplan(pid: int, fmt: str, request: Request, expand: int = 0, paper: str = "a1", tiles: int = 0, user=Depends(require_user)):
-    """Netzplan als SVG, PNG, draw.io oder Poster-PDF."""
-    from . import netplan
+def export_netplan(pid: int, fmt: str, request: Request, expand: int = 0, paper: str = "a1", tiles: int = 0, filter: str = "",
+                   user=Depends(require_user)):
+    """Netzplan als SVG, PNG, draw.io oder Poster-PDF (wahlweise mit dem Topologie-Filter)."""
+    from . import export, netplan, topology
     if fmt not in ("svg", "png", "drawio", "pdf"):
         raise HTTPException(404, "Unbekanntes Format")
     lang = lang_of(request)
+    kind, _, value = filter.partition(":")
+    export.LAYOUT_FILTER.set((kind, value[:80]) if kind in topology.FILTER_KINDS else None)
     with db() as c:
         p, _ = profile_access(c, user, pid)
         try:
@@ -417,11 +420,13 @@ def meta(pid: int, request: Request, user=Depends(require_user)):
 
 # ------------------------------------------------------------ Topologie und Schnell-Ping
 @router.get("/topology")
-def topology_get(pid: int, expanded: str = "", traffic: int = 0, user=Depends(require_user)):
+def topology_get(pid: int, expanded: str = "", traffic: int = 0, filter: str = "", user=Depends(require_user)):
     from . import topology
     with db() as c:
         profile_access(c, user, pid)
-        return topology.build(c, pid, [x for x in expanded.split(",") if x], traffic=bool(traffic))
+        kind, _, value = filter.partition(":")
+        return topology.build(c, pid, [x for x in expanded.split(",") if x], traffic=bool(traffic),
+                              filt=(kind, value[:80]) if kind in topology.FILTER_KINDS else None)
 
 
 @router.put("/topology/positions")

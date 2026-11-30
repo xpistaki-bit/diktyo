@@ -96,6 +96,8 @@ function panZoom(svg, vp, state, fit) {
     zoom: f => { const W = svg.viewBox.baseVal.width / 2, H = svg.viewBox.baseVal.height / 2, ns = Math.min(3, Math.max(0.15, state.s * f));
       state.tx = W - (W - state.tx) * ns / state.s; state.ty = H - (H - state.ty) * ns / state.s; state.s = ns; apply(); },
     fit: () => { Object.assign(state, fit()); apply(); },
+    center: (cx, cy) => { const W = svg.viewBox.baseVal.width / 2, H = svg.viewBox.baseVal.height / 2;
+      state.s = Math.max(state.s, 0.8); state.tx = W - cx * state.s; state.ty = H - cy * state.s; apply(); },
   };
 }
 
@@ -105,7 +107,13 @@ async function tabTopology(ctx) {
   const P = `/api/profiles/${ctx.pid}`;
   const exp = tabTopology.expanded[ctx.pid] || (tabTopology.expanded[ctx.pid] = new Set());
   const traffic = () => { try { return localStorage.getItem('dk_topo_traffic') === '1'; } catch { return false; } };
-  const data = await api('GET', `${P}/topology?expanded=${[...exp].join(',')}${traffic() ? '&traffic=1' : ''}`);
+  const fkey = `dk_topo_filter_${ctx.pid}`;
+  let flt = '';
+  try { flt = localStorage.getItem(fkey) || ''; } catch { }
+  const setFilter = v => { try { v ? localStorage.setItem(fkey, v) : localStorage.removeItem(fkey); } catch { } delete tabTopology.view[ctx.pid]; ctx.reload(); };
+  const data = await api('GET', `${P}/topology?expanded=${[...exp].join(',')}${traffic() ? '&traffic=1' : ''}${flt ? '&filter=' + encodeURIComponent(flt) : ''}`);
+  if (flt && !data.filter) return setFilter('');  // gespeicherter Filter passt nicht mehr
+  if (flt && !data.nodes.length) { toast(t('Kein Gerät passt zu diesem Filter')); return setFilter(''); }
   if (!data.nodes.length) {
     ctx.el.innerHTML = `<div class="panel empty-box">${t('Noch keine bestätigten Geräte. Übernimm Geräte aus dem Posteingang oder lege sie an; Verbindungen entstehen über „Anschluss“ im Gerätedialog oder automatisch über die Integrationen.')}</div>`;
     return;
@@ -119,15 +127,27 @@ async function tabTopology(ctx) {
         <select id="gby" ${ctx.canEdit ? '' : 'disabled'}>${GROUP_BY.map(([k, l]) => `<option value="${k}"${data.grouping.group_by === k ? ' selected' : ''}>${t(l)}</option>`).join('')}</select></label>
       <button class="sm" id="tgroups">${t('Gruppen …')}</button>
       <button class="sm" id="expall">${t('Alle Gruppen aufklappen')}</button><button class="sm" id="colall">${t('Alle zuklappen')}</button>
-      ${ctx.canEdit && data.pinned ? `<button class="sm" id="relayout" title="${t('Alle von Hand verschobenen Geräte wieder automatisch anordnen')}">${t('Anordnung zurücksetzen')}</button>` : ''}
+      <label class="topo-gby" title="${t('Nur einen Teil des Netzes zeigen; die Verbindung nach oben bleibt abgeblendet sichtbar')}">${t('Zeigen')}
+        <select id="tflt">${topoFilterOptions(data.filters, flt)}</select></label>
+      <input type="search" id="tsearch" class="topo-search" placeholder="${t('Gerät suchen …')}" title="${t('Name, IP, MAC oder Hostname; Enter springt zum nächsten Treffer')}" value="${h(tabTopology.q || '')}">
+      ${ctx.canEdit && data.pinned && !data.filter ? `<button class="sm" id="relayout" title="${t('Alle von Hand verschobenen Geräte wieder automatisch anordnen')}">${t('Anordnung zurücksetzen')}</button>` : ''}
       <span class="grow"></span>
 
       <span class="legend topo-legend">${Object.entries(MSTYLE).map(([k, [c, d]]) => `<span><svg width="26" height="8"><line x1="0" y1="4" x2="26" y2="4" stroke="${c}" stroke-width="2" stroke-dasharray="${d}"/></svg>${t(MEDIUM_SHORT[k])}</span>`).join('')}</span>
       <button class="sm" id="zout" title="${t('Verkleinern')}">−</button><button class="sm" id="zfit">${t('Einpassen')}</button><button class="sm" id="zin" title="${t('Vergrößern')}">+</button>
       <span class="muted small" id="stamp"></span><button class="sm" id="npexp">${t('Exportieren')}</button><button class="sm" id="fs">${t('Vollbild')}</button></div>
-    <div class="topo-wrap"${ctx.canEdit ? ` data-tip="${t('Geräte lassen sich mit der Maus verschieben')}"` : ''}><svg id="topo" viewBox="0 0 ${VW} ${VH}" class="topo"><g id="vp"></g></svg><aside class="topo-side panel" id="side" hidden></aside></div></div>`;
+    ${data.filter ? `<div class="topo-fbar small"><b>${h(topoFilterLabel(data.filters, data.filter))}</b> · ${t('{n} von {m} Geräten', { n: data.filter.matched, m: data.filter.total })}
+      · <span class="muted">${t('abgeblendet: Verbindung nach oben; von Hand verschobene Positionen gelten nur ohne Filter')}</span> <button class="sm link" id="tfclear">${t('Filter aufheben')}</button></div>` : ''}
+    <div class="topo-wrap"${ctx.canEdit && !data.filter ? ` data-tip="${t('Geräte lassen sich mit der Maus verschieben')}"` : ''}><svg id="topo" viewBox="0 0 ${VW} ${VH}" class="topo"><g id="vp"></g></svg><aside class="topo-side panel" id="side" hidden></aside></div></div>`;
   const svg = $('#topo', ctx.el), vp = $('#vp', ctx.el);
   const byId = Object.fromEntries(data.nodes.map(n => [n.id, n]));
+  let hits = new Set(), hitPos = -1;
+  const search = q => {
+    q = (q || '').trim().toLowerCase(); tabTopology.q = q;
+    hits = new Set(q ? data.nodes.filter(n => n.kind === 'device' ? [n.name, n.ip, n.mac, n.hostname].some(v => (v || '').toLowerCase().includes(q))
+      : n.kind === 'group' && (n.search || '').includes(q)).map(n => n.id) : []);
+  };
+  search(tabTopology.q);
   const draw = () => {
     const edges = data.edges.map(e => {
       const a = byId[e.source], b = byId[e.target];
@@ -172,13 +192,13 @@ async function tabTopology(ctx) {
         const col = /^#[0-9a-f]{6}$/i.test(n.color || '') ? n.color : (MSTYLE[n.medium] || MSTYLE.lan)[0];
         const lbl = n.label ? `${n.label.length > 19 ? n.label.slice(0, 18) + '…' : n.label} (${n.count})` : t(n.medium === 'virtual' ? '{n} VMs / Container' : '{n} WLAN-Geräte', { n: n.count });
         const ic = GROUP_ICON[n.group_kind] ? `<g transform="translate(12,13) scale(${22 / 24})"><path d="${GROUP_ICON[n.group_kind]}" class="ico" style="stroke:${col}"/></g>` : icon(n.medium === 'virtual' ? 'vm' : 'phone', 12, 13);
-        return `<g class="tg" data-id="${n.id}" transform="translate(${x},${y})"><rect width="${NW}" height="${NH}" rx="8" class="tg-box" style="stroke:${col}"/>
+        return `<g class="tg${hits.has(n.id) ? ' hit' : ''}" data-id="${n.id}" transform="translate(${x},${y})"><rect width="${NW}" height="${NH}" rx="8" class="tg-box" style="stroke:${col}"/>
           ${ic}<text x="44" y="21" class="tn-name">${esc(lbl)}</text>
           <text x="44" y="37" class="tn-sub">${t('{n} online', { n: n.online_count })} · ${t('aufklappen')}</text><text x="${NW - 18}" y="30" class="tg-plus">+</text>
           <title>${esc(n.names.join(', '))}</title></g>`;
       }
       const infra = n.ports_total > 0;
-      return `<g class="tn ${statusCls(n.online)}${tabTopology.sel === n.device_id ? ' sel' : ''}" data-id="${n.id}" data-dev="${n.device_id}" transform="translate(${x},${y})">
+      return `<g class="tn ${statusCls(n.online)}${tabTopology.sel === n.device_id ? ' sel' : ''}${n.context ? ' ctx' : ''}${hits.has(n.id) ? ' hit' : ''}" data-id="${n.id}" data-dev="${n.device_id}" transform="translate(${x},${y})">
         <rect width="${NW}" height="${NH}" rx="8" class="tn-box"/>${icon(n.type, 12, 13)}
         <text x="44" y="21" class="tn-name">${esc(n.name.length > 24 ? n.name.slice(0, 23) + '…' : n.name)}</text>
         <text x="44" y="37" class="tn-sub">${esc(n.ip || typeName(n.type))}${infra ? ` · ${n.ports_used}/${n.ports_total}` : ''}</text>
@@ -199,7 +219,7 @@ async function tabTopology(ctx) {
   };
   // Knoten mit der Maus verschieben; die Position wird im Profil gespeichert (auch für das PDF)
   let nd = null, moved = false;
-  if (ctx.canEdit) {
+  if (ctx.canEdit && !data.filter) {
     svg.addEventListener('pointerdown', ev => {
       const g = ev.target.closest('.tn,.tg');
       if (!g || ev.button !== 0 || ev.target.closest('[data-collapse]')) return;
@@ -240,7 +260,7 @@ async function tabTopology(ctx) {
   const pz = panZoom(svg, vp, st, fit);
   fullscreenToggle($('#tbox', ctx.el), $('#fs', ctx.el), () => setTimeout(() => pz.fit(), 50));
   const npx = $('#npexp', ctx.el);
-  if (npx) npx.onclick = () => netplanDialog(ctx);
+  if (npx) npx.onclick = () => netplanDialog(ctx, data.filter ? { q: flt, label: topoFilterLabel(data.filters, data.filter) } : null);
   $('#zin', ctx.el).onclick = () => pz.zoom(1.25); $('#zout', ctx.el).onclick = () => pz.zoom(1 / 1.25); $('#zfit', ctx.el).onclick = () => pz.fit();
   $('#tput', ctx.el).onclick = () => { try { localStorage.setItem('dk_topo_traffic', traffic() ? '0' : '1'); } catch { } ctx.reload(); };
   $('#expall', ctx.el).onclick = () => { data.nodes.filter(n => n.kind === 'group').forEach(n => exp.add(`${n.parent}:${n.key}`)); ctx.reload(); };
@@ -248,6 +268,19 @@ async function tabTopology(ctx) {
     try { await api('PUT', `${P}/topology/settings`, { group_by: ev.target.value }); exp.clear(); ctx.reload(); } catch (e) { toast(e.message, true); }
   };
   $('#tgroups', ctx.el).onclick = () => topoGroupsDialog(ctx);
+  $('#tflt', ctx.el).onchange = ev => setFilter(ev.target.value);
+  const fc = $('#tfclear', ctx.el); if (fc) fc.onclick = () => setFilter('');
+  const sq = $('#tsearch', ctx.el);
+  sq.oninput = () => { search(sq.value); hitPos = -1; draw(); };
+  sq.onkeydown = ev => {
+    if (ev.key !== 'Enter' || !hits.size) return;
+    ev.preventDefault();
+    const list = data.nodes.filter(n => hits.has(n.id)).sort((a, b) => a.y - b.y || a.x - b.x);
+    hitPos = (hitPos + 1) % list.length;
+    const n = list[hitPos];
+    pz.center(n.x + PAD + NW / 2, n.y + PAD);
+    if (n.kind === 'device') side(n.device_id);
+  };
   $('#colall', ctx.el).onclick = () => { exp.clear(); ctx.reload(); };
   const rl = $('#relayout', ctx.el);
   if (rl) rl.onclick = async () => {
@@ -487,3 +520,18 @@ async function topoDetail(ctx, did) {
 }
 
 window.INV.topologie = tabTopology;
+
+/* ---------------------------------------------------------------- Filter der Topologie */
+const TOPO_FILTER_GROUPS = [['location', 'Standort'], ['vlan', 'VLAN'], ['group', 'Eigene Gruppe'], ['tag', 'Tag']];
+function topoFilterOptions(f, cur) {
+  const opt = (v, l) => `<option value="${h(v)}"${v === cur ? ' selected' : ''}>${h(l)}</option>`;
+  return opt('', t('Alles')) + opt('infra:', t('Nur Infrastruktur')) + opt('offline:', t('Nur offline (mit Weg dorthin)'))
+    + TOPO_FILTER_GROUPS.filter(([k]) => (f[k] || []).length).map(([k, l]) => `<optgroup label="${t(l)}">${f[k].map(x => opt(`${k}:${x.value}`, x.label)).join('')}</optgroup>`).join('');
+}
+function topoFilterLabel(f, cur) {
+  if (cur.kind === 'infra') return t('Nur Infrastruktur');
+  if (cur.kind === 'offline') return t('Nur offline (mit Weg dorthin)');
+  const g = TOPO_FILTER_GROUPS.find(([k]) => k === cur.kind);
+  const x = (f[cur.kind] || []).find(y => y.value === cur.value);
+  return `${t(g ? g[1] : cur.kind)}: ${x ? x.label : cur.value}`;
+}

@@ -943,3 +943,7 @@ label.chk.tg-dev{margin:0;padding:6px 0;border-bottom:1px solid rgba(0,229,255,.
 .sec-acc{margin-top:14px}
 .sec-acc summary{cursor:pointer;color:var(--mute);font:600 12px var(--mono);text-transform:uppercase;letter-spacing:.08em}
 .nt-webhook{margin-top:12px}
+.topo-tools input.topo-search{width:180px;flex:0 0 180px;padding:4px 8px;font-size:13px;margin:0}
+.topo-fbar{padding:6px 10px;margin:0 0 6px;border:1px solid var(--line,#1e3a5a);border-radius:6px;background:rgba(0,229,255,.06)}
+.tn.ctx{opacity:.42}
+.tn.hit .tn-box,.tg.hit .tg-box{stroke:#FFB020 !important;stroke-width:3}

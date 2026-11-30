@@ -11,7 +11,7 @@ in German and English.
 
 [![Topology with live throughput](docs/img/start/en-08-topology.webp)](docs/GETTING-STARTED.md)
 
-> **Status: v0.51 – MVP (M0–M6) complete, phase 2 in progress.** German step-by-step guide:
+> **Status: v0.52 – MVP (M0–M6) complete, phase 2 in progress.** German step-by-step guide:
 > [docs/ANLEITUNG.de.md](docs/ANLEITUNG.de.md). Plan, add-ons and improvements: [docs/ROADMAP.de.md](docs/ROADMAP.de.md).
 
 ## Installation
@@ -165,6 +165,10 @@ without a connection are listed separately.
 - **Move devices** with the mouse; positions are stored per profile (also used for the PDF), "Reset layout" restores
   the automatic arrangement.
 - **Full screen** enlarges the topology to the whole window below the header; Esc returns to normal size.
+- **Show** (filter): infrastructure only, offline only, one location (with sub-locations), one VLAN, a custom group or a
+  tag; the path upwards stays visible, dimmed. The poster/SVG/PNG/draw.io export can use the filtered part.
+- **Find device**: name, IP, MAC or hostname; matches (also inside collapsed groups) are highlighted, Enter jumps to the
+  next one.
 - **Internet:** a globe in front of the WAN router. With the FRITZ!Box (or UniFi) integration it shows whether the
   internet connection is up (animated green line or red) and the current traffic down/up on the line.
 
