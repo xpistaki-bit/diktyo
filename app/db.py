@@ -615,6 +615,21 @@ MIGRATIONS = [
         runs_day TEXT);
     CREATE INDEX rules_profile ON rules(profile_id);
     """,
+    # Regeln für neue Geräte (Hersteller, Name, MAC, Netz … -> Art, Standort, Tags, Gruppe, Quarantäne)
+    """
+    CREATE TABLE device_rules(
+        id INTEGER PRIMARY KEY,
+        profile_id INTEGER NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+        name TEXT NOT NULL DEFAULT '',
+        position INTEGER NOT NULL DEFAULT 0,
+        cond TEXT NOT NULL DEFAULT '{}',
+        act TEXT NOT NULL DEFAULT '{}',
+        enabled INTEGER NOT NULL DEFAULT 1,
+        created TEXT NOT NULL,
+        hits INTEGER NOT NULL DEFAULT 0,
+        last_hit TEXT);
+    CREATE INDEX device_rules_profile ON device_rules(profile_id, position);
+    """,
 ]
 
 

@@ -11,7 +11,7 @@ in German and English.
 
 [![Topology with live throughput](docs/img/start/en-08-topology.webp)](docs/GETTING-STARTED.md)
 
-> **Status: v0.57 – MVP (M0–M6) complete, phase 2 in progress.** German step-by-step guide:
+> **Status: v0.58 – MVP (M0–M6) complete, phase 2 in progress.** German step-by-step guide:
 > [docs/ANLEITUNG.de.md](docs/ANLEITUNG.de.md). Plan, add-ons and improvements: [docs/ROADMAP.de.md](docs/ROADMAP.de.md).
 
 ## Installation
@@ -428,7 +428,9 @@ switch ports can switch back automatically (15 min, 1 h, 2 h, tomorrow 6:00). Th
 the last backup is older than an hour. The **Actions** tab lists rules, schedules and recent actions. **Rules** react automatically: "camera offline for 3 min →
 restart PoE", "access point not answering → switch port off (back on after 1 min)", "NAS web check failing → restart VM" – once per outage, with a pause,
 a daily limit, and not when the upstream device is offline too or many devices fail at once. **Schedules** run actions on weekdays and times (with a time window for
-reversible actions, e.g. internet blocked Mon–Fri 22:00–06:30, switching only at the transitions). **Quarantine** blocks
+reversible actions, e.g. internet blocked Mon–Fri 22:00–06:30, switching only at the transitions). **Rules for new devices** (inbox) sort a device the
+moment it first appears – vendor/name/MAC prefix/network/detected type/OS → type, location, tags, topology group, accept or
+ignore, never or always quarantine, watchlist; first matching rule wins. **Quarantine** blocks
 internet access for every new device until it is accepted in the inbox – through the FRITZ!Box, OPNsense (alias) or
 MikroTik (address list plus a drop rule díktyo can create), whichever network the device is in. díktyo refuses to disable the switch port it or the router uses to reach the
 switch, does not block infrastructure from the internet and does not shut down its own VM. All actions are logged.

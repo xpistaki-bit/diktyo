@@ -420,6 +420,8 @@ PATTERNS = [
     ("fehlgeschlagen ({} {}): {}", "failed ({} {}): {}"),
     ("Regel: {}", "Rule: {}"),
     ("{} gestört", "{} failing"),
+    ("MAC-Präfix „{}“ ungültig (z. B. 24:0A:C4)", "MAC prefix “{}” invalid (e.g. 24:0A:C4)"),
+    ("Netz „{}“ ungültig (z. B. 192.168.20.0/24)", "Network “{}” invalid (e.g. 192.168.20.0/24)"),
     ("{}: {}", "{}: {}"),  # zuletzt: „Name: Meldung“ – beide Teile einzeln übersetzen
 ]
 
@@ -676,3 +678,4 @@ ERR_EN.update({
     "viele Geräte gleichzeitig offline – vermutlich ein Netz- oder díktyo-Problem": "many devices offline at once – probably a network or díktyo problem"
 })
 ERR_EN.update({"Diese Regel gibt es schon": "This rule already exists"})
+ERR_EN.update({"Unbekannte Geräteart": "Unknown device type", "Standort nicht gefunden": "Location not found", "Gruppe nicht gefunden": "Group not found", "Mindestens eine Bedingung angeben": "Give at least one condition", "Mindestens eine Wirkung angeben": "Give at least one effect"})

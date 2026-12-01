@@ -454,7 +454,11 @@ def _new_device(c, pid, name, typ, mac="", ips=(), source="auto", model_text="",
         d = json.loads(c.execute("SELECT data FROM devices WHERE id=?", (did,)).fetchone()["data"] or "{}")
         d.update(data)
         c.execute("UPDATE devices SET data=? WHERE id=?", (json.dumps(d, ensure_ascii=False), did))
-    runner.event(c, pid, "new_device", did, name=name, ip=(list(ips) or [""])[0], mac=mac, label=typ, source=source)
+    from . import devrules
+    rule = devrules.apply(c, pid, did)  # Regeln für neue Geräte
+    if not (rule and json.loads(rule["act"]).get("status") == "ignored"):
+        runner.event(c, pid, "new_device", did, name=name, ip=(list(ips) or [""])[0], mac=mac, label=typ, source=source,
+                     rule=rule["name"] if rule else "")
     return did
 
 

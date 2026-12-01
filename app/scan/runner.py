@@ -276,7 +276,11 @@ def merge(c, pid, job_id, hosts, probed=(), source="scan", record=True, online=T
                 by_mac[h["mac"]] = did
             by_ip.setdefault(h["ip"], did)
             stats["new"] += 1
-            event(c, pid, "new_device", did, name=body["name"], ip=h["ip"], mac=h["mac"], label=idt.get("label", ""), source=source)
+            from .. import devrules
+            rule = devrules.apply(c, pid, did)  # Regeln für neue Geräte – vor Quarantäne und Meldung
+            if not (rule and json.loads(rule["act"]).get("status") == "ignored"):
+                event(c, pid, "new_device", did, name=body["name"], ip=h["ip"], mac=h["mac"], label=idt.get("label", ""), source=source,
+                      rule=rule["name"] if rule else "")
         seen.add(did)
         if not online:
             continue

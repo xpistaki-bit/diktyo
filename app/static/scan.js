@@ -52,17 +52,25 @@ async function tabInbox(ctx) {
           ${d.ident?.also?.length ? `<small class="muted">${t('Oder')}: ${d.ident.also.map(a => h(LANG === 'en' ? a.label_en : a.label)).join(', ')}</small>` : ''}</div>
         <div class="facts"><span class="mono">${d.ips.map(i => h(i.address)).join(', ')}</span><span class="mono muted">${h(d.mac) || '–'}</span>
           <span>${h(devName(d))}</span><span class="muted small">${t('zuletzt gesehen')} ${h(ago(d.last_seen))}</span></div>
-        ${ctx.canEdit ? `<div class="acts"><button class="pri sm" data-act="confirm">${t('Übernehmen')}</button><button class="sm" data-act="edit">${t('Bearbeiten')}</button><button class="sm" data-act="ignore">${t('Ignorieren')}</button></div>` : ''}
+        ${ctx.canEdit ? `<div class="acts"><button class="pri sm" data-act="confirm">${t('Übernehmen')}</button><button class="sm" data-act="edit">${t('Bearbeiten')}</button><button class="sm" data-act="ignore">${t('Ignorieren')}</button>
+          <button class="sm link" data-act="rule" title="${t('Regel für ähnliche neue Geräte anlegen (Hersteller, Art)')}">${t('Regel daraus …')}</button></div>` : ''}
       </div>`).join('') : `<div class="panel empty-box">${t('Keine neuen Geräte.')} <a href="#/p/${ctx.pid}/netzscan">${t('Netzscan starten')}</a></div>`}</div>
+    <div id="devrulebox" style="margin-top:16px"></div>
     ${ignored.length ? `<details class="ignored"><summary>${t('Ignorierte Geräte')} (${ignored.length})</summary>
       <div class="table-wrap"><table class="compact"><tbody>${ignored.map(d => `<tr data-id="${d.id}"><td>${h(d.name)}</td><td class="mono">${d.ips.map(i => h(i.address)).join(', ')}</td><td class="mono">${h(d.mac)}</td><td>${h(identLabel(d.ident))}</td>
         <td class="act">${ctx.canEdit ? `<button class="sm" data-act="restore">${t('Zurück in den Posteingang')}</button><button class="sm danger" data-act="delete">${t('Löschen')}</button>` : ''}</td></tr>`).join('')}</tbody></table></div></details>` : ''}`;
+  devRulePanel(ctx, $('#devrulebox', ctx.el));
   const act = async (action, ids) => {
     try { await api('POST', `${P}/inbox`, { action, ids }); toast(t('gespeichert')); ctx.reload(); } catch (e) { toast(e.message, true); }
   };
   $$('[data-act]', ctx.el).forEach(b => b.onclick = () => {
     const id = +b.closest('[data-id]').dataset.id;
     if (b.dataset.act === 'edit') return deviceDialog(ctx, id);
+    if (b.dataset.act === 'rule') {
+      const d = inbox.find(x => x.id === id);
+      const vendor = d.manufacturer || d.ident?.manufacturer || '';
+      return devRuleDialog(ctx, { cond: vendor ? { vendor } : d.mac ? { mac: d.mac.slice(0, 8) } : {}, act: { type: d.type !== 'other' ? d.type : '' } }, () => ctx.reload());
+    }
     act(b.dataset.act, [id]);
   });
   const all = $('#all', ctx.el);
@@ -187,4 +195,94 @@ async function dhcpPanel(ctx, el) {
   if (en) en.onchange = async () => { try { await api('PUT', '/api/dhcp/settings', { enabled: en.checked }); toast(t('gespeichert')); dhcpPanel(ctx, el); } catch (e) { toast(e.message, true); } };
   $$('[data-dhdev]', el).forEach(a => a.onclick = ev => { ev.preventDefault(); deviceDialog(ctx, +a.dataset.dhdev); });
   const all = $('[data-dhall]', el); if (all) all.onclick = () => { tabScan.dhcpAll = !tabScan.dhcpAll; dhcpPanel(ctx, el); };
+}
+
+/* Regeln für neue Geräte (Posteingang) */
+const DR_STATUS = [['', 'im Posteingang lassen'], ['confirmed', 'gleich übernehmen'], ['ignored', 'ignorieren (ohne Meldung)']];
+const DR_QUAR = [['', 'wie eingestellt'], ['never', 'nie in Quarantäne'], ['always', 'immer (auch mit zufälliger MAC)']];
+function devRuleText(x) {
+  const c = x.cond, a = x.act, typ = k => typeName(k);
+  const conds = [c.vendor && t('Hersteller „{v}“', { v: h(c.vendor) }), c.hostname && t('Name „{v}“', { v: h(c.hostname) }), c.mac && t('MAC beginnt mit {v}', { v: h(c.mac) }),
+    c.cidr && t('IP in {v}', { v: h(c.cidr) }), c.type && t('erkannt als {v}', { v: h(typ(c.type)) }), c.os && t('System „{v}“', { v: h(c.os) }),
+    c.random && (c.random === 'yes' ? t('zufällige MAC') : t('feste MAC'))].filter(Boolean);
+  const acts = [a.type && t('Art {v}', { v: h(typ(a.type)) }), x.location && t('Standort {v}', { v: h(x.location) }), a.tags?.length && t('Tags {v}', { v: h(a.tags.join(', ')) }),
+    x.group && t('Gruppe {v}', { v: h(x.group) }), a.status === 'confirmed' && t('übernehmen'), a.status === 'ignored' && t('ignorieren'),
+    a.quarantine === 'never' && t('nie Quarantäne'), a.quarantine === 'always' && t('immer Quarantäne'), a.watch && t('Wachliste')].filter(Boolean);
+  return `${conds.join(' + ')} → ${acts.join(', ')}`;
+}
+async function devRulePanel(ctx, el) {
+  let r;
+  try { r = await api('GET', `/api/profiles/${ctx.pid}/devrules`); } catch { el.innerHTML = ''; return; }
+  const P = `/api/profiles/${ctx.pid}/devrules`;
+  el.innerHTML = `<div class="panel"><div class="row between"><h3 style="margin:0">${t('Regeln für neue Geräte')}</h3>
+      ${ctx.canEdit ? `<span class="row" style="gap:6px">${r.rules.length ? `<button class="sm" data-drapply>${t('Auf Posteingang anwenden')}</button>` : ''}<button class="sm" data-dradd>${t('Regel anlegen …')}</button></span>` : ''}</div>
+    <p class="muted small" style="margin-top:4px">${t('Ordnet Geräte ein, sobald sie zum ersten Mal auftauchen (Netzscan, Integration, DHCP) – noch vor der Quarantäne. Die erste passende Regel gilt; alle Bedingungen einer Regel müssen zutreffen, „|“ trennt Alternativen.')}</p>
+    ${r.rules.length ? `<div class="table-wrap"><table class="compact"><tbody>${r.rules.map((x, i) => `<tr class="${x.enabled ? '' : 'off-row'}">
+        <td class="mono small">${i + 1}</td><td><b>${h(x.name)}</b><div class="small">${devRuleText(x)}</div></td>
+        <td class="small muted">${x.hits ? t('{n}× angewendet, zuletzt {d}', { n: x.hits, d: h(fmtDate(x.last_hit)) }) : t('noch nicht angewendet')}${x.enabled ? '' : ' · ' + t('pausiert')}</td>
+        <td class="act">${ctx.canEdit ? `<button class="sm" data-drup="${x.id}" ${i ? '' : 'disabled'} title="${t('nach oben')}">↑</button><button class="sm" data-drdown="${x.id}" ${i < r.rules.length - 1 ? '' : 'disabled'} title="${t('nach unten')}">↓</button>
+          <button class="sm" data-dredit="${x.id}">${t('Bearbeiten')}</button><button class="sm danger" data-drdel="${x.id}">${t('Löschen')}</button>` : ''}</td></tr>`).join('')}</tbody></table></div>`
+      : `<p class="muted small">${t('Noch keine Regeln. Beispiel: Hersteller „Espressif|Shelly|Tuya“ → Art IoT, Standort Keller, Gruppe IoT, nie Quarantäne. Am schnellsten über „Regel daraus …“ an einem Gerät im Posteingang.')}</p>`}</div>`;
+  const reload = () => devRulePanel(ctx, el);
+  const add = $('[data-dradd]', el); if (add) add.onclick = () => devRuleDialog(ctx, null, reload);
+  const ap = $('[data-drapply]', el);
+  if (ap) ap.onclick = async () => { try { const x = await api('POST', `${P}/apply`); toast(t('{n} Geräte eingeordnet', { n: x.applied })); ctx.reload(); } catch (e) { toast(e.message, true); } };
+  $$('[data-dredit]', el).forEach(b => b.onclick = () => devRuleDialog(ctx, r.rules.find(x => x.id === +b.dataset.dredit), reload));
+  $$('[data-drup],[data-drdown]', el).forEach(b => b.onclick = async () => {
+    await api('POST', `${P}/${b.dataset.drup || b.dataset.drdown}/move`, { direction: b.dataset.drup ? 'up' : 'down' }); reload();
+  });
+  $$('[data-drdel]', el).forEach(b => b.onclick = async () => {
+    if (!await confirmDlg(t('Regel löschen'), t('Diese Regel löschen?'), t('Löschen'))) return;
+    await api('DELETE', `${P}/${b.dataset.drdel}`); reload();
+  });
+}
+async function devRuleDialog(ctx, x, done) {
+  await meta(ctx.pid);
+  const P = `/api/profiles/${ctx.pid}`;
+  const [{ locations }, gr] = await Promise.all([api('GET', `${P}/locations`), api('GET', `${P}/topology/groups`).catch(() => ({ groups: [] }))]);
+  const c = x?.cond || {}, a = x?.act || {};
+  const types = sel => `<option value="">–</option>${META.types.map(y => `<option value="${y.key}"${y.key === sel ? ' selected' : ''}>${h(y.name)}</option>`).join('')}`;
+  const opt = (list, cur) => list.map(([k, n]) => `<option value="${k}"${k === (cur || '') ? ' selected' : ''}>${t(n)}</option>`).join('');
+  const v = await dialog(x?.id ? t('Regel bearbeiten') : t('Regel für neue Geräte'), `
+    <label>${t('Name (optional)')}</label><input name="name" value="${h(x?.name || '')}" placeholder="${t('z. B. Smart-Home in den Keller')}">
+    <h4>${t('Wenn ein neues Gerät …')}</h4>
+    <div class="grid2"><div><label>${t('Hersteller (MAC) enthält')}</label><input name="vendor" value="${h(c.vendor || '')}" placeholder="Espressif|Shelly|Tuya"></div>
+      <div><label>${t('Name/Hostname enthält')}</label><input name="hostname" value="${h(c.hostname || '')}" placeholder="cam|kamera"></div>
+      <div><label>${t('MAC beginnt mit')}</label><input name="mac" class="mono" value="${h(c.mac || '')}" placeholder="24:0A:C4, 3C:71:BF"></div>
+      <div><label>${t('IP im Netz')}</label><input name="cidr" class="mono" value="${h(c.cidr || '')}" placeholder="192.168.20.0/24"></div>
+      <div><label>${t('erkannt als')}</label><select name="ctype">${types(c.type)}</select></div>
+      <div><label>${t('Betriebssystem (DHCP) enthält')}</label><input name="os" value="${h(c.os || '')}" placeholder="Android|iOS"></div>
+      <div><label>${t('MAC-Adresse')}</label><select name="random">${opt([['', 'egal'], ['yes', 'zufällig (privat)'], ['no', 'fest']], c.random)}</select></div></div>
+    <p class="small" data-drprev></p>
+    <h4>${t('… dann')}</h4>
+    <div class="grid2"><div><label>${t('Art setzen')}</label><select name="atype">${types(a.type)}</select></div>
+      <div><label>${t('Standort')}</label><select name="location_id"><option value="">–</option>${locations.map(l => `<option value="${l.id}"${l.id === a.location_id ? ' selected' : ''}>${h(l.path || l.name)}</option>`).join('')}</select></div>
+      <div><label>${t('Tags ergänzen')}</label><input name="tags" value="${h((a.tags || []).join(', '))}" placeholder="IoT, Gast"></div>
+      <div><label>${t('Topologie-Gruppe')}</label><select name="group_id"><option value="">–</option>${(gr.groups || []).map(g => `<option value="${g.id}"${g.id === a.group_id ? ' selected' : ''}>${h(g.name)}</option>`).join('')}</select></div>
+      <div><label>${t('Posteingang')}</label><select name="status">${opt(DR_STATUS, a.status)}</select></div>
+      <div><label>${t('Quarantäne')}</label><select name="quarantine">${opt(DR_QUAR, a.quarantine)}</select></div></div>
+    <label class="chk"><input type="checkbox" name="watch" ${a.watch ? 'checked' : ''}> ${t('auf die Wachliste setzen')}</label>
+    ${x?.id ? `<label class="chk"><input type="checkbox" name="enabled" ${x.enabled ? 'checked' : ''}> ${t('aktiv')}</label>` : ''}`,
+    { wide: true, onOk: f => fd(f), onOpen: f => {
+      let tm;
+      const prev = async () => {
+        const g = fd(f);
+        const r = await api('POST', `${P}/devrules/preview`, { cond: { vendor: g.vendor, hostname: g.hostname, mac: g.mac, cidr: g.cidr, type: g.ctype, os: g.os, random: g.random } }).catch(() => null);
+        const box = $('[data-drprev]', f);
+        if (!r || !box) return;
+        box.innerHTML = r.error ? `<span class="muted">${h(ts(r.error))}</span>` : r.devices.length
+          ? `<span class="okc">${t('Trifft im Posteingang: {d}', { d: h(r.devices.slice(0, 8).join(', ')) + (r.devices.length > 8 ? ' …' : '') })}</span>` : `<span class="muted">${t('Trifft zurzeit kein Gerät im Posteingang.')}</span>`;
+      };
+      $$('input,select', f).forEach(e => e.addEventListener('input', () => { clearTimeout(tm); tm = setTimeout(prev, 300); }));
+      prev();
+    } });
+  if (!v) return;
+  const body = { name: v.name, enabled: x?.id ? !!v.enabled : true,
+    cond: { vendor: v.vendor, hostname: v.hostname, mac: v.mac, cidr: v.cidr, type: v.ctype, os: v.os, random: v.random },
+    act: { type: v.atype, location_id: +v.location_id || null, tags: v.tags, group_id: +v.group_id || null, status: v.status, quarantine: v.quarantine, watch: !!v.watch } };
+  try {
+    await api(x?.id ? 'PUT' : 'POST', `${P}/devrules${x?.id ? '/' + x.id : ''}`, body);
+    toast(t('Regel gespeichert'));
+    done && done();
+  } catch (e) { toast(e.message, true); }
 }

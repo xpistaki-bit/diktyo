@@ -256,6 +256,20 @@ Spalten ein, einfache eine.
   AdGuard (nur Platzhalternamen im Posteingang), neue Geräte aus FRITZ!Box, ASUS, Shelly usw. bekommen den Namen dort.
   **Ein Name, den du selbst änderst, ist geschützt** – keine Integration überschreibt ihn mehr. Die Shelly-Karte zeigt
   zusätzlich den Namen, der im Shelly selbst eingetragen ist („im Gerät: …“), falls er abweicht.
+- **Regeln für neue Geräte** (Reiter *Posteingang*, unten): ordnen ein Gerät ein, sobald es zum ersten Mal auftaucht –
+  beim Netzscan, über eine Router-Integration, die DHCP-Erkennung oder DHCP-Leases – und noch bevor die Quarantäne greift.
+  *Regel anlegen …* oder schneller **„Regel daraus …“** an einem Gerät im Posteingang (übernimmt Hersteller und Art).
+  - **Wenn** (alle gesetzten Felder müssen passen, „|“ bzw. Komma trennt Alternativen): Hersteller (aus der MAC) enthält,
+    Name/Hostname enthält, MAC beginnt mit (z. B. `24:0A:C4`), IP im Netz (z. B. `192.168.20.0/24`), erkannt als
+    (Geräteart), Betriebssystem aus der DHCP-Erkennung, zufällige oder feste MAC. Der Dialog zeigt sofort, welche Geräte im
+    Posteingang die Bedingung treffen würden.
+  - **Dann:** Art setzen, Standort, Tags ergänzen, Topologie-Gruppe, *gleich übernehmen* oder *ignorieren (ohne
+    Meldung)*, Quarantäne *nie* (z. B. für Smart-Home-Geräte, die sofort ins Internet müssen) oder *immer* (auch bei
+    zufälliger MAC, wenn diese sonst ausgenommen ist), auf die Wachliste setzen.
+  - Die Regeln laufen von oben nach unten; die **erste passende gilt** (Reihenfolge mit ↑/↓). Übernommene Geräte kommen
+    nicht in Quarantäne. *Auf Posteingang anwenden* ordnet Geräte ein, die schon vor der Regel im Posteingang standen.
+  - Beispiel: Hersteller `Espressif|Shelly|Tuya` → Art IoT, Standort Keller, Gruppe IoT, Quarantäne nie;
+    IP im Netz `192.168.179.0/24` (Gastnetz der FRITZ!Box) → ignorieren.
 - **Passive DHCP-Erkennung** (Reiter *Netzscan*, unten): Der Hintergrunddienst liest DHCP-Anfragen im eigenen
   Netzsegment mit – nur lesend, es wird nichts gesendet und kein Port belegt (ein DHCP-Server auf demselben Rechner,
   z. B. Pi-hole, wird nicht gestört). Verbindet sich ein neues Gerät, steht es **sofort im Posteingang**, ohne Scan –
@@ -1095,7 +1109,7 @@ Jede Auslösung steht im Aktionsprotokoll und kommt als Benachrichtigung *Regel 
 an der Regel. Liste, Pausieren und Löschen im Reiter **Aktionen** unter *Regeln* und im Gerätedialog. Regeln anlegen dürfen
 nur Besitzer des Profils; sie sind Teil der Sicherung.
 
-**Quarantäne für neue Geräte:** *Einstellungen → Profil-Einstellungen → Quarantäne für neue Geräte* einschalten. Sie braucht
+**Quarantäne für neue Geräte:** (Ausnahmen und „immer“ lassen sich mit *Regeln für neue Geräte* im Posteingang festlegen.) *Einstellungen → Profil-Einstellungen → Quarantäne für neue Geräte* einschalten. Sie braucht
 eine Integration, die den Internetzugang sperren kann: **FRITZ!Box** mit Benutzer, **OPNsense** mit Alias und Block-Regel
 oder **MikroTik** über RouterOS-API/REST mit Block-Regel (siehe Kapitel 4). Jedes Gerät, das danach neu im Posteingang
 landet, bekommt keinen Internetzugang; das Heimnetz bleibt erreichbar. Gesperrt wird über die Integration, in deren Netz

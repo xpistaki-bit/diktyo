@@ -62,7 +62,10 @@ def process(pid, log=print):
                 gw = actions.internet_gateway(c, pid, ips[0], d["id"]) if ips else None
                 if not gw or ips[0] in own_ips:
                     continue
-                if mac and not qs["random"] and oui.is_random(mac):
+                qr = (json.loads(d["data"] or "{}").get("devrule") or {}).get("quarantine", "")
+                if qr == "never":  # Regel für neue Geräte: nie in Quarantäne
+                    continue
+                if mac and not qs["random"] and oui.is_random(mac) and qr != "always":
                     continue
                 todo.append((d["id"], d["name"], ips[0], mac, gw["id"]))
         checks = []

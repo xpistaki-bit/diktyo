@@ -1,6 +1,6 @@
 # díktyo – Plan, Erweiterungen und Verbesserungen
 
-Stand: Version 0.57.0 (Dezember 2026). Ideen aus NetworkOptimizer, NetAlertX, homelable, reconYa, netronome,
+Stand: Version 0.58.0 (Dezember 2026). Ideen aus NetworkOptimizer, NetAlertX, homelable, reconYa, netronome,
 ZeroTier und ntop sind in Abschnitt 4 eingeordnet (nur Ideen, kein übernommener Code). Die ausführliche Bedienung steht in [ANLEITUNG.de.md](ANLEITUNG.de.md),
 der technische Aufbau in [architecture.md](architecture.md).
 
@@ -79,6 +79,7 @@ der technische Aufbau in [architecture.md](architecture.md).
 | Passive DHCP-Erkennung | Hintergrunddienst liest DHCP-Anfragen im eigenen Segment mit (Raw-Socket mit BPF-Filter, nur lesend): neue Geräte sofort im Posteingang, bekannte mit Hostname und online; Betriebssystem-Schätzung aus Option 55/60, Rohwerte am Gerät, Regeln mit Feld *DHCP*, Fingerbank mit DHCP-Werten; Tafel im Reiter *Netzscan* | 0.55 |
 | DHCP-Leases einlesen | Neue Integration *DHCP-Leases*: Lease-Datei per SSH (dnsmasq/OpenWrt, Pi-hole v5, ISC dhcpd inkl. pfSense/OPNsense, Kea-CSV; übliche Pfade automatisch), Kea Control Agent (REST) oder HTTP; Format automatisch; neue Geräte in den Posteingang, IP/Hostname bekannter Geräte aktuell, Online-Status unberührt. Pi-hole v6/AdGuard übernehmen ihre Leases ebenso. Behoben: Integrationsabfragen haben bei bekannten Geräten die Scan-Beobachtungen (Ports, mDNS, UPnP) überschrieben | 0.56 |
 | Regeln | „Wenn Gerät offline bzw. Dienst-Prüfung gestört seit N min, dann Aktion“ (Neustart, PoE, Switch-Port und Steckdose mit automatischem Wiedereinschalten nach 1 min, VM/Container, Aufwecken); einmal je Ausfall, Pause, Tageslimit, nicht bei offline-Uplink oder Massenausfall, Aussperr-Schutz; Protokoll, Benachrichtigung, Liste im Reiter Aktionen und im Gerätedialog, Sicherung | 0.57 |
+| Regeln für neue Geräte | Im Posteingang: Bedingungen Hersteller, Name, MAC-Präfix, Netz, erkannte Art, Betriebssystem (DHCP), zufällige MAC → Art, Standort, Tags, Topologie-Gruppe, übernehmen/ignorieren (ohne Meldung), Quarantäne nie/immer, Wachliste; greift beim ersten Auftauchen vor der Quarantäne, erste passende Regel gilt, Vorschau, nachträglich auf den Posteingang anwendbar, „Regel daraus …“ am Gerät, Sicherung | 0.58 |
 | MikroTik und Sprache | MikroTik über die RouterOS-API (Port 8728/8729, RouterOS 6 und 7) als Standard, REST weiter wählbar, kein SSH-Backup mehr (RouterOS hat eigene Backups); alle Server-Meldungen, Aktionen, Diagnosen und gespeicherten Fehler auf Englisch, wenn Englisch gewählt ist (auch in Benachrichtigungen), Test gegen fehlende Übersetzungen; automatisch erzeugte Gerätenamen auf Englisch | 0.33.1 |
 | Netzplan-Export | Topologie als SVG, PNG (doppelte Auflösung), draw.io (Geräte mit IP/MAC/Typ/Modell/Standort als Eigenschaften) und Poster-PDF A4–A0 mit Schriftfeld, wahlweise auf A4 gekachelt mit Überlappung und Blattnummern; Gruppen aufklappbar; in Topologie und Ausgabe | 0.33 |
 
@@ -164,11 +165,10 @@ Einschätzung: Nutzen ★–★★★, Aufwand S/M/L.
 | Idee | Nutzen | Aufwand |
 |---|---|---|
 | IPv6-Geräte passiv erkennen (Neighbor-Tabelle) | ★★ | S |
-| Regeln für neue Geräte („Hersteller X → Gruppe IoT, Standort Keller“) als Erweiterung der Quarantäne | ★★ | M |
 | Passkeys (WebAuthn) und „2FA für alle Pflicht“ | ★★ | M |
 | Abmelden auch beim OIDC-Anbieter (RP-initiated logout) | ★ | S |
 | Audit-Log-Ansicht in der Oberfläche | ★ | S |
-| Erledigt: ~~Sicherheits-Check mit Punktzahl~~ (0.48, meldet auch neue riskante offene Dienste), ~~Portfreigaben- und UPnP-Übersicht~~ (0.45), ~~Quarantäne für neue Geräte~~ (0.13), ~~Quarantäne/Internetsperre über OPNsense und MikroTik~~ (0.51), ~~Vergleich offener Ports~~ (0.14), ~~2FA und Sitzungen~~ (0.20), ~~OIDC~~ (0.32), ~~Alarm bei doppelten IP-/MAC-Adressen~~ (0.49), ~~Passive DHCP-Erkennung und DHCP-Leases~~ (0.55/0.56) | | |
+| Erledigt: ~~Sicherheits-Check mit Punktzahl~~ (0.48, meldet auch neue riskante offene Dienste), ~~Portfreigaben- und UPnP-Übersicht~~ (0.45), ~~Quarantäne für neue Geräte~~ (0.13), ~~Quarantäne/Internetsperre über OPNsense und MikroTik~~ (0.51), ~~Vergleich offener Ports~~ (0.14), ~~2FA und Sitzungen~~ (0.20), ~~OIDC~~ (0.32), ~~Alarm bei doppelten IP-/MAC-Adressen~~ (0.49), ~~Passive DHCP-Erkennung und DHCP-Leases~~ (0.55/0.56), ~~Regeln für neue Geräte („Hersteller X → Gruppe IoT, Standort Keller“)~~ (0.58) | | |
 
 ### Dokumentation
 

@@ -18,7 +18,7 @@ import zipfile
 import httpx
 from cryptography.fernet import Fernet, InvalidToken
 
-from . import checks, export, locplan, rules, security, topogroups
+from . import checks, devrules, export, locplan, rules, security, topogroups
 from .db import DATA, get_setting, now, set_setting
 from .version import VERSION
 
@@ -95,7 +95,7 @@ def export_data(c):
         port_vlans=q("SELECT * FROM port_vlans"), port_vlans_plan=q("SELECT * FROM port_vlans_plan"), topo_positions=q("SELECT * FROM topo_positions"),
         changes=q("SELECT * FROM changes"),
         patch_panels=q("SELECT * FROM patch_panels"), cable_runs=q("SELECT * FROM cable_runs"), watch=q("SELECT * FROM watch"),
-        **locplan.export_rows(c), **topogroups.export_rows(c), **checks.export_rows(c), **rules.export_rows(c),
+        **locplan.export_rows(c), **topogroups.export_rows(c), **checks.export_rows(c), **rules.export_rows(c), **devrules.export_rows(c),
         device_models=[m for m in models if m["custom"]],
         ident_rules=q("SELECT * FROM ident_rules WHERE custom=1"),
         integrations=[dict(r, secret=_move_secret(r["secret"], f), state="{}") for r in q("SELECT * FROM integrations")],
@@ -355,6 +355,7 @@ def _import_profiles(c, exp, umap, rename, fernet=None):
                                           outlet_port=x["outlet_port"] if x["outlet_id"] in panmap else None))
     locplan.import_rows(c, exp, pmap, lmap, dmap, panmap)  # Grundrisse und Racks
     rules.import_rows(c, exp, pmap, dmap, imap_int, cmap)  # Regeln (ohne Zustand)
+    devrules.import_rows(c, exp, pmap, lmap, gmap)  # Regeln für neue Geräte
     for x in exp.get("watch", []):  # Wachliste (beim Import gilt alles bis jetzt als gesehen)
         if x["device_id"] in dmap and x["profile_id"] in pmap:
             c.execute("INSERT OR IGNORE INTO watch(device_id, profile_id, created, ack, ack_change, ack_status, note) VALUES(?,?,?,?,"
