@@ -1,7 +1,7 @@
 """API: Schaltaktionen (nur Besitzer des Profils)."""
 from fastapi import APIRouter, Body, Depends, HTTPException
 
-from . import actions, quarantine, schedules
+from . import actions, quarantine, rules, schedules
 from .auth import profile_access, require_user
 from .db import audit, db, now
 
@@ -276,3 +276,45 @@ def watch_ack(pid: int, body: dict = Body(default={}), user=Depends(require_user
         profile_access(c, user, pid, "edit")
         watch.ack(c, pid, int(body.get("device_id") or 0) or None)
         return watch.state(c, pid)
+
+
+# ------------------------------------------------------------ Regeln (Gerät offline / Dienst gestört -> Aktion)
+@router.get("/rules")
+def rules_list(pid: int, device_id: int = 0, user=Depends(require_user)):
+    with db() as c:
+        profile_access(c, user, pid)
+        return dict(rules=rules.listing(c, pid, device_id or None))
+
+
+@router.post("/devices/{did}/rules")
+def rule_create(pid: int, did: int, body: dict = Body(...), user=Depends(require_user)):
+    with db() as c:
+        profile_access(c, user, pid, "owner")
+        try:
+            rid = rules.create(c, pid, user["id"], did, str(body.get("key") or ""), str(body.get("trigger") or "offline"),
+                               body.get("delay_min", 3), body.get("cooldown_min", 30), body.get("max_per_day", 3), int(body.get("port") or 0),
+                               body.get("check_id"))
+        except rules.RuleError as ex:
+            raise HTTPException(400, str(ex))
+        audit(c, "rule.create", user["id"], pid, dict(id=rid, device=did, trigger=body.get("trigger")))
+        return next(r for r in rules.listing(c, pid) if r["id"] == rid)
+
+
+@router.put("/rules/{rid}")
+def rule_toggle(pid: int, rid: int, body: dict = Body(...), user=Depends(require_user)):
+    with db() as c:
+        profile_access(c, user, pid, "owner")
+        if not c.execute("UPDATE rules SET enabled=? WHERE id=? AND profile_id=?", (1 if body.get("enabled") else 0, rid, pid)).rowcount:
+            raise HTTPException(404, "Regel nicht gefunden")
+        audit(c, "rule.toggle", user["id"], pid, dict(id=rid, enabled=bool(body.get("enabled"))))
+        return next(r for r in rules.listing(c, pid) if r["id"] == rid)
+
+
+@router.delete("/rules/{rid}")
+def rule_delete(pid: int, rid: int, user=Depends(require_user)):
+    with db() as c:
+        profile_access(c, user, pid, "owner")
+        if not c.execute("DELETE FROM rules WHERE id=? AND profile_id=?", (rid, pid)).rowcount:
+            raise HTTPException(404, "Regel nicht gefunden")
+        audit(c, "rule.delete", user["id"], pid, dict(id=rid))
+    return dict(ok=True)

@@ -130,6 +130,8 @@ def poller():
             try:
                 from . import quarantine, schedules
                 schedules.run_due(log)
+                from . import rules
+                rules.run_due(log)
                 for p in profiles:
                     quarantine.process(p["id"], log)
             except Exception as ex:

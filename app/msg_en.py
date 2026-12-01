@@ -412,6 +412,14 @@ PATTERNS = [
     ("Kea: HTTP {}", "Kea: HTTP {}"),
     ("Keine lesbare Lease-Datei gefunden ({})", "No readable lease file found ({})"),
     ("Keine lesbare Lease-Datei gefunden – probiert: {}", "No readable lease file found – tried: {}"),
+    ("übersprungen: {}", "skipped: {}"),
+    ("Pause nach dem letzten Lauf ({} min)", "pause after the last run ({} min)"),
+    ("heute schon {}× ausgelöst (höchstens {})", "already fired {}× today (at most {})"),
+    ("übergeordnetes Gerät „{}“ ist auch offline", "upstream device “{}” is offline too"),
+    ("ausgeführt ({} {}): {}", "executed ({} {}): {}"),
+    ("fehlgeschlagen ({} {}): {}", "failed ({} {}): {}"),
+    ("Regel: {}", "Rule: {}"),
+    ("{} gestört", "{} failing"),
     ("{}: {}", "{}: {}"),  # zuletzt: „Name: Meldung“ – beide Teile einzeln übersetzen
 ]
 
@@ -657,3 +665,14 @@ ERR_EN.update({
     "ja – neue Geräte in den Posteingang, IPs aktuell halten": "yes – new devices to the inbox, keep IPs current",
     "nein – nur Namen": "no – names only"
 })
+ERR_EN.update({
+    "Diese Aktion eignet sich nicht für eine Regel (nur Neustart, PoE, Port, Steckdose, VM/Container, Aufwecken)": "This action is not suitable for a rule (only restart, PoE, port, socket, VM/container, wake-up)",
+    "Unbekannter Auslöser": "Unknown trigger",
+    "Diese Dienst-Prüfung gibt es nicht": "This service check does not exist",
+    "Zahlen bitte als ganze Minuten angeben": "Please give numbers as whole minutes",
+    "Wartezeit 1–1440 min, Pause 5–1440 min, höchstens 1–24 Läufe am Tag": "Wait 1–1440 min, pause 5–1440 min, at most 1–24 runs a day",
+    "Regel nicht gefunden": "Rule not found",
+    "wieder in Ordnung": "OK again",
+    "viele Geräte gleichzeitig offline – vermutlich ein Netz- oder díktyo-Problem": "many devices offline at once – probably a network or díktyo problem"
+})
+ERR_EN.update({"Diese Regel gibt es schon": "This rule already exists"})

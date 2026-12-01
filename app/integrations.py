@@ -693,7 +693,7 @@ def _publish_ha(c, row, conf):
         name="Ereignis", unique_id=f"diktyo_{pid}_events", state_topic=f"{base}/event", device=hub, icon="mdi:bell-ring",
         event_types=["device_offline", "device_online", "new_device", "action_undo_failed", "quarantined", "schedule_failed",
                      "firmware_update", "speed_slow", "backup_failed", "integration_failed", "line_degraded", "port_forward_new", "security_finding", "ip_conflict", "mac_conflict",
-                     "check_down", "check_up", "cert_expiring", "net_quality"]), True))
+                     "check_down", "check_up", "cert_expiring", "net_quality", "rule_fired"]), True))
     evs = c.execute("SELECT * FROM events WHERE profile_id=? AND delivered='' ORDER BY id LIMIT 200", (pid,)).fetchall()
     for e in evs:
         d = json.loads(e["data"] or "{}")

@@ -516,6 +516,8 @@ async function actionsBox(ctx, did, el, port = 0) {
   if (!port) {
     const box = document.createElement('div'); el.appendChild(box);
     scheduleList(ctx, box, did);
+    const rbox = document.createElement('div'); el.appendChild(rbox);
+    ruleList(ctx, rbox, did);
   }
 }
 
@@ -537,6 +539,27 @@ async function scheduleList(ctx, el, did = 0) {
   $$('[data-sd]', el).forEach(b => b.onclick = async () => {
     if (!await confirmDlg(t('Zeitplan löschen'), t('Diesen Zeitplan löschen?'), t('Löschen'))) return;
     await api('DELETE', `/api/profiles/${ctx.pid}/schedules/${b.dataset.sd}`); scheduleList(ctx, el, did);
+  });
+}
+
+async function ruleList(ctx, el, did = 0) {
+  let r;
+  try { r = await api('GET', `/api/profiles/${ctx.pid}/rules${did ? `?device_id=${did}` : ''}`); } catch { return; }
+  if (!r.rules.length) { el.innerHTML = did ? '' : `<p class="muted small">${t('Noch keine Regeln. Anlegen über die Aktionen eines Geräts → „Regel anlegen“, z. B. bei einer Kamera „PoE an Port 5 neu starten“, wenn sie offline ist.')}</p>`; return; }
+  const cls = s => s === 'fired' ? 'okc' : s === 'failed' ? 'errtxt' : s === 'skipped' ? 'warnc' : 'muted';
+  el.innerHTML = `${did ? `<h4>${t('Regeln')}</h4>` : ''}<div class="table-wrap"><table class="compact"><tbody>
+    ${r.rules.map(x => `<tr class="${x.enabled ? '' : 'off-row'}"><td>${x.trigger === 'offline' ? t('Wenn {d} {m} min offline', { d: `<b>${h(x.trigger_device)}</b>`, m: x.delay_min })
+        : t('Wenn „{c}“ an {d} {m} min gestört', { c: h(x.check || '?'), d: `<b>${h(x.trigger_device)}</b>`, m: x.delay_min })}
+        → ${h(t(x.label))}${x.restores ? ` <span class="muted small">(${t('nach 1 min zurück')})</span>` : ''}</td>
+      <td class="small muted">${t('Pause {c} min, höchstens {n}× am Tag', { c: x.cooldown_min, n: x.max_per_day })}${!x.enabled ? ' · ' + t('pausiert') : ''}
+        ${x.last_result ? `<br><span class="${cls(x.state)}">${t('zuletzt')}: ${h(ts(x.last_result))}</span>` : ''}</td>
+      <td class="act">${ctx.isOwner ? `<button class="sm" data-rt="${x.id}" data-en="${x.enabled ? 0 : 1}">${x.enabled ? t('pausieren') : t('fortsetzen')}</button>
+        <button class="sm danger" data-rd="${x.id}">${t('Löschen')}</button>` : ''}</td></tr>`).join('')}</tbody></table></div>`;
+  $$('[data-rt]', el).forEach(b => b.onclick = async () => { await api('PUT', `/api/profiles/${ctx.pid}/rules/${b.dataset.rt}`, { enabled: !!+b.dataset.en }); ruleList(ctx, el, did); });
+  $$('[data-rd]', el).forEach(b => b.onclick = async () => {
+    const ok = await confirmDlg(t('Regel löschen'), t('Diese Regel löschen?'), t('Löschen'));
+    if (ok) await api('DELETE', `/api/profiles/${ctx.pid}/rules/${b.dataset.rd}`);
+    if (did) deviceDialog(ctx, did); else ruleList(ctx, el, did);
   });
 }
 
@@ -628,11 +651,22 @@ async function quarantinePanel(ctx, el) {
   });
 }
 
+const RULE_KINDS = ['poe_cycle', 'port', 'reboot', 'relay', 'vm', 'container', 'wol', 'poe'];
 async function runAction(ctx, did, a, port = 0) {
   const P = `/api/profiles/${ctx.pid}`;
+  const ruleOk = RULE_KINDS.includes(a.kind) && ctx.isOwner;
+  const cks = ruleOk ? ((await api('GET', `${P}/devices/${did}/checks`).catch(() => ({ checks: [] }))).checks || []) : [];
+  const off = (a.kind === 'port' && a.params?.up === false) || (['relay', 'poe'].includes(a.kind) && a.params?.on === false);
   const v = await dialog(t(a.label), `<p>${h(t(a.detail)) || t('Aktion ausführen?')}</p>
     <div class="row mode-sw"><label class="chk"><input type="radio" name="mode" value="now" checked> ${t('Jetzt ausführen')}</label>
-      <label class="chk"><input type="radio" name="mode" value="plan"> ${t('Zeitplan anlegen')}</label></div>
+      <label class="chk"><input type="radio" name="mode" value="plan"> ${t('Zeitplan anlegen')}</label>
+      ${ruleOk ? `<label class="chk"><input type="radio" name="mode" value="rule"> ${t('Regel anlegen')}</label>` : ''}</div>
+    ${ruleOk ? `<div data-rule hidden><label>${t('Auslösen, wenn')}</label><select name="trigger">
+        <option value="offline">${t('dieses Gerät offline ist')}</option>${cks.map(x => `<option value="check:${x.id}">${t('Dienst-Prüfung „{c}“ gestört ist', { c: h(x.label) })}</option>`).join('')}</select>
+      <div class="grid3"><div><label>${t('seit (Minuten)')}</label><input name="delay_min" type="number" min="1" max="1440" value="3"></div>
+        <div><label>${t('Pause danach (Minuten)')}</label><input name="cooldown_min" type="number" min="5" max="1440" value="30"></div>
+        <div><label>${t('höchstens je Tag')}</label><input name="max_per_day" type="number" min="1" max="24" value="3"></div></div>
+      <p class="muted small">${off ? t('Abschalten wird nach 1 Minute automatisch zurückgenommen – das ist der Neustart.') + ' ' : ''}${t('Einmal je Ausfall; nicht, wenn das übergeordnete Gerät ebenfalls offline ist oder gerade viele Geräte gleichzeitig ausfallen. Jede Auslösung wird protokolliert und gemeldet (Benachrichtigung „Regel ausgelöst“).')}</p></div>` : ''}
     <div data-now>${a.undo ? `<label>${t('Automatisch zurückschalten')}</label><select name="undo">${UNDO.map(([k, n]) => `<option value="${k}">${t(n)}</option>`).join('')}</select>` : ''}
       <p class="muted small">${t('Vorher sichert díktyo die Konfiguration, falls die letzte Sicherung älter als eine Stunde ist. Die Aktion wird protokolliert.')}</p></div>
     <div data-plan hidden><label>${t('Wochentage')}</label><div class="row days">${DAY_NAMES.map((n, i) => `<label class="chk"><input type="checkbox" name="d${i}" ${i < 5 ? 'checked' : ''}> ${t(n)}</label>`).join('')}</div>
@@ -642,12 +676,22 @@ async function runAction(ctx, did, a, port = 0) {
         ${a.kind === 'internet' || a.kind === 'wlan' ? ' ' + t('Verlangt die FRITZ!Box für diese Aktion eine Bestätigung, kann der Zeitplan nicht automatisch schalten – díktyo meldet das dann.') : ''}</p></div>`,
     { ok: t('Ausführen'), danger: a.danger, onOk: f => fd(f), onOpen: f => {
       $$('[name=mode]', f).forEach(r => r.onchange = () => {
-        const plan = $('[name=mode]:checked', f).value === 'plan';
-        $('[data-plan]', f).hidden = !plan; $('[data-now]', f).hidden = plan;
-        $('button[type=submit]', f).textContent = plan ? t('Zeitplan speichern') : t('Ausführen');
+        const m = $('[name=mode]:checked', f).value;
+        $('[data-plan]', f).hidden = m !== 'plan'; $('[data-now]', f).hidden = m !== 'now';
+        const rb = $('[data-rule]', f); if (rb) rb.hidden = m !== 'rule';
+        $('button[type=submit]', f).textContent = m === 'plan' ? t('Zeitplan speichern') : m === 'rule' ? t('Regel speichern') : t('Ausführen');
       });
     } });
   if (!v) return false;
+  if (v.mode === 'rule') {
+    const [trig, cid] = v.trigger.split(':');
+    try {
+      await api('POST', `${P}/devices/${did}/rules`, { key: a.key, trigger: trig === 'check' ? 'check_down' : 'offline', check_id: cid ? +cid : null,
+        delay_min: +v.delay_min, cooldown_min: +v.cooldown_min, max_per_day: +v.max_per_day, port });
+      toast(t('Regel gespeichert'));
+      return true;
+    } catch (e) { toast(e.message, true); return false; }
+  }
   if (v.mode === 'plan') {
     const days = DAY_NAMES.map((_, i) => v[`d${i}`] ? i : null).filter(x => x !== null);
     try {
@@ -684,8 +728,8 @@ async function recentActions(ctx, el) {
 
 /* Reiter „Aktionen“: Zeitpläne und letzte Aktionen (früher unten im Reiter Integrationen) */
 async function tabActions(ctx) {
-  ctx.el.innerHTML = `<div class="stack"><div class="panel"><h3>${t('Zeitpläne')}</h3><div id="schedbox"></div></div><div id="recentact"></div></div>`;
-  await Promise.allSettled([scheduleList(ctx, $('#schedbox', ctx.el)), recentActions(ctx, $('#recentact', ctx.el))]);
+  ctx.el.innerHTML = `<div class="stack"><div class="panel"><h3>${t('Regeln')}</h3><div id="rulebox"></div></div><div class="panel"><h3>${t('Zeitpläne')}</h3><div id="schedbox"></div></div><div id="recentact"></div></div>`;
+  await Promise.allSettled([ruleList(ctx, $('#rulebox', ctx.el)), scheduleList(ctx, $('#schedbox', ctx.el)), recentActions(ctx, $('#recentact', ctx.el))]);
 }
 window.INV.aktionen = tabActions;
 

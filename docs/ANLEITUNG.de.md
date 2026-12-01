@@ -868,6 +868,7 @@ kommt. Die Testnachricht hat `"test": true` und keine Ereignisse.
 | Neues Gerät, Quarantäne | wenn der Scan oder eine Integration ein unbekanntes Gerät findet |
 | Firmware-Update | wenn eine Integration ein Update meldet |
 | Zurückschalten / Zeitplan fehlgeschlagen | bei Schaltaktionen |
+| Regel ausgelöst | eine Regel hat eine Aktion ausgeführt (mit Ergebnis), z. B. PoE neu gestartet, weil die Kamera offline war |
 | Internet langsam | Speedtest unter der Hälfte der Leitung (laut FRITZ!Box) |
 | Konfigurations-Backup fehlgeschlagen | beim automatischen Backup |
 | Integration gestört | wenn eine Integration seit 15 Minuten nicht mehr antwortet (einmal, bis sie wieder klappt) |
@@ -1074,6 +1075,25 @@ zurück. Geschaltet wird nur an diesen Zeitpunkten – gibst du zwischendurch vo
 Übergang so. Andere Aktionen (Neustart, PoE, Wake-on-LAN, VM) laufen einmal zur gewählten Uhrzeit. Vor jedem Lauf
 prüft díktyo den Aussperr-Schutz erneut; die Internetsperre nutzt immer die aktuelle IP des Geräts. Übersicht,
 Pausieren und Löschen im Reiter **Aktionen** unter *Zeitpläne* und im Gerätedialog.
+
+**Regeln (automatisch reagieren):** Im Aktionsdialog „Regel anlegen“ wählen. Eine Regel führt die Aktion aus, wenn *dieses
+Gerät offline ist* oder eine seiner *Dienst-Prüfungen gestört ist* – und zwar erst, wenn das seit der eingestellten Zeit so
+ist (Standard 3 Minuten). Beispiele:
+
+- Kamera offline → *PoE an Port 5 neu starten* (Switch per SNMP, UniFi, Omada, MikroTik).
+- Access Point antwortet nicht → *Switch-Port abschalten* – wird nach **1 Minute automatisch wieder eingeschaltet**, also ein
+  Port-Neustart. Ebenso schaltet *Ausgang ausschalten* einer Shelly-/Tasmota-Steckdose nach 1 Minute wieder ein (Router
+  oder Modem hängt → Strom aus und an).
+- Weboberfläche des NAS gestört (HTTPS-Prüfung) → VM bzw. Container neu starten.
+
+Geeignet sind Neustart, PoE, Switch-Port, Steckdose, VM/Container und Aufwecken – keine Internetsperre, WLAN oder
+Firmware-Updates. **Bremsen:** je Ausfall nur einmal (erneut erst nach Erholung), danach eine Pause (Standard 30 Minuten)
+und höchstens so viele Läufe am Tag wie eingestellt (Standard 3). Nicht ausgelöst wird, wenn das übergeordnete Gerät
+(z. B. der Switch) ebenfalls offline ist, wenn gerade mehr als die Hälfte der überwachten Geräte offline ist (dann liegt
+es eher am Netz oder an díktyo selbst) oder wenn die Aktion inzwischen gesperrt ist (Aussperr-Schutz wie bei Zeitplänen).
+Jede Auslösung steht im Aktionsprotokoll und kommt als Benachrichtigung *Regel ausgelöst*; Übersprungenes steht mit Grund
+an der Regel. Liste, Pausieren und Löschen im Reiter **Aktionen** unter *Regeln* und im Gerätedialog. Regeln anlegen dürfen
+nur Besitzer des Profils; sie sind Teil der Sicherung.
 
 **Quarantäne für neue Geräte:** *Einstellungen → Profil-Einstellungen → Quarantäne für neue Geräte* einschalten. Sie braucht
 eine Integration, die den Internetzugang sperren kann: **FRITZ!Box** mit Benutzer, **OPNsense** mit Alias und Block-Regel

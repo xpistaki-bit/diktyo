@@ -587,6 +587,34 @@ MIGRATIONS = [
         msg TEXT NOT NULL DEFAULT '',
         PRIMARY KEY(profile_id, mac));
     """,
+    # Regeln: Auslöser (Gerät offline / Dienst-Prüfung gestört) -> Aktion, mit Bremsen
+    """
+    CREATE TABLE rules(
+        id INTEGER PRIMARY KEY,
+        profile_id INTEGER NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+        trigger TEXT NOT NULL,
+        trigger_device_id INTEGER NOT NULL REFERENCES devices(id) ON DELETE CASCADE,
+        check_id INTEGER REFERENCES service_checks(id) ON DELETE CASCADE,
+        delay_min INTEGER NOT NULL DEFAULT 3,
+        device_id INTEGER NOT NULL REFERENCES devices(id) ON DELETE CASCADE,
+        integration_id INTEGER REFERENCES integrations(id) ON DELETE CASCADE,
+        kind TEXT NOT NULL,
+        params TEXT NOT NULL DEFAULT '{}',
+        label TEXT NOT NULL DEFAULT '',
+        port INTEGER NOT NULL DEFAULT 0,
+        cooldown_min INTEGER NOT NULL DEFAULT 30,
+        max_per_day INTEGER NOT NULL DEFAULT 3,
+        enabled INTEGER NOT NULL DEFAULT 1,
+        created TEXT NOT NULL,
+        created_by INTEGER,
+        state TEXT NOT NULL DEFAULT 'ok',
+        fired_for TEXT,
+        last_run TEXT,
+        last_result TEXT,
+        runs_today INTEGER NOT NULL DEFAULT 0,
+        runs_day TEXT);
+    CREATE INDEX rules_profile ON rules(profile_id);
+    """,
 ]
 
 

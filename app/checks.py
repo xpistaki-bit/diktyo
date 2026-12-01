@@ -305,7 +305,10 @@ def export_rows(c):
 
 
 def import_rows(c, exp, pmap, dmap):
+    """-> alte Prüfungs-ID -> neue ID (für die Regeln)"""
+    cmap = {}
     for x in exp.get("service_checks", []):
         if x["profile_id"] in pmap and x["device_id"] in dmap:
-            c.execute(f"INSERT INTO service_checks(profile_id, device_id, created, {', '.join(FIELDS)}) VALUES(?,?,?,{','.join('?' * len(FIELDS))})",
-                      (pmap[x["profile_id"]], dmap[x["device_id"]], x.get("created") or now(), *[x.get(k) for k in FIELDS]))
+            cmap[x["id"]] = c.execute(f"INSERT INTO service_checks(profile_id, device_id, created, {', '.join(FIELDS)}) VALUES(?,?,?,{','.join('?' * len(FIELDS))})",
+                      (pmap[x["profile_id"]], dmap[x["device_id"]], x.get("created") or now(), *[x.get(k) for k in FIELDS])).lastrowid
+    return cmap

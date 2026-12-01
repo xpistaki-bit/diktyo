@@ -1,6 +1,6 @@
 # díktyo – Plan, Erweiterungen und Verbesserungen
 
-Stand: Version 0.56.0 (November 2026). Ideen aus NetworkOptimizer, NetAlertX, homelable, reconYa, netronome,
+Stand: Version 0.57.0 (Dezember 2026). Ideen aus NetworkOptimizer, NetAlertX, homelable, reconYa, netronome,
 ZeroTier und ntop sind in Abschnitt 4 eingeordnet (nur Ideen, kein übernommener Code). Die ausführliche Bedienung steht in [ANLEITUNG.de.md](ANLEITUNG.de.md),
 der technische Aufbau in [architecture.md](architecture.md).
 
@@ -78,6 +78,7 @@ der technische Aufbau in [architecture.md](architecture.md).
 | Verbindungsqualität und Bufferbloat | Dauermessung von Antwortzeit, Jitter und Paketverlust zu festen Zielen (Router, 1.1.1.1, DNS; änderbar), Meldung bei Verschlechterung, Diagramme, Traceroute auf Knopfdruck (tracepath/traceroute/Ping-TTL, bekannte Geräte benannt); Speedtest misst die Antwortzeit unter Last und bewertet Bufferbloat (A+ bis F) | 0.54 |
 | Passive DHCP-Erkennung | Hintergrunddienst liest DHCP-Anfragen im eigenen Segment mit (Raw-Socket mit BPF-Filter, nur lesend): neue Geräte sofort im Posteingang, bekannte mit Hostname und online; Betriebssystem-Schätzung aus Option 55/60, Rohwerte am Gerät, Regeln mit Feld *DHCP*, Fingerbank mit DHCP-Werten; Tafel im Reiter *Netzscan* | 0.55 |
 | DHCP-Leases einlesen | Neue Integration *DHCP-Leases*: Lease-Datei per SSH (dnsmasq/OpenWrt, Pi-hole v5, ISC dhcpd inkl. pfSense/OPNsense, Kea-CSV; übliche Pfade automatisch), Kea Control Agent (REST) oder HTTP; Format automatisch; neue Geräte in den Posteingang, IP/Hostname bekannter Geräte aktuell, Online-Status unberührt. Pi-hole v6/AdGuard übernehmen ihre Leases ebenso. Behoben: Integrationsabfragen haben bei bekannten Geräten die Scan-Beobachtungen (Ports, mDNS, UPnP) überschrieben | 0.56 |
+| Regeln | „Wenn Gerät offline bzw. Dienst-Prüfung gestört seit N min, dann Aktion“ (Neustart, PoE, Switch-Port und Steckdose mit automatischem Wiedereinschalten nach 1 min, VM/Container, Aufwecken); einmal je Ausfall, Pause, Tageslimit, nicht bei offline-Uplink oder Massenausfall, Aussperr-Schutz; Protokoll, Benachrichtigung, Liste im Reiter Aktionen und im Gerätedialog, Sicherung | 0.57 |
 | MikroTik und Sprache | MikroTik über die RouterOS-API (Port 8728/8729, RouterOS 6 und 7) als Standard, REST weiter wählbar, kein SSH-Backup mehr (RouterOS hat eigene Backups); alle Server-Meldungen, Aktionen, Diagnosen und gespeicherten Fehler auf Englisch, wenn Englisch gewählt ist (auch in Benachrichtigungen), Test gegen fehlende Übersetzungen; automatisch erzeugte Gerätenamen auf Englisch | 0.33.1 |
 | Netzplan-Export | Topologie als SVG, PNG (doppelte Auflösung), draw.io (Geräte mit IP/MAC/Typ/Modell/Standort als Eigenschaften) und Poster-PDF A4–A0 mit Schriftfeld, wahlweise auf A4 gekachelt mit Überlappung und Blattnummern; Gruppen aufklappbar; in Topologie und Ausgabe | 0.33 |
 
@@ -85,7 +86,7 @@ der technische Aufbau in [architecture.md](architecture.md).
 
 | # | Inhalt | Anmerkung |
 |---|---|---|
-| P2.4 | Weitere Integrationen: Netgear (Smart Switches/Router), devolo (Powerline) | Docker erledigt in 0.16, Netgear (SNMP-Profil) und devolo in 0.38 |
+| ~~P2.4~~ | ~~Weitere Integrationen: Netgear (Smart Switches/Router), devolo (Powerline)~~ | erledigt: Docker (0.16), Netgear (SNMP-Profil) und devolo (0.38) |
 | ~~P2.8~~ | ~~Passive DHCP-Erkennung (Fingerprinting aus DHCP-Anfragen)~~ | erledigt in 0.55 (Lauscher im eigenen Segment) und 0.56 (DHCP-Leases aus dnsmasq, ISC, Kea, Pi-hole/AdGuard – Idee aus NetAlertX) |
 | ~~Phase 3~~ | ~~REST-API mit Tokens~~ (0.46), ~~Änderungsverlauf zwischen Scans~~ (0.14), ~~Kabel- und Patchpanel-Dokumentation~~ (0.29), ~~Prometheus-Endpunkt~~ (0.31) | erledigt |
 
@@ -110,6 +111,7 @@ der technische Aufbau in [architecture.md](architecture.md).
 | Sicherheits-Check: ASUS-Gastnetz „Zugriff auf Intranet“ (nvram wlX.Y_lanaccess) | gegen nachgebildete Antworten getestet; Name der Einstellung je nach Firmware zu bestätigen | Nutzer/Tester |
 | Passive DHCP-Erkennung | Pakete und BPF-Filter gegen nachgebildete Rahmen getestet (Filter identisch mit `tcpdump -dd`); Fingerprint-Tabelle mit verbreiteten Mustern, Trefferquote im echten Netz offen; Rechte im LXC/Docker | Nutzer |
 | DHCP-Leases (SSH, Kea, HTTP; Pi-hole v6/AdGuard-Leases) | Formate gegen Beispieldateien getestet, SSH und Kea nachgebildet; Pfade und Rechte auf echten Servern (OpenWrt, pfSense/OPNsense, Kea) offen | Nutzer/Tester |
+| Regeln (Gerät offline / Dienst gestört → Aktion) | Auslösung, Bremsen und Zurückschalten gegen nachgebildete Switch-Aktionen getestet; im echten Netz offen, ob die Wartezeit von 3 min zu den Ausfällen passt | Nutzer |
 | Internetsperre und Quarantäne über MikroTik (Adressliste, Block-Regel anlegen) und Quarantäne über OPNsense | gegen nachgebildete RouterOS-REST-Antworten getestet; RouterOS-API-Weg (Befehle add/remove) und `place-before` mit echter Regel-ID noch nicht am Gerät | Tester mit MikroTik/OPNsense |
 | FRITZ!Box-Leitungswerte (Kabel: docInfo der Weboberfläche, DSL: WANDSLInterfaceConfig) | Feldnamen nach bekannten Auswertungen der FRITZ!OS-Seiten, gegen nachgebildete Antworten getestet; Richtwerte sind übliche Empfehlungen, nicht die des Netzbetreibers | Nutzer (6591 Cable) |
 | Switch-Aktionen (SNMP-SET) | gegen Test-Agent getestet; Zyxel mit Schreibrechten offen | Tester |
@@ -146,28 +148,27 @@ Einschätzung: Nutzen ★–★★★, Aufwand S/M/L.
 
 | Idee | Nutzen | Aufwand |
 |---|---|---|
-| Erledigt: ~~Gruppen in der Topologie~~ (0.37), ~~Durchsatz je Gerät in der Topologie~~ (0.17/0.18), ~~Übersichtsseite~~ (0.17), ~~Übersicht anpassbar~~ (0.26), ~~Wachliste / Alarm~~ (0.27) | | |
+| Erledigt: ~~Gruppen in der Topologie~~ (0.37), ~~Durchsatz je Gerät in der Topologie~~ (0.17/0.18), ~~Übersichtsseite~~ (0.17), ~~Übersicht anpassbar~~ (0.26), ~~Wachliste / Alarm~~ (0.27), ~~Topologie-Filter und Suche~~ (0.52) | | |
 
 ### Monitoring
 
 | Idee | Nutzen | Aufwand |
 |---|---|---|
 | iperf zwischen zwei beliebigen Geräten (per SSH auf einem der beiden), díktyo als iperf3-Gegenstelle für Handy-Apps | ★ | S |
-| Weitere Benachrichtigungswege: Telegram, Gotify, Apprise (ein Anschluss für über 80 Dienste) – zurückgestellt, Webhook erledigt (0.49) | ★ | S |
+| Weitere Benachrichtigungswege: Telegram, Gotify, Apprise (ein Anschluss für über 80 Dienste) – zurückgestellt; über den Webhook (0.49) lassen sich solche Dienste schon anbinden | ★ | S |
 | WLAN-Kanäle und Nachbarnetze (FRITZ!Box, ASUS, UniFi) mit Warnung bei Überlappung | ★★ | M |
-| Erledigt: ~~Leitungswerte der FRITZ!Box (DSL/Kabel)~~ (0.44), ~~Latenz/Verfügbarkeit~~ (0.15), ~~Firmware-Hinweise~~ (0.15), ~~Speedtest/iperf~~ (0.19), ~~E-Mail/ntfy~~ (0.21) | | |
+| Erledigt: ~~Leitungswerte der FRITZ!Box (DSL/Kabel)~~ (0.44), ~~Latenz/Verfügbarkeit~~ (0.15), ~~Firmware-Hinweise~~ (0.15), ~~Speedtest/iperf~~ (0.19), ~~E-Mail/ntfy~~ (0.21), ~~Webhook~~ (0.49), ~~Verfügbarkeitsbericht als PDF~~ (0.50), ~~Prüfung per HTTP/HTTPS/TCP mit TLS-Ablauf~~ (0.53), ~~Latenz und Paketverlust als Dauermessung, Traceroute, Bufferbloat~~ (0.54) | | |
 
 ### Sicherheit
 
 | Idee | Nutzen | Aufwand |
 |---|---|---|
-| Alarm bei neuen riskanten offenen Ports – doppelte IP/MAC erledigt (0.49), riskante Ports meldet der Sicherheits-Check (0.48) | ★ | S |
 | IPv6-Geräte passiv erkennen (Neighbor-Tabelle) | ★★ | S |
 | Regeln für neue Geräte („Hersteller X → Gruppe IoT, Standort Keller“) als Erweiterung der Quarantäne | ★★ | M |
 | Passkeys (WebAuthn) und „2FA für alle Pflicht“ | ★★ | M |
 | Abmelden auch beim OIDC-Anbieter (RP-initiated logout) | ★ | S |
 | Audit-Log-Ansicht in der Oberfläche | ★ | S |
-| Erledigt: ~~Sicherheits-Check mit Punktzahl~~ (0.48), ~~Portfreigaben- und UPnP-Übersicht~~ (0.45), ~~Quarantäne für neue Geräte~~ (0.13), ~~Vergleich offener Ports~~ (0.14), ~~2FA und Sitzungen~~ (0.20), ~~OIDC~~ (0.32) | | |
+| Erledigt: ~~Sicherheits-Check mit Punktzahl~~ (0.48, meldet auch neue riskante offene Dienste), ~~Portfreigaben- und UPnP-Übersicht~~ (0.45), ~~Quarantäne für neue Geräte~~ (0.13), ~~Quarantäne/Internetsperre über OPNsense und MikroTik~~ (0.51), ~~Vergleich offener Ports~~ (0.14), ~~2FA und Sitzungen~~ (0.20), ~~OIDC~~ (0.32), ~~Alarm bei doppelten IP-/MAC-Adressen~~ (0.49), ~~Passive DHCP-Erkennung und DHCP-Leases~~ (0.55/0.56) | | |
 
 ### Dokumentation
 
@@ -181,9 +182,8 @@ Einschätzung: Nutzen ★–★★★, Aufwand S/M/L.
 
 | Idee | Nutzen | Aufwand |
 |---|---|---|
-| Regeln („Kamera offline → PoE neu starten“, „AP antwortet nicht → Port neu starten“) | ★★ | M |
 | Aktionen als Schalter/Taster in Home Assistant (MQTT) | ★★ | S |
-| Erledigt: ~~Zeitpläne für Aktionen~~ (0.13) | | |
+| Erledigt: ~~Zeitpläne für Aktionen~~ (0.13), ~~Regeln („Kamera offline → PoE neu starten“, „AP antwortet nicht → Port neu starten“)~~ (0.57) | | |
 
 ### KI
 
@@ -197,21 +197,21 @@ Einschätzung: Nutzen ★–★★★, Aufwand S/M/L.
 
 | Idee | Nutzen | Aufwand |
 |---|---|---|
-| Webhooks (ausgehend, je Ereignis) – REST-API erledigt (0.46) | ★★ | M |
 | Handy-Ansicht / installierbare Web-App (PWA) | ★★ | M |
 | Import aus NetBox | ★ | M |
-| Erledigt: ~~Prometheus/Grafana~~ (0.31), ~~Anmeldung über OIDC~~ (0.32) | | |
+| Erledigt: ~~Prometheus/Grafana~~ (0.31), ~~Anmeldung über OIDC~~ (0.32), ~~REST-API mit Tokens~~ (0.46), ~~MCP-Server für KI-Assistenten~~ (0.47), ~~Webhooks (ausgehend, je Ereignis)~~ (0.49) | | |
 
 ## 5. Verbesserungen an Bestehendem
 
 - **Topologie:** weniger Linienkreuzungen, Minikarte für große Netze. (Export als Bild/PDF/draw.io erledigt in 0.33, Filter
   und Suche in 0.52.)
-- **Netzscan:** IPv6, Erkennung über VLAN-Grenzen hinweg mit Hilfe der Integrationen, schnellere Läufe für große Netze.
+- **Netzscan:** IPv6, schnellere Läufe für große Netze. (Geräte in anderen VLANs kommen inzwischen über Router-Integrationen
+  und DHCP-Leases (0.56) in den Bestand.)
 - **Sicherung:** Aufbewahrung am Ziel (alte Sicherungen in Google Drive automatisch löschen), einzelne Profile
   wiederherstellen, komplette ZIP-Verschlüsselung.
 - **Abfragen:** Integrationen parallel abfragen; Rückmeldung, wenn eine Integration länger hängt.
 - **Qualität:** CI auf GitHub mit den Tests, fertiges Docker-Image (GHCR), Änderungsprotokoll je Version; doppelte
-  Übersetzungsschlüssel in `i18n.js` aufräumen; die Oberflächentests (Playwright) ins Repository übernehmen.
+  Übersetzungsschlüssel in `i18n.js` aufräumen; die Oberflächentests (Playwright) ins Repository übernehmen; ein Test prüft schon alle Oberflächen-Skripte zusammen (0.56).
 - **Härtung:** Content-Security-Policy, Ratenbegrenzung auch außerhalb der Anmeldung.
 
 ## 6. Vorschlag für die nächsten Schritte
@@ -219,6 +219,6 @@ Einschätzung: Nutzen ★–★★★, Aufwand S/M/L.
 1. ~~**Verfügbarkeitsbericht als PDF**~~ (0.50).
 2. ~~**Quarantäne und Internetsperre auch über OPNsense/MikroTik**~~ (0.51).
 3. ~~**Topologie: Gruppen**~~ (0.37), ~~Filter und Suche~~ (0.52).
-4. ~~**REST-API mit Tokens**~~ (0.46) – offen bleiben ausgehende Webhooks (zusammen mit den Benachrichtigungen, Priorität 5).
+4. ~~**REST-API mit Tokens**~~ (0.46), ~~ausgehende Webhooks~~ (0.49).
 5. Rückmeldungen der Tester (UniFi, MikroTik, OPNsense, Docker) und echte Tests von OIDC, Prometheus/Grafana und
    draw.io einarbeiten; weitere Integrationen nach Bedarf (NAS-Systeme). OpenWrt erledigt (0.40).

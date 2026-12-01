@@ -11,7 +11,7 @@ in German and English.
 
 [![Topology with live throughput](docs/img/start/en-08-topology.webp)](docs/GETTING-STARTED.md)
 
-> **Status: v0.56 – MVP (M0–M6) complete, phase 2 in progress.** German step-by-step guide:
+> **Status: v0.57 – MVP (M0–M6) complete, phase 2 in progress.** German step-by-step guide:
 > [docs/ANLEITUNG.de.md](docs/ANLEITUNG.de.md). Plan, add-ons and improvements: [docs/ROADMAP.de.md](docs/ROADMAP.de.md).
 
 ## Installation
@@ -425,7 +425,9 @@ network, switch port off/on and PoE restart (SNMP with write access), start/shut
 (Proxmox token with `VM.PowerMgmt`), restart managed devices and PoE restart on switch ports via UniFi and Omada
 (Omada also PoE on/off), Shelly/Tasmota outputs on/off and firmware update. Every action shows a preview and asks for confirmation; Wi-Fi, internet block and
 switch ports can switch back automatically (15 min, 1 h, 2 h, tomorrow 6:00). The configuration is backed up first if
-the last backup is older than an hour. The **Actions** tab lists recent actions and schedules. **Schedules** run actions on weekdays and times (with a time window for
+the last backup is older than an hour. The **Actions** tab lists rules, schedules and recent actions. **Rules** react automatically: "camera offline for 3 min →
+restart PoE", "access point not answering → switch port off (back on after 1 min)", "NAS web check failing → restart VM" – once per outage, with a pause,
+a daily limit, and not when the upstream device is offline too or many devices fail at once. **Schedules** run actions on weekdays and times (with a time window for
 reversible actions, e.g. internet blocked Mon–Fri 22:00–06:30, switching only at the transitions). **Quarantine** blocks
 internet access for every new device until it is accepted in the inbox – through the FRITZ!Box, OPNsense (alias) or
 MikroTik (address list plus a drop rule díktyo can create), whichever network the device is in. díktyo refuses to disable the switch port it or the router uses to reach the
