@@ -52,6 +52,9 @@ function issuesPanel(r, pid) {
     ...(r.addr || []).map(x => `<li class="bad"><span class="ic">⇆</span><a href="#/p/${pid}/ipam">${x.code === 'live_ip' ? t('IP-Konflikt {ip}: {d}', { ip: h(x.ip), d: x.parties.map(p => h(p.device || p.mac)).join(' ↔ ') })
       : x.code === 'live_mac' ? t('MAC {mac} mit mehreren IPs: {ips}', { mac: h(x.mac), ips: h(x.ips.join(', ')) })
       : x.code === 'dup_ip' ? t('IP {ip} doppelt eingetragen: {d}', { ip: h(x.ip), d: x.devices.map(h).join(', ') }) : t('MAC {mac} doppelt eingetragen: {d}', { mac: h(x.mac), d: x.devices.map(h).join(', ') })}</a></li>`),
+    ...(r.ntop || []).map(x => `<li class="warn"><span class="ic">⚠</span><span>${devLink(x.device_id, x.device)}: ${x.alerts === 1 ? t('1 Alarm in ntopng') : t('{n} Alarme in ntopng', { n: x.alerts })}</span></li>`),
+    ...(r.vpn || []).map(x => `<li class="${x.days < 0 ? 'bad' : 'warn'}"><span class="ic">🔑</span><span>${devLink(x.device_id, x.device)}: ${x.days < 0 ? t('VPN-Schlüssel abgelaufen') : t('VPN-Schlüssel läuft in {n} Tagen ab', { n: x.days })}</span></li>`),
+    ...(r.nas || []).map(x => `<li class="${x.level === 'warning' ? 'warn' : 'bad'}"><span class="ic">▤</span><span>${devLink(x.device_id, x.device)}: ${h(ts(x.text))}</span></li>`),
     ...(r.netq || []).map(x => `<li class="warn"><span class="ic">〰</span><a href="#/p/${pid}/integrationen">${t('Verbindung zu {n}: {l} % Verlust, {r}', { n: h(x.label), l: x.loss ?? '–', r: fmtMs(x.rtt) })}</a></li>`),
     ...(r.checks || []).map(x => x.kind === 'down'
       ? `<li class="bad"><span class="ic">◍</span><span>${devLink(x.device_id, x.device)}: ${t('{c} gestört – {e}', { c: h(x.label), e: h(ts(x.error || '')) })}</span></li>`

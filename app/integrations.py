@@ -174,6 +174,16 @@ def _slim_view(driver, res):
     if driver == "dnsfilter":
         return dict(info=res.get("info"), summary=res.get("summary"), top_domains=res.get("top_domains"),
                     clients=[c for c in res.get("clients", []) if c["queries"]][:30], leases=len(res.get("leases") or []))
+    if driver == "ntopng":
+        return dict(info=res.get("info"), hosts=res.get("hosts") or [])
+    if driver == "overlay":
+        return dict(info=res.get("info"), nodes=[{k: n.get(k) for k in ("key", "name", "hostname", "ips", "os", "version", "online", "direct", "relay",
+                                                                        "endpoint", "key_expiry", "update", "user")} for n in res.get("nodes", [])][:500])
+    if driver == "radio":
+        return dict(info=res.get("info"), nodes=[{k: n.get(k) for k in ("key", "name", "role", "type", "lqi", "online", "power", "parent")}
+                                                 for n in res.get("nodes", [])][:600])
+    if driver == "nas":
+        return {k: res.get(k) for k in ("info", "volumes", "disks", "services", "problems")}
     if driver == "dhcpleases":
         return dict(info=res.get("info"), leases=[{k: x.get(k) for k in ("ip", "mac", "hostname", "expires")} for x in res.get("leases", [])][:300])
     if driver == "shelly":
@@ -697,7 +707,7 @@ def _publish_ha(c, row, conf):
         name="Ereignis", unique_id=f"diktyo_{pid}_events", state_topic=f"{base}/event", device=hub, icon="mdi:bell-ring",
         event_types=["device_offline", "device_online", "new_device", "action_undo_failed", "quarantined", "schedule_failed",
                      "firmware_update", "speed_slow", "backup_failed", "integration_failed", "line_degraded", "port_forward_new", "security_finding", "ip_conflict", "mac_conflict",
-                     "check_down", "check_up", "cert_expiring", "net_quality", "rule_fired"]), True))
+                     "check_down", "check_up", "cert_expiring", "net_quality", "rule_fired", "nas_problem", "vpn_key_expiring"]), True))
     evs = c.execute("SELECT * FROM events WHERE profile_id=? AND delivered='' ORDER BY id LIMIT 200", (pid,)).fetchall()
     for e in evs:
         d = json.loads(e["data"] or "{}")
@@ -943,6 +953,179 @@ def apply_leases(c, row, res):
     return dict(leases=len(leases), new=stats.get("new", 0), known=stats.get("known", 0))
 
 
+def apply_ntopng(c, row, res):
+    """ntopng: Verkehr und Alarme je Gerät (Zuordnung über MAC, sonst IP) in data.ntop; legt keine Geräte an. Die Live-Raten
+    (clients) übernimmt die Oberfläche wie bei den Router-Integrationen (Topologie, „Gerade aktiv“)."""
+    pid = row["profile_id"]
+    matched = 0
+    for x in res.get("clients") or []:
+        did = _find_device(c, pid, x["mac"], x["ip"])
+        if not did:
+            continue
+        matched += 1
+        r = c.execute("SELECT data FROM devices WHERE id=?", (did,)).fetchone()
+        data = json.loads(r["data"] or "{}")
+        data["ntop"] = dict(integration=row["id"], alerts=x["alerts"], flows=x["flows"], down_bps=x["down_bps"], up_bps=x["up_bps"], ts=now())
+        c.execute("UPDATE devices SET data=? WHERE id=?", (json.dumps(data, ensure_ascii=False), did))
+    names = {}
+    for h in res.get("hosts") or []:
+        did = _find_device(c, pid, h["mac"], h["ip"])
+        if did:
+            names[h["mac"] or h["ip"]] = c.execute("SELECT name FROM devices WHERE id=?", (did,)).fetchone()["name"]
+    for h in res.get("hosts") or []:
+        h["device"] = names.get(h["mac"] or h["ip"], "")
+    return dict(hosts=(res.get("info") or {}).get("hosts", 0), matched=matched, alerts=(res.get("info") or {}).get("alerts", 0))
+
+
+OVERLAY_NAMES = {"tailscale": "Tailscale", "tailscale_ssh": "Tailscale", "headscale": "Headscale", "zerotier": "ZeroTier"}
+KEY_WARN_DAYS = 14
+
+
+def apply_overlay(c, row, res):
+    """VPN-Netz: ein Gerät „<Dienst>-Netz“ (Typ vpn) am Internet-Router; bekannte Rechner (gleicher Hostname) bekommen
+    ihre VPN-Adresse dazu, unbekannte Teilnehmer werden eigene Geräte am VPN-Netz (Verbindungsart „vpn“). Online-Status
+    nur für Geräte, die díktyo allein aus dem VPN kennt. Läuft ein Geräte-Schlüssel bald ab: Ereignis vpn_key_expiring."""
+    pid = row["profile_id"]
+    opts = json.loads(row["options"] or "{}")
+    info, nodes = res.get("info") or {}, res.get("nodes") or []
+    src = info.get("kind") or "tailscale"
+    label = OVERLAY_NAMES.get(src, "VPN")
+    st = json.loads(row["state"] or "{}")
+    first = not st.get("overlay_init")
+    r = c.execute("SELECT id FROM devices WHERE profile_id=? AND json_extract(data,'$.overlay_net.integration')=?", (pid, row["id"])).fetchone()
+    net = r["id"] if r else None
+    if not net:
+        net = inventory.save_device(c, pid, dict(name=f"{label}-Netz", type="vpn", manufacturer=label, model=info.get("network") or "", mac="",
+                                                 status="confirmed", ips=[]))
+    d = c.execute("SELECT data FROM devices WHERE id=?", (net,)).fetchone()
+    data = json.loads(d["data"] or "{}")
+    data["overlay_net"] = dict(integration=row["id"], kind=src, network=info.get("network"), members=len(nodes), ts=now())
+    c.execute("UPDATE devices SET data=? WHERE id=?", (json.dumps(data, ensure_ascii=False), net))
+    gw = c.execute("""SELECT id FROM devices WHERE profile_id=? AND status='confirmed' AND type IN ('router', 'firewall', 'modem')
+                      ORDER BY type='router' DESC, id LIMIT 1""", (pid,)).fetchone()
+    links = 0
+    if gw and set_auto_uplink(c, pid, net, gw["id"], "vpn", source=src):
+        links += 1
+    by_key = {x["k"]: x["id"] for x in c.execute("""SELECT id, json_extract(data,'$.overlay.key') AS k FROM devices WHERE profile_id=?
+                                                    AND json_extract(data,'$.overlay.integration')=?""", (pid, row["id"]))}
+    names = {}
+    for x in c.execute("SELECT id, name, hostname FROM devices WHERE profile_id=? AND status<>'ignored' AND json_extract(data,'$.overlay') IS NULL"
+                       " AND type<>'vpn'", (pid,)):
+        for n_ in (x["hostname"], x["name"]):
+            if n_:
+                names.setdefault(n_.lower().split(".")[0], x["id"])
+    new = matched = 0
+    warn = []
+    for n in nodes:
+        did = by_key.get(n["key"])
+        own = False
+        if not did and n["hostname"] and n["hostname"].lower() in names:
+            did = names[n["hostname"].lower()]  # bekannter Rechner: VPN-Adresse ergänzen
+        if not did:
+            did = inventory.save_device(c, pid, dict(name=n["hostname"] or n["name"], type=n["type"], mac="", ips=[],
+                                                     status="discovered" if opts.get("confirm") == "no" else "confirmed"))
+            new += 1
+            own = True
+            if not first:
+                runner.event(c, pid, "new_device", did, name=n["name"], ip=(n["ips"] or [""])[0], mac="", label=f"{label} {n['os']}".strip(), source=src)
+        x = c.execute("SELECT data FROM devices WHERE id=?", (did,)).fetchone()
+        xd = json.loads(x["data"] or "{}")
+        own = own or (xd.get("overlay") or {}).get("own", False)
+        matched += 0 if own else 1
+        xd["overlay"] = dict(integration=row["id"], kind=src, key=n["key"], name=n["name"], ips=n["ips"], os=n["os"], version=n["version"],
+                             online=n["online"], last_seen=n["last_seen"], direct=n["direct"], relay=n["relay"], endpoint=n["endpoint"],
+                             key_expiry=n["key_expiry"], update=n["update"], user=n["user"], tags=n["tags"], own=own, ts=now())
+        c.execute("UPDATE devices SET data=? WHERE id=?", (json.dumps(xd, ensure_ascii=False), did))
+        have = {a["address"] for a in c.execute("SELECT address FROM ip_addresses WHERE device_id=?", (did,))}
+        nic = inventory.nic_of(c, did)
+        for ip in n["ips"]:
+            if ip not in have and ":" not in ip:  # IPv4 des VPN (IPv6 des Tailnets würde die Listen nur verlängern)
+                c.execute("INSERT INTO ip_addresses(profile_id, device_id, interface_id, address, kind, source) VALUES(?,?,?,?,?,?)",
+                          (pid, did, nic["id"], ip, "static", src))
+        if own:
+            if set_auto_uplink(c, pid, did, net, "vpn", source=src):
+                links += 1
+            if n["online"] is not None:
+                runner._set_online(c, did, 1 if n["online"] else 0, now(), src)
+        if n["key_expiry"] and n["key_expiry"] - time.time() < KEY_WARN_DAYS * 86400:
+            warn.append((did, n))
+    known = set(st.get("overlay_warned") or [])
+    for did, n in warn:
+        k = f"{n['key']}:{int(n['key_expiry'])}"
+        if k not in known and not first:
+            days = int((n["key_expiry"] - time.time()) // 86400)
+            runner.event(c, pid, "vpn_key_expiring", did, name=n["name"], days=str(max(days, 0)), service=label, expired=days < 0)
+        known.add(k)
+    st.update(overlay_init=True, overlay_warned=sorted(known)[-500:])
+    c.execute("UPDATE integrations SET state=? WHERE id=?", (json.dumps(st, ensure_ascii=False), row["id"]))
+    return dict(device_id=net, members=len(nodes), new=new, matched=matched, links=links, online=info.get("online", 0),
+                key_warnings=len(warn))
+
+
+def apply_radio(c, row, res):
+    """Zigbee2MQTT / Z-Wave JS: Funkgeräte als Geräte ohne IP (Schlüssel: IEEE-Adresse bzw. Knoten-ID in data.radio), am
+    Elternknoten (Router bzw. Koordinator) mit der Verbindungsart „radio“; der Koordinator hängt am Rechner mit dem
+    MQTT-Broker (falls bekannt). Online-Status aus der Verfügbarkeit. Beim ersten Abruf keine „Neues Gerät“-Meldungen."""
+    pid = row["profile_id"]
+    opts = json.loads(row["options"] or "{}")
+    info, nodes = res.get("info") or {}, res.get("nodes") or []
+    src = "zigbee" if info.get("kind") == "zigbee2mqtt" else "zwave"
+    st = json.loads(row["state"] or "{}")
+    first = not st.get("radio_init")
+    by_key = {r["k"]: r["id"] for r in c.execute("""SELECT id, json_extract(data,'$.radio.key') AS k FROM devices
+                                                    WHERE profile_id=? AND json_extract(data,'$.radio.integration')=?""", (pid, row["id"]))}
+    host = _find_device(c, pid, "", row["host"])
+    dev_of, new, links = {}, 0, 0
+    for n in sorted(nodes, key=lambda x: x["role"] != "coordinator"):
+        did = by_key.get(n["key"])
+        if not did:
+            did = inventory.save_device(c, pid, dict(name=n["name"], type=n["type"], manufacturer=n["vendor"], model=n["model"], mac="",
+                                                     status="discovered" if opts.get("confirm") == "no" else "confirmed", ips=[]))
+            new += 1
+            if not first:
+                runner.event(c, pid, "new_device", did, name=n["name"], ip="", mac="", label=n["description"] or n["model"], source=src)
+        r = c.execute("SELECT data, manufacturer, model FROM devices WHERE id=?", (did,)).fetchone()
+        data = json.loads(r["data"] or "{}")
+        data["radio"] = dict(integration=row["id"], kind=src, key=n["key"], role=n["role"], power=n["power"], lqi=n["lqi"],
+                             parent_lqi=n["parent_lqi"], vendor=n["vendor"], model=n["model"], description=n["description"], ts=now())
+        c.execute("UPDATE devices SET data=?, manufacturer=CASE WHEN manufacturer='' THEN ? ELSE manufacturer END, "
+                  "model=CASE WHEN model='' THEN ? ELSE model END WHERE id=?", (json.dumps(data, ensure_ascii=False), n["vendor"], n["model"], did))
+        dev_of[n["key"]] = did
+    for n in nodes:
+        did = dev_of[n["key"]]
+        parent = dev_of.get(n["parent"]) if n.get("parent") else (host if n["role"] == "coordinator" else None)
+        if parent and parent != did and set_auto_uplink(c, pid, did, parent, "virtual" if n["role"] == "coordinator" else "radio", source=src):
+            links += 1
+        if n.get("online") is not None:
+            runner._set_online(c, did, 1 if n["online"] else 0, now(), src)
+    st["radio_init"] = True
+    c.execute("UPDATE integrations SET state=? WHERE id=?", (json.dumps(st, ensure_ascii=False), row["id"]))
+    return dict(devices=len(nodes), new=new, links=links, online=info.get("online", 0), mapped=bool(info.get("mapped")))
+
+
+def apply_nas(c, row, res):
+    """NAS (Synology, TrueNAS, Unraid): eigenes Gerät, Kurzfassung am Gerät (data.nas), neue Probleme einmal melden
+    (Ereignis nas_problem; erneut erst, wenn das Problem verschwunden und wiedergekommen ist)."""
+    pid, info = row["profile_id"], res.get("info") or {}
+    vendor = {"synology": "Synology", "truenas": "iXsystems", "unraid": "Lime Technology"}.get(info.get("kind"), "")
+    did = _own_device(c, row, info.get("hostname") or row["name"], info.get("model", ""), "", "nas", vendor)
+    d = c.execute("SELECT name, data FROM devices WHERE id=?", (did,)).fetchone()
+    data = json.loads(d["data"] or "{}")
+    probs = res.get("problems") or []
+    data["nas"] = dict(integration=row["id"], kind=info.get("kind"), version=info.get("version"), volumes=res.get("volumes") or [],
+                       disks=len(res.get("disks") or []), problems=probs, ts=now())
+    c.execute("UPDATE devices SET data=? WHERE id=?", (json.dumps(data, ensure_ascii=False), did))
+    st = json.loads(row["state"] or "{}")
+    known = set(st.get("nas_known") or [])
+    first = "nas_known" not in st
+    for p in probs:
+        if p["key"] not in known and not first:
+            runner.event(c, pid, "nas_problem", did, name=d["name"], text=p["text"], level=p["level"])
+    st["nas_known"] = [p["key"] for p in probs]
+    c.execute("UPDATE integrations SET state=? WHERE id=?", (json.dumps(st, ensure_ascii=False), row["id"]))
+    return dict(device_id=did, volumes=len(res.get("volumes") or []), disks=len(res.get("disks") or []), problems=len(probs))
+
+
 def apply_shelly(c, row, res):
     """Shelly/Tasmota: Geräte zuordnen (MAC, IP) oder neu in den Posteingang, Messwerte, Firmware, Online-Status."""
     from . import health
@@ -1016,4 +1199,4 @@ def apply_devolo(c, row, res):
 
 APPLY = {"fritzbox": apply_fritz, "snmp": apply_snmp, "asuswrt": apply_asus, "proxmox": apply_proxmox, "homeassistant": apply_ha,
          "omada": apply_controller, "unifi": apply_controller, "mikrotik": apply_mikrotik, "opnsense": apply_mikrotik, "openwrt": apply_mikrotik, "docker": apply_docker,
-         "shelly": apply_shelly, "dnsfilter": apply_dnsfilter, "devolo": apply_devolo, "dhcpleases": apply_leases}
+         "shelly": apply_shelly, "dnsfilter": apply_dnsfilter, "devolo": apply_devolo, "dhcpleases": apply_leases, "nas": apply_nas, "radio": apply_radio, "overlay": apply_overlay, "ntopng": apply_ntopng}

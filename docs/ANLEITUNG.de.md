@@ -612,6 +612,83 @@ díktyo liest Schnittstellen (Status, Adressen, Traffic), Clients aus DHCP-Lease
   (*DHCP-Leases übernehmen → nein – nur Namen*). Pi-hole v5 liefert keine Leases über die API – dafür die Integration
   *DHCP-Leases* per SSH nutzen.
 
+### ntopng (Verkehr je Gerät, Alarme)
+
+*+ ntopng*: Adresse und Port (Standard 3000) der ntopng-Weboberfläche, dazu ein **API-Token** (ntopng ab Version 5:
+Benutzer → *API-Token*; Benutzer leer lassen) oder Benutzer und Passwort eines Kontos mit Leserechten. Schnittstelle leer =
+alle. Nur lesend.
+
+- díktyo liest die aktiven Hosts mit Datenmenge, Flows und **Alarmen** und rechnet aus den Byte-Zählern zweier Abfragen
+  die **Live-Rate je Richtung** aus. Sie erscheint wie die Raten der Router-Integrationen im **Durchsatz der Topologie**, im
+  Gerätedialog und unter *Gerade aktiv* in der Übersicht – auch für Geräte, deren Router keine Raten je Gerät liefert
+  (z. B. FRITZ!Box).
+- Zugeordnet wird über die MAC-Adresse (ntopng sieht sie nur im eigenen Netzsegment), sonst über die IP. Gezählt werden
+  nur Hosts im eigenen Netz; ntopng legt keine Geräte an.
+- Die Karte zeigt die **Top-Talker** (Datenmenge seit dem Start von ntopng, aktuelle Rate, Flows, Alarme). Geräte mit
+  aktiven Alarmen stehen in der Übersicht unter *Braucht Aufmerksamkeit*.
+
+### VPN-Netze (Tailscale, Headscale, ZeroTier)
+
+*+ VPN-Netz*, Quelle wählen. díktyo liest die **Teilnehmer** mit VPN-Adressen, System, Version, ob sie online sind, ob sie
+**direkt oder über ein Relay** verbunden sind und wann ihr **Schlüssel abläuft**. Nur lesend.
+
+- **Tailscale (API):** Admin-Konsole → *Settings → Keys* → *API access token*; Tailnet „-“ lassen, Adresse leer.
+- **Headscale (API):** Adresse des Servers und einen API-Schlüssel (`headscale apikeys create`).
+- **tailscale status per SSH:** führt `tailscale status --json` auf einem Rechner aus (z. B. dem Proxmox-Host; Passwort,
+  Schlüssel von díktyo oder eigener Schlüssel). Nur so sieht díktyo, ob ein Teilnehmer **direkt** oder über ein
+  **DERP-Relay** verbunden ist – aus Sicht dieses Rechners. Geht für Tailscale und Headscale.
+- **ZeroTier:** auf my.zerotier.com unter *Account → API Access Tokens* ein Token, dazu die Netz-ID. Für „direkt oder
+  Relay“ optional die lokale API eines ZeroTier-Knotens: Adresse, Port 9993 und Token aus `authtoken.secret` (der Knoten
+  muss Zugriffe von díktyo mit `allowManagementFrom` erlauben).
+- **Zuordnung:** Teilnehmer, die díktyo schon kennt (gleicher Hostname), bekommen nur ihre VPN-Adresse dazu; ihre
+  Verbindung und ihr Online-Status bleiben, wie das Heimnetz sie zeigt. Unbekannte Teilnehmer (z. B. Handys unterwegs,
+  ein Rechner im Ferienhaus) erscheinen als eigene Geräte am Gerät **„<Dienst>-Netz“** (Typ VPN-Netz), das am Router
+  hängt; neue Verbindungsart **VPN** (orange gestrichelt). VPN-Adressen stehen in Listen hinter den Adressen im Heimnetz.
+- **Schlüssel:** Läuft der Schlüssel eines Teilnehmers in 14 Tagen ab (oder ist abgelaufen), steht das in der Übersicht;
+  einmal je Ablaufdatum kommt die Benachrichtigung *VPN: Schlüssel eines Teilnehmers läuft ab*.
+
+### Zigbee2MQTT / Z-Wave JS (Funknetze über MQTT)
+
+*+ Zigbee2MQTT / Z-Wave JS*: díktyo liest über den MQTT-Broker (z. B. Mosquitto in Home Assistant – dann die IP von Home
+Assistant und Port 1883) die Funkgeräte und legt sie als Geräte **ohne IP-Adresse** an (erkannt an der IEEE-Adresse bzw.
+der Knotennummer). Nur lesend.
+
+- **Zigbee2MQTT:** MQTT-Benutzer eintragen; das Basisthema leer lassen, wenn es „zigbee2mqtt“ heißt. díktyo liest
+  `bridge/devices` (Hersteller, Modell, Rolle Koordinator/Router/Endgerät, Stromversorgung) und – wenn in Zigbee2MQTT
+  *Verfügbarkeit* eingeschaltet ist – ob ein Gerät erreichbar ist. Die **Netzkarte** (Einstellung, Standard alle 6 Stunden)
+  zeigt, an welchem Router ein Gerät hängt, und die **Verbindungsqualität (LQI)**; sie belastet das Funknetz kurz und dauert
+  bis zu einer Minute. Ohne Netzkarte hängen alle Geräte direkt am Koordinator.
+- **Z-Wave JS UI:** in Z-Wave JS UI unter *Einstellungen → MQTT* das Gateway einschalten; Präfix (Standard „zwave“) als
+  Basisthema und den Gateway-Namen (Standard „zwave-js-ui“) eintragen. Status je Knoten (lebendig, schlafend, tot).
+- **Topologie:** neue Verbindungsart **Funk** (violett gepunktet). Der Koordinator hängt am Rechner mit dem MQTT-Broker,
+  Router und Endgeräte an ihrem Elternknoten; ab 4 Geräten an einem Knoten fasst díktyo sie zur Box „Funkgeräte“ zusammen.
+  Statt der IP steht die LQI am Gerät.
+- **Karte:** Zahl der Geräte und Router, nicht erreichbare Geräte und die Verbindungsqualität, schwächste zuerst (LQI unter
+  50 schwach, unter 100 mäßig).
+- Funkgeräte kommen standardmäßig gleich in die Geräteliste (einstellbar: Posteingang); beim ersten Abruf ohne Meldung,
+  danach meldet ein neues Funkgerät *Neues Gerät*. Offline-Meldungen und Regeln (z. B. „Wassersensor offline → …“) gelten
+  wie für andere Geräte.
+
+### NAS (Synology, TrueNAS, Unraid)
+
+*+ NAS*, System wählen, Adresse eintragen. díktyo liest nur – Modell, Version, Laufzeit, CPU/RAM, **Volumes bzw. Pools**
+mit Zustand und Belegung, **Laufwerke** mit Temperatur und Zustand (bei Synology auch SMART), Dienste bzw. Container und
+die Warnungen des NAS.
+
+- **Synology DSM:** eigenen Benutzer „diktyo“ anlegen, Mitglied der Gruppe *administrators* (sonst gibt DSM keine
+  Speicherdaten heraus), **ohne** Zwei-Faktor-Anmeldung; unter *Anwendungen* alles verweigern. Port 5001 (HTTPS) bzw. 5000.
+  díktyo meldet sich nach jeder Abfrage wieder ab. Ein DSM-Update erscheint als Firmware-Hinweis.
+- **TrueNAS (SCALE/CORE):** rechts oben Benutzer → *API Keys* → Schlüssel erzeugen und als Passwort eintragen. Genutzt
+  wird die REST-Schnittstelle (seit TrueNAS 25.04 als veraltet markiert, noch vorhanden); gemeldet werden auch die
+  kritischen und Warn-Meldungen von TrueNAS selbst (ohne die quittierten).
+- **Unraid (ab 7.2):** Einstellungen → Management Access → API-Schlüssel (Rolle *viewer* genügt) als Passwort eintragen.
+  Ältere Versionen brauchen das Plugin „Unraid Connect“.
+- **QNAP:** vorerst über die SNMP-Integration (SNMP in QTS einschalten).
+- **Probleme** – Volume/Pool nicht in Ordnung, Laufwerk mit Fehler, Laufwerk ab 55 °C, Volume ab 90 % belegt, Warnungen
+  des NAS – stehen auf der Karte und in der Übersicht unter *Braucht Aufmerksamkeit*. Neue Probleme kommen einmal als
+  Benachrichtigung *NAS: Volume, Laufwerk oder Warnung* (beim ersten Abruf gilt der Bestand als bekannt).
+- Prometheus: `diktyo_nas_volume_used_ratio`, `diktyo_nas_volume_healthy`, `diktyo_nas_problems`.
+
 ### DHCP-Leases (dnsmasq, ISC, Kea)
 
 Liest die vergebenen Adressen direkt beim DHCP-Server – für Netze, in denen díktyo selbst nicht hängt (dort sieht die
@@ -882,6 +959,8 @@ kommt. Die Testnachricht hat `"test": true` und keine Ereignisse.
 | Neues Gerät, Quarantäne | wenn der Scan oder eine Integration ein unbekanntes Gerät findet |
 | Firmware-Update | wenn eine Integration ein Update meldet |
 | Zurückschalten / Zeitplan fehlgeschlagen | bei Schaltaktionen |
+| VPN: Schlüssel eines Teilnehmers läuft ab | Tailscale/Headscale: der Schlüssel eines Geräts läuft in höchstens 14 Tagen ab |
+| NAS: Volume, Laufwerk oder Warnung | ein neues Problem eines NAS (Synology, TrueNAS, Unraid): Volume beschädigt oder fast voll, Laufwerk mit Fehler oder heiß, Warnung des NAS |
 | Regel ausgelöst | eine Regel hat eine Aktion ausgeführt (mit Ergebnis), z. B. PoE neu gestartet, weil die Kamera offline war |
 | Internet langsam | Speedtest unter der Hälfte der Leitung (laut FRITZ!Box) |
 | Konfigurations-Backup fehlgeschlagen | beim automatischen Backup |

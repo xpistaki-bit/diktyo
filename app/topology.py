@@ -11,7 +11,7 @@ from . import inventory, topogroups
 COLW, ROWH = 280, 64           # Abstand der Spalten und Zeilen (Einheiten der Zeichnung)
 NODE_W, NODE_H = 220, 48
 INET_GAP = 110                 # zusätzlicher Platz für die Traffic-Anzeige an der Internet-Leitung
-COLLAPSE = ("wlan", "virtual")  # Verbindungsarten, die zusammengefasst werden (Schwellwerte in topogroups.DEFAULTS)
+COLLAPSE = ("wlan", "virtual", "radio", "vpn")  # Verbindungsarten, die zusammengefasst werden (Schwellwerte in topogroups.DEFAULTS)
 GRID_MIN, GRID_MIN_ROWS, GRID_GAP = 8, 6, 40  # ab so vielen Endgeräten an einem Gerät: Raster mit mindestens so vielen Zeilen je Spalte
 ROOT_ORDER = ("modem", "router", "firewall", "switch", "mesh", "ap", "hypervisor", "server", "nas")
 
@@ -106,17 +106,20 @@ def build(c, pid, expanded=(), status="confirmed", traffic=False, filt=None):
     loose = [d for d in roots if d not in linked]
     expanded = {str(x) for x in expanded}
     gs = topogroups.settings(c, pid)
-    limit = {"wlan": gs["min_wlan"], "virtual": gs["min_virtual"]}
+    limit = {"wlan": gs["min_wlan"], "virtual": gs["min_virtual"], "radio": gs["min_wlan"], "vpn": gs["min_wlan"]}
     attr = topogroups.keys(c, pid, devs, gs["group_by"]) if gs["group_by"] != "medium" else {}
 
     nodes, edges = [], []
     row = [0]
+    import json as _json
+    radio = {r["id"]: (_json.loads(r["data"] or "{}").get("radio") or {}) for r in c.execute(
+        "SELECT id, data FROM devices WHERE profile_id=? AND json_extract(data,'$.radio') IS NOT NULL", (pid,))}
 
     def node_of(d, depth):
         return dict(id=f"d{d['id']}", device_id=d["id"], kind="device", name=d["name"], type=d["type"], ip=(d["ips"] or [{}])[0].get("address", ""),
                     mac=d["mac"], online=d["online"], last_seen=d["last_seen"], model=" ".join(x for x in (d["manufacturer"], d["model"]) if x),
                     ports_total=d["ports_total"], ports_used=d["ports_used"], location=d["location"], depth=depth, fw_update=d.get("fw_update", False),
-                    context=d["id"] in context, hostname=d.get("hostname") or "")
+                    context=d["id"] in context, hostname=d.get("hostname") or "", lqi=(radio.get(d["id"]) or {}).get("lqi"))
 
     def place(d, depth):
         n = node_of(d, depth)
@@ -345,7 +348,7 @@ def _root_at_gateway(devs, gw):
     path, seen = [gw], {gw}
     while True:
         u = devs[path[-1]].get("uplink")
-        if not u or u["device_id"] not in devs or u["device_id"] in seen or u.get("medium") in ("wlan", "mesh", "virtual"):
+        if not u or u["device_id"] not in devs or u["device_id"] in seen or u.get("medium") in ("wlan", "mesh", "virtual", "radio", "vpn"):
             break
         path.append(u["device_id"])
         seen.add(u["device_id"])

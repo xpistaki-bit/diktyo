@@ -128,8 +128,34 @@ def build(c, pid):
                     security=_security(c, pid),
                     availability=round(sum(avail) / len(avail), 2) if avail else None),
         wan=wan, speed=speed, dns=dns, top_today=top_today, top_now=top_now, offline=offline[:12], firmware=fw_up[:12], broken=broken, line=line_hints[:6], failed=failed[:10], ports=ports, infra=infra[:16],
-        rtt=rtt_keys, addr=_addr(c, pid), checks=_checks(c, pid), netq=_netq(c, pid), recent=[x for x in changes.timeline(c, pid, limit=12) if x["cat"] in ("change", "action", "quarantine")][:8],
+        rtt=rtt_keys, addr=_addr(c, pid), checks=_checks(c, pid), netq=_netq(c, pid), nas=_nas(c, pid), vpn=_vpn(c, pid), ntop=_ntop(c, pid), recent=[x for x in changes.timeline(c, pid, limit=12) if x["cat"] in ("change", "action", "quarantine")][:8],
         summary=changes.summary(c, pid), watch=watch.state(c, pid))
+
+
+def _ntop(c, pid):
+    out = []
+    for r in c.execute("SELECT id, name, data FROM devices WHERE profile_id=? AND json_extract(data,'$.ntop.alerts') > 0", (pid,)):
+        out.append(dict(device_id=r["id"], device=r["name"], alerts=json.loads(r["data"])["ntop"]["alerts"]))
+    return sorted(out, key=lambda x: -x["alerts"])[:5]
+
+
+def _vpn(c, pid):
+    import time as _t
+    out = []
+    for r in c.execute("SELECT id, name, data FROM devices WHERE profile_id=? AND json_extract(data,'$.overlay.key_expiry') IS NOT NULL", (pid,)):
+        o = json.loads(r["data"] or "{}").get("overlay") or {}
+        days = (o["key_expiry"] - _t.time()) / 86400
+        if days < 14:
+            out.append(dict(device_id=r["id"], device=r["name"], days=int(days) if days >= 0 else -1, kind=o.get("kind")))
+    return sorted(out, key=lambda x: x["days"])[:6]
+
+
+def _nas(c, pid):
+    out = []
+    for r in c.execute("SELECT id, name, data FROM devices WHERE profile_id=? AND json_extract(data,'$.nas') IS NOT NULL", (pid,)):
+        for p in (json.loads(r["data"] or "{}").get("nas") or {}).get("problems") or []:
+            out.append(dict(device_id=r["id"], device=r["name"], level=p["level"], text=p["text"]))
+    return out[:8]
 
 
 def _netq(c, pid):

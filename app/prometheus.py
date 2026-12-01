@@ -107,6 +107,16 @@ def render(c, pid):
     o.add("diktyo_inbox_devices", "Gefundene, noch nicht übernommene Geräte (Posteingang)", "gauge", sum(1 for d in devs if d["status"] == "discovered"))
     lat = _latest(c, pid)
     from . import checks, netquality
+    for r in c.execute("SELECT id, name, data FROM devices WHERE profile_id=? AND json_extract(data,'$.nas') IS NOT NULL", (pid,)):
+        nd = json.loads(r["data"] or "{}").get("nas") or {}
+        for v in nd.get("volumes") or []:
+            if v.get("total"):
+                o.add("diktyo_nas_volume_used_ratio", "Belegung eines NAS-Volumes/Pools (0–1)", "gauge", round(v["used"] / v["total"], 4),
+                      id=str(r["id"]), device=r["name"], volume=v["name"])
+            o.add("diktyo_nas_volume_healthy", "NAS-Volume/Pool in Ordnung (1) oder nicht (0)", "gauge", 1 if v.get("healthy") else 0,
+                  id=str(r["id"]), device=r["name"], volume=v["name"])
+        o.add("diktyo_nas_problems", "Offene Probleme des NAS (Volumes, Laufwerke, Warnungen)", "gauge", len(nd.get("problems") or []),
+              id=str(r["id"]), device=r["name"])
     for tq in netquality.settings(c, pid)["targets"]:
         ql = dict(target=tq["label"], host=tq["host"])
         if f"q:{tq['host']}:rtt" in lat:

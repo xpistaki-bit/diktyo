@@ -104,6 +104,33 @@ DRIVER_STEPS.openwrt = [
   "Welcher LAN-Port zu welchem Gerät führt, verrät OpenWrt nicht – das ergänzen ein Switch per SNMP oder die Topologie von Hand. WLAN-Geräte werden dem Router zugeordnet.",
   "Das Konfigurations-Backup entspricht „Sicherung herunterladen“ in LuCI und lässt sich dort wieder einspielen.",
 ];
+DRIVER_HELP.ntopng = 'díktyo liest nur: aktive Hosts mit Datenmenge, Durchsatz, Flows und Alarmen. Der Verkehr je Gerät erscheint in Topologie, Gerätedialog und „Gerade aktiv“.';
+DRIVER_STEPS.ntopng = [
+  'In ntopng (ab Version 5) unter Benutzer → <i>API-Token</i> ein Token erzeugen und als Passwort eintragen (Benutzer leer lassen) – oder Benutzer und Passwort eines Kontos mit Leserechten.',
+  'Schnittstelle leer lassen, um alle zu lesen, oder die Nummer (ifid) eintragen. Gezählt werden nur Hosts im eigenen Netz; die Zuordnung zu Geräten geht über die MAC-Adresse (sieht ntopng nur im selben Netzsegment), sonst über die IP.',
+];
+DRIVER_HELP.overlay = 'díktyo liest nur: Teilnehmer des VPN-Netzes mit Adressen, System, online, direkt oder über Relay, Ablauf des Schlüssels. Bekannte Rechner bekommen ihre VPN-Adresse dazu.';
+DRIVER_STEPS.overlay = [
+  '<b>Tailscale:</b> in der Admin-Konsole unter Settings → Keys einen <i>API access token</i> erzeugen und eintragen; Tailnet „-“ lassen. Adresse leer.',
+  '<b>Headscale:</b> Adresse des Servers und einen API-Schlüssel (<span class="mono">headscale apikeys create</span>) eintragen.',
+  '<b>tailscale status per SSH:</b> zeigt aus Sicht eines Rechners (z. B. des Proxmox-Hosts), ob ein Teilnehmer direkt oder über ein DERP-Relay verbunden ist – geht für Tailscale und Headscale. Benutzer braucht nur Leserechte.',
+  '<b>ZeroTier:</b> auf my.zerotier.com unter Account → API Access Tokens ein Token erzeugen, als Passwort eintragen, dazu die Netz-ID. Für „direkt/Relay“ optional die lokale API eines Knotens: Adresse, Port 9993 und das Token aus <span class="mono">authtoken.secret</span> (der Knoten muss mit <span class="mono">allowManagementFrom</span> Zugriffe von díktyo erlauben).',
+  'Teilnehmer, die díktyo schon kennt (gleicher Hostname), bekommen nur ihre VPN-Adresse dazu. Unbekannte (z. B. Handys unterwegs) erscheinen als eigene Geräte am VPN-Netz.',
+];
+DRIVER_HELP.radio = 'díktyo liest nur: Funkgeräte mit Hersteller, Modell, Rolle, Verbindungsqualität (LQI) und Erreichbarkeit; sie hängen in der Topologie als eigene Gruppe am Koordinator bzw. an ihrem Router.';
+DRIVER_STEPS.radio = [
+  '<b>Zigbee2MQTT:</b> Adresse des MQTT-Brokers (z. B. Mosquitto in Home Assistant – dann die IP von Home Assistant, Port 1883) und einen MQTT-Benutzer eintragen. Basisthema leer lassen, wenn es in Zigbee2MQTT „zigbee2mqtt“ heißt.',
+  'Erreichbarkeit gibt es, wenn in Zigbee2MQTT unter Einstellungen → Verfügbarkeit („availability“) eingeschaltet ist. Die <b>Netzkarte</b> zeigt, welches Gerät an welchem Router hängt, und die LQI je Verbindung; sie belastet das Funknetz kurz und dauert bis zu einer Minute, daher höchstens alle 6 Stunden.',
+  '<b>Z-Wave JS UI:</b> in Z-Wave JS UI unter Einstellungen → MQTT das Gateway einschalten; Präfix (Standard „zwave“) als Basisthema und den Namen des Gateways (Standard „zwave-js-ui“) eintragen.',
+  'Funkgeräte haben keine IP-Adresse; díktyo erkennt sie an der IEEE-Adresse bzw. Knotennummer und legt sie beim ersten Abruf ohne Meldung an.',
+];
+DRIVER_HELP.nas = 'díktyo liest nur: Modell, Version, Auslastung, Volumes/Pools, Laufwerke mit Temperatur und Zustand, Dienste/Container und Warnungen. Probleme werden einmal gemeldet.';
+DRIVER_STEPS.nas = [
+  '<b>Synology:</b> unter Systemsteuerung → Benutzer einen eigenen Benutzer „diktyo“ anlegen, Mitglied der Gruppe <i>administrators</i> (sonst liefert DSM keine Speicherdaten), <b>ohne</b> Zwei-Faktor-Anmeldung; bei „Anwendungen“ alles verweigern. Port 5001 (HTTPS) bzw. 5000 (HTTP).',
+  '<b>TrueNAS:</b> rechts oben Benutzer → <i>API Keys</i> → Schlüssel erzeugen und als Passwort eintragen. Seit TrueNAS 25.04 gilt die genutzte REST-Schnittstelle als veraltet, sie ist aber noch vorhanden.',
+  '<b>Unraid (ab 7.2):</b> Einstellungen → Management Access → API-Schlüssel erzeugen (Rolle <i>viewer</i> genügt) und als Passwort eintragen. Ältere Versionen brauchen das Plugin „Unraid Connect“.',
+  'QNAP lässt sich bis auf Weiteres über die SNMP-Integration einbinden (SNMP in QTS einschalten).',
+];
 DRIVER_HELP.dhcpleases = 'díktyo liest nur die vergebenen Adressen des DHCP-Servers: neue Geräte landen im Posteingang, IPs und Hostnamen bekannter Geräte bleiben aktuell.';
 DRIVER_STEPS.dhcpleases = [
   'Für Netze, in denen díktyo nicht selbst hängt (dort sieht die passive DHCP-Erkennung nichts), oder wenn der Router keine eigene Integration hat. Pi-hole v6 und AdGuard Home liefern ihre Leases schon über die Pi-hole/AdGuard-Integration.',
@@ -243,7 +270,7 @@ async function tabIntegrations(ctx) {
         ${i.can_backup ? `<p class="small cfgline"><b>${t('Konfiguration')}:</b> ${i.cfg_ok ? t('zuletzt gesichert {d}', { d: h(ago(i.cfg_ok)) }) : t('noch nicht gesichert')}
           ${i.cfg_result?.status === 'error' ? ` · <span class="${i.cfg_result.second_factor ? 'warnc' : 'errtxt'}">${h(t(i.cfg_result.message))}</span>` : i.cfg_result?.status === 'unchanged' ? ` · <span class="muted">${t('unverändert')}</span>` : ''}
           ${ctx.canEdit ? `<button class="sm" data-cfg>${t('Konfiguration sichern')}</button>` : ''}</p>` : ''}
-        ${i.driver === 'fritzbox' ? fritzCard(i) : i.driver === 'snmp' ? snmpCard(i) : i.driver === 'asuswrt' ? asusCard(i) : i.driver === 'proxmox' ? pveCard(i) : ['omada', 'unifi'].includes(i.driver) ? ctrlCard(i) : ['mikrotik', 'opnsense', 'openwrt'].includes(i.driver) ? mtCard(i) : i.driver === 'docker' ? dockerCard(i) : i.driver === 'shelly' ? shellyCard(i) : i.driver === 'dnsfilter' ? dnsCard(i) : i.driver === 'devolo' ? devoloCard(i) : i.driver === 'dhcpleases' ? leaseCard(i) : haCard(i)}
+        ${i.driver === 'fritzbox' ? fritzCard(i) : i.driver === 'snmp' ? snmpCard(i) : i.driver === 'asuswrt' ? asusCard(i) : i.driver === 'proxmox' ? pveCard(i) : ['omada', 'unifi'].includes(i.driver) ? ctrlCard(i) : ['mikrotik', 'opnsense', 'openwrt'].includes(i.driver) ? mtCard(i) : i.driver === 'docker' ? dockerCard(i) : i.driver === 'shelly' ? shellyCard(i) : i.driver === 'dnsfilter' ? dnsCard(i) : i.driver === 'devolo' ? devoloCard(i) : i.driver === 'dhcpleases' ? leaseCard(i) : i.driver === 'nas' ? nasCard(i) : i.driver === 'radio' ? radioCard(i) : i.driver === 'overlay' ? vpnCard(i) : i.driver === 'ntopng' ? ntopCard(i) : haCard(i)}
       </div>`).join('') || `<div class="panel empty-box">${t('Noch keine Integration. Füge deine FRITZ!Box hinzu – das geht auch ohne Passwort.')}</div>`}</div>
     <h2>${t('Letzte Ereignisse')}</h2><div id="events"></div>`;
   api('GET', `${P}/events?limit=15`).then(({ events }) => {
@@ -818,6 +845,66 @@ function pveCard(i) {
       ${r.guests != null ? `<span>${t('VMs und Container')}: <b>${r.running} ${t('laufen')} / ${r.guests}</b></span>` : ''}
       ${(r.nodes || []).map(n => `<span><span class="dot ${n.online ? 'on' : 'off'}"></span> <b>${h(n.name)}</b> <span class="mono small">${h(n.ip)}</span></span>`).join('')}</div>
     ${s.links != null ? `<p class="muted small">${t('Letzte Abfrage: {n} neu im Posteingang, {l} Verbindungen gesetzt.', { n: s.new, l: s.links })}</p>` : ''}`;
+}
+
+function ntopCard(i) {
+  const r = i.result || {}, inf = r.info || {}, hs = r.hosts || [], s = i.summary || {}, rates = r.rates || {};
+  return `<div class="kv"><span>${t('Schnittstellen')}: <b>${h((inf.interfaces || []).join(', ') || '–')}</b></span>
+      <span>${t('aktive Hosts')}: <b>${inf.hosts ?? 0}</b> (${inf.local ?? 0} ${t('lokal')})</span>${s.matched != null ? `<span>${t('zugeordnet')}: <b>${s.matched}</b></span>` : ''}
+      ${inf.alerts ? `<span class="warnc">${t('Alarme')}: <b>${inf.alerts}</b></span>` : ''}</div>
+    ${hs.length ? `<details><summary class="small">${t('Top-Talker (Datenmenge seit Start von ntopng)')}</summary><div class="table-wrap"><table class="compact"><thead><tr><th>${t('Gerät')}</th><th>↓</th><th>↑</th><th>${t('jetzt')}</th><th>Flows</th><th>${t('Alarme')}</th></tr></thead><tbody>
+      ${hs.slice(0, 15).map(x => { const rt = rates[(x.mac || '').toUpperCase()]; return `<tr><td>${h(x.device || x.name || x.ip)} <span class="mono muted small">${h(x.ip)}</span></td>
+        <td class="mono small">${fmtBytes(x.rcvd)}</td><td class="mono small">${fmtBytes(x.sent)}</td><td class="mono small">${rt ? '↓' + fmtBps(rt[0]) + ' ↑' + fmtBps(rt[1]) : '–'}</td>
+        <td class="mono small">${x.flows || 0}</td><td class="mono small ${x.alerts ? 'warnc' : ''}">${x.alerts || 0}</td></tr>`; }).join('')}</tbody></table></div></details>` : ''}`;
+}
+
+function vpnCard(i) {
+  const r = i.result || {}, inf = r.info || {}, ns = r.nodes || [], s = i.summary || {};
+  const name = { tailscale: 'Tailscale', tailscale_ssh: 'Tailscale', headscale: 'Headscale', zerotier: 'ZeroTier' }[inf.kind] || 'VPN';
+  const now = Date.now() / 1000;
+  const exp = x => x.key_expiry ? Math.floor((x.key_expiry - now) / 86400) : null;
+  const path = x => x.direct === true ? `<span class="okc">${t('direkt')}</span>` : x.direct === false ? `<span class="warnc">${t('über Relay')}${x.relay ? ' ' + h(x.relay) : ''}</span>` : '';
+  return `<div class="kv"><span>${h(name)}${inf.network && inf.network !== '-' ? ` <b class="mono">${h(inf.network)}</b>` : ''}</span>
+      <span>${t('Teilnehmer')}: <b>${inf.members ?? ns.length}</b> (${inf.online ?? 0} ${t('online')})</span>
+      ${inf.direct || inf.relayed ? `<span>${t('direkt')}: <b>${inf.direct}</b> · ${t('über Relay')}: <b>${inf.relayed}</b></span>` : ''}
+      ${s.matched ? `<span class="muted">${t('{n} bekannten Geräten zugeordnet', { n: s.matched })}</span>` : ''}</div>
+    ${ns.length ? `<details><summary class="small">${t('Teilnehmer anzeigen')} (${ns.length})</summary><div class="table-wrap"><table class="compact"><thead><tr><th>${t('Name')}</th><th>${t('VPN-Adresse')}</th><th>${t('System')}</th><th>${t('Verbindung')}</th><th>${t('Schlüssel')}</th></tr></thead><tbody>
+      ${ns.slice().sort((a, b) => (b.online === true) - (a.online === true) || a.name.localeCompare(b.name)).map(x => `<tr><td><span class="dot ${x.online ? 'on' : x.online === false ? 'off' : ''}"></span> ${h(x.hostname || x.name)}${x.update ? ` <span class="badge">${t('Update')}</span>` : ''}</td>
+        <td class="mono small">${h((x.ips || []).filter(a => !a.includes(':'))[0] || (x.ips || [])[0] || '')}</td><td class="small">${h([x.os, x.version].filter(Boolean).join(' '))}</td>
+        <td class="small">${path(x)}</td><td class="small">${exp(x) == null ? '' : exp(x) < 0 ? `<span class="errtxt">${t('abgelaufen')}</span>` : `<span class="${exp(x) <= 14 ? 'warnc' : 'muted'}">${t('noch {n} Tage', { n: exp(x) })}</span>`}</td></tr>`).join('')}
+      </tbody></table></div></details>` : ''}`;
+}
+
+function radioCard(i) {
+  const r = i.result || {}, inf = r.info || {}, ns = (r.nodes || []).filter(n => n.role !== 'coordinator'), s = i.summary || {};
+  const role = { router: t('Router'), end: t('Endgerät') };
+  const weak = ns.filter(n => n.lqi != null).sort((a, b) => a.lqi - b.lqi);
+  const off = ns.filter(n => n.online === false);
+  return `<div class="kv"><span>${inf.kind === 'zwavejs' ? 'Z-Wave JS UI' : 'Zigbee2MQTT'} <b>${h(inf.version || '')}</b></span>${inf.coordinator ? `<span>${t('Koordinator')}: <b>${h(inf.coordinator)}</b></span>` : ''}
+      <span>${t('Geräte')}: <b>${ns.length}</b> (${ns.filter(n => n.role === 'router').length} ${t('Router')})</span>
+      ${off.length ? `<span class="warnc">${t('{n} nicht erreichbar', { n: off.length })}</span>` : ''}
+      <span class="muted small">${inf.mapped ? t('mit Netzkarte') : t('ohne Netzkarte (alle am Koordinator)')}</span></div>
+    ${weak.length ? `<details><summary class="small">${t('Verbindungsqualität (schwächste zuerst)')}</summary><div class="table-wrap"><table class="compact"><thead><tr><th>${t('Gerät')}</th><th>${t('Rolle')}</th><th>LQI</th><th></th></tr></thead><tbody>
+      ${weak.slice(0, 40).map(n => `<tr><td>${h(n.name)}</td><td class="small">${role[n.role] || ''}${n.power && /batt/i.test(n.power) ? ' · 🔋' : ''}</td>
+        <td class="mono small ${n.lqi < 50 ? 'errtxt' : n.lqi < 100 ? 'warnc' : ''}">${n.lqi}</td><td class="small">${n.online === false ? `<span class="errtxt">${t('offline')}</span>` : ''}</td></tr>`).join('')}</tbody></table></div>
+      <p class="muted small">${t('LQI 0–255: unter 50 schwach, unter 100 mäßig. Hilft oft: ein Router (Steckdose, Lampe mit Dauerstrom) in der Nähe.')}</p></details>` : ''}
+    ${s.new ? `<p class="small muted">${t('{n} neue Funkgeräte beim letzten Abruf', { n: s.new })}</p>` : ''}`;
+}
+
+function nasCard(i) {
+  const r = i.result || {}, inf = r.info || {}, vols = r.volumes || [], disks = r.disks || [], svc = r.services || [], pr = r.problems || [];
+  const name = { synology: 'Synology', truenas: 'TrueNAS', unraid: 'Unraid' }[inf.kind] || 'NAS';
+  const pct = v => v.total ? Math.round(v.used / v.total * 100) : null;
+  return `<div class="kv"><span>${h(name)} <b>${h(inf.version || '')}</b></span>${inf.model ? `<span>${t('Modell')}: <b>${h(inf.model)}</b></span>` : ''}
+      ${inf.uptime ? `<span>${t('läuft seit')}: <b>${fmtUptime(inf.uptime)}</b></span>` : ''}${inf.cpu != null ? `<span>CPU: <b>${Math.round(inf.cpu)} %</b></span>` : ''}
+      ${inf.mem != null ? `<span>RAM: <b>${Math.round(inf.mem)} %</b></span>` : ''}${inf.temp != null ? `<span>${t('Temperatur')}: <b>${Math.round(inf.temp)} °C</b></span>` : ''}</div>
+    ${pr.length ? `<ul class="small" style="margin:6px 0">${pr.map(x => `<li class="${x.level === 'warning' ? 'warnc' : 'errtxt'}">${h(ts(x.text))}</li>`).join('')}</ul>` : `<p class="okc small" style="margin:6px 0">${t('Keine Probleme gemeldet.')}</p>`}
+    ${vols.map(v => `<div class="small" style="margin:4px 0"><span class="dot ${v.healthy ? 'on' : 'off'}"></span> <b>${h(v.name)}</b> <span class="muted">${h(v.status || '')}</span>
+      ${pct(v) != null ? `<div class="meter" style="margin-top:2px"><i style="width:${pct(v)}%"></i></div><span class="muted">${fmtBytes(v.used)} / ${fmtBytes(v.total)} (${pct(v)} %)</span>` : ''}</div>`).join('')}
+    ${disks.length ? `<details><summary class="small">${t('Laufwerke')} (${disks.length})</summary><div class="table-wrap"><table class="compact"><thead><tr><th>${t('Name')}</th><th>${t('Modell')}</th><th>${t('Größe')}</th><th>°C</th><th>${t('Zustand')}</th></tr></thead><tbody>
+      ${disks.map(d => `<tr><td class="mono small">${h(d.name)}</td><td class="small">${h(d.model || '')}</td><td class="mono small">${d.size ? fmtBytes(d.size) : '–'}</td>
+        <td class="mono small ${d.temp >= 55 ? 'warnc' : ''}">${d.temp != null ? Math.round(d.temp) : '–'}</td><td class="small ${d.healthy ? '' : 'errtxt'}">${h(d.status || (d.healthy ? t('in Ordnung') : ''))}</td></tr>`).join('')}</tbody></table></div></details>` : ''}
+    ${svc.length ? `<details><summary class="small">${t('Dienste und Container')} (${svc.filter(x => x.running).length}/${svc.length})</summary><div class="kv">${svc.slice(0, 60).map(x => `<span><span class="dot ${x.running ? 'on' : 'off'}"></span> ${h(x.name)}</span>`).join('')}</div></details>` : ''}`;
 }
 
 function leaseCard(i) {

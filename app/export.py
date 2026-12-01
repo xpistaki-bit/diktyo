@@ -8,12 +8,13 @@ from . import catalog, inventory, ipam
 from .pdf import Doc
 
 SECTIONS = ("topology", "devices", "ipplan", "vlans", "ports", "cabling", "plans", "wlan", "notes")
-MEDIUM = {"de": {"lan": "LAN", "wlan": "WLAN", "mesh": "Mesh-Backhaul", "powerline": "Powerline", "virtual": "virtuell"},
-          "en": {"lan": "LAN", "wlan": "Wi-Fi", "mesh": "Mesh backhaul", "powerline": "Powerline", "virtual": "virtual"}}
+MEDIUM = {"de": {"lan": "LAN", "wlan": "WLAN", "mesh": "Mesh-Backhaul", "powerline": "Powerline", "virtual": "virtuell", "radio": "Funk", "vpn": "VPN"},
+          "en": {"lan": "LAN", "wlan": "Wi-Fi", "mesh": "Mesh backhaul", "powerline": "Powerline", "virtual": "virtual", "radio": "radio", "vpn": "VPN"}}
 KIND = {"de": {"static": "statisch", "dhcp": "DHCP", "reserved": "reserviert"}, "en": {"static": "static", "dhcp": "DHCP", "reserved": "reserved"}}
 S = {
     "topology": ("Topologie", "Topology"), "loose": ("Ohne Verbindung", "Not connected"),
     "group_wlan": ("{n} WLAN-Geräte", "{n} Wi-Fi devices"), "group_virtual": ("{n} VMs / Container", "{n} VMs / containers"),
+    "group_radio": ("{n} Funkgeräte", "{n} radio devices"), "group_vpn": ("{n} VPN-Teilnehmer", "{n} VPN members"),
     "legend": ("Linien: durchgezogen LAN · gestrichelt WLAN · gepunktet Mesh-Backhaul · fein virtuell",
                "Lines: solid LAN · dashed Wi-Fi · dotted mesh backhaul · fine virtual"),
     "devices": ("Geräteliste", "Device list"), "ipplan": ("IP-Plan", "IP plan"), "vlans": ("VLANs", "VLANs"),
@@ -88,7 +89,7 @@ def group_label(n, lang):
     """Beschriftung einer zusammengefassten Gruppe: WLAN/VMs übersetzt, sonst Name der Gruppe (Standort, Tag, VLAN) mit Anzahl."""
     if n.get("label"):
         return f"{n['label']} ({n['count']})"
-    return tr("group_wlan" if n["medium"] != "virtual" else "group_virtual", lang, n=n["count"])
+    return tr({"virtual": "group_virtual", "radio": "group_radio", "vpn": "group_vpn"}.get(n["medium"], "group_wlan"), lang, n=n["count"])
 
 
 LAYOUT_FILTER = contextvars.ContextVar("LAYOUT_FILTER", default=None)  # (Art, Wert) – Topologie-Filter für den Netzplan-Export

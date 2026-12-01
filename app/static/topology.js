@@ -1,6 +1,6 @@
 'use strict';
 /* Topologie: Gesamtbaum und Detailansicht (Frontplatte mit Ports). Nutzt die Hilfen aus app.js, inventory.js, scan.js, integrations.js. */
-const MSTYLE = { lan: ['#00E5FF', ''], wlan: ['#19F5C8', '7 6'], mesh: ['#2D7BFF', '2 5'], powerline: ['#FFB020', '10 3 2 3'], virtual: ['#7FA6C4', '1 4'] };
+const MSTYLE = { lan: ['#00E5FF', ''], wlan: ['#19F5C8', '7 6'], mesh: ['#2D7BFF', '2 5'], powerline: ['#FFB020', '10 3 2 3'], virtual: ['#7FA6C4', '1 4'], radio: ['#C792EA', '3 3'], vpn: ['#FF9E64', '12 4'] };
 const ICON = {  // 24×24, Linien
   router: 'M3 14h18v6H3zM7 14V9M17 14V9M6 17h.01M10 17h.01M5 6a6 6 0 0 1 4-3M19 6a6 6 0 0 0-4-3',
   modem: 'M3 14h18v6H3zM6 17h.01M10 17h.01M12 14V6',
@@ -40,6 +40,7 @@ const ICON = {  // 24×24, Linien
   sensor: 'M12 21a3 3 0 1 1 0-.01M8.5 14.5a5 5 0 0 1 7 0M5.5 11.5a9 9 0 0 1 13 0',
   voip: 'M5 4h4l2 5-3 2a11 11 0 0 0 5 5l2-3 5 2v4a2 2 0 0 1-2 2A17 17 0 0 1 3 6a2 2 0 0 1 2-2z',
   wearable: 'M8 7h8v10H8zM9 7l1-4h4l1 4M9 17l1 4h4l1-4',
+  vpn: 'M12 2l8 3v6c0 5-3.5 9-8 11-4.5-2-8-6-8-11V5zM9 12l2 2 4-4',
   other: 'M12 3a9 9 0 1 1 0 18 9 9 0 0 1 0-18zM12 16h.01M10 9a2 2 0 1 1 3 2c-1 .5-1 1-1 2',
   globe: 'M12 2a10 10 0 1 1 0 20 10 10 0 0 1 0-20zM2 12h20M12 2a15 15 0 0 1 0 20M12 2a15 15 0 0 0 0 20M4.5 6.5h15M4.5 17.5h15',
 };
@@ -104,6 +105,7 @@ function panZoom(svg, vp, state, fit) {
 /* ---------------------------------------------------------------- Gesamtbaum */
 async function tabTopology(ctx) {
   if (ctx.sub) return topoDetail(ctx, +ctx.sub);
+  await meta(ctx.pid);  // Typnamen für Geräte ohne IP (z. B. Funkgeräte, Koordinator)
   const P = `/api/profiles/${ctx.pid}`;
   const exp = tabTopology.expanded[ctx.pid] || (tabTopology.expanded[ctx.pid] = new Set());
   const traffic = () => { try { return localStorage.getItem('dk_topo_traffic') === '1'; } catch { return false; } };
@@ -190,8 +192,8 @@ async function tabTopology(ctx) {
       }
       if (n.kind === 'group') {
         const col = /^#[0-9a-f]{6}$/i.test(n.color || '') ? n.color : (MSTYLE[n.medium] || MSTYLE.lan)[0];
-        const lbl = n.label ? `${n.label.length > 19 ? n.label.slice(0, 18) + '…' : n.label} (${n.count})` : t(n.medium === 'virtual' ? '{n} VMs / Container' : '{n} WLAN-Geräte', { n: n.count });
-        const ic = GROUP_ICON[n.group_kind] ? `<g transform="translate(12,13) scale(${22 / 24})"><path d="${GROUP_ICON[n.group_kind]}" class="ico" style="stroke:${col}"/></g>` : icon(n.medium === 'virtual' ? 'vm' : 'phone', 12, 13);
+        const lbl = n.label ? `${n.label.length > 19 ? n.label.slice(0, 18) + '…' : n.label} (${n.count})` : t(n.medium === 'virtual' ? '{n} VMs / Container' : n.medium === 'radio' ? '{n} Funkgeräte' : n.medium === 'vpn' ? '{n} VPN-Teilnehmer' : '{n} WLAN-Geräte', { n: n.count });
+        const ic = GROUP_ICON[n.group_kind] ? `<g transform="translate(12,13) scale(${22 / 24})"><path d="${GROUP_ICON[n.group_kind]}" class="ico" style="stroke:${col}"/></g>` : icon(n.medium === 'virtual' ? 'vm' : n.medium === 'radio' ? 'sensor' : 'phone', 12, 13);
         return `<g class="tg${hits.has(n.id) ? ' hit' : ''}" data-id="${n.id}" transform="translate(${x},${y})"><rect width="${NW}" height="${NH}" rx="8" class="tg-box" style="stroke:${col}"/>
           ${ic}<text x="44" y="21" class="tn-name">${esc(lbl)}</text>
           <text x="44" y="37" class="tn-sub">${t('{n} online', { n: n.online_count })} · ${t('aufklappen')}</text><text x="${NW - 18}" y="30" class="tg-plus">+</text>
@@ -201,7 +203,7 @@ async function tabTopology(ctx) {
       return `<g class="tn ${statusCls(n.online)}${tabTopology.sel === n.device_id ? ' sel' : ''}${n.context ? ' ctx' : ''}${hits.has(n.id) ? ' hit' : ''}" data-id="${n.id}" data-dev="${n.device_id}" transform="translate(${x},${y})">
         <rect width="${NW}" height="${NH}" rx="8" class="tn-box"/>${icon(n.type, 12, 13)}
         <text x="44" y="21" class="tn-name">${esc(n.name.length > 24 ? n.name.slice(0, 23) + '…' : n.name)}</text>
-        <text x="44" y="37" class="tn-sub">${esc(n.ip || typeName(n.type))}${infra ? ` · ${n.ports_used}/${n.ports_total}` : ''}</text>
+        <text x="44" y="37" class="tn-sub">${esc(n.ip || (n.lqi != null ? `LQI ${n.lqi}` : typeName(n.type)))}${infra ? ` · ${n.ports_used}/${n.ports_total}` : ''}</text>
         <circle cx="${NW - 14}" cy="14" r="5" class="tn-dot"/>
         ${n.fw_update ? `<text x="${NW - 30}" y="18" class="tn-fw"><title>${t('Firmware-Update verfügbar')}</title>⬆</text>` : ''}
         ${(n.expanded_groups || []).length ? `<text x="${NW - 18}" y="40" class="tg-plus small" data-collapse="${n.device_id}">−</text>` : ''}</g>`;

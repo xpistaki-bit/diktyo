@@ -34,6 +34,9 @@ def norm_ip(s):
         raise HTTPException(400, f"Ungültige IP-Adresse: {s}")
 
 
+VPN_SOURCES = ("tailscale", "tailscale_ssh", "headscale", "zerotier")  # VPN-Adressen kommen hinter die Adressen im Heimnetz
+
+
 def ip_key(a):
     try:
         ip = ipaddress.ip_address(a)
@@ -270,8 +273,8 @@ def list_devices(c, pid, status=None):
     for r in c.execute("SELECT i.device_id, i.id FROM interfaces i JOIN devices d ON d.id=i.device_id WHERE d.profile_id=? AND i.role='port'", (pid,)):
         ports.setdefault(r["device_id"], []).append(r["id"])
     ips = {}
-    for r in c.execute("SELECT device_id, address, kind FROM ip_addresses WHERE profile_id=?", (pid,)):
-        ips.setdefault(r["device_id"], []).append(dict(address=r["address"], kind=r["kind"]))
+    for r in c.execute("SELECT device_id, address, kind, source FROM ip_addresses WHERE profile_id=?", (pid,)):
+        ips.setdefault(r["device_id"], []).append(dict(address=r["address"], kind=r["kind"], vpn=r["source"] in VPN_SOURCES))
     uplinks, children, port_peer = _links_by_device(c, pid)
     out = []
     for d in c.execute("SELECT * FROM devices WHERE profile_id=? ORDER BY name COLLATE NOCASE", (pid,)):
@@ -283,7 +286,8 @@ def list_devices(c, pid, status=None):
             id=d["id"], name=d["name"], type=d["type"], model_id=d["model_id"], manufacturer=d["manufacturer"], model=d["model"],
             location_id=d["location_id"], location=locs.get(d["location_id"], ""), status=d["status"], hostname=d["hostname"],
             notes=d["notes"], tags=json.loads(d["tags"] or "[]"), mac=nic["mac"] if nic else "",
-            ips=sorted(ips.get(d["id"], []), key=lambda x: ip_key(x["address"])), uplink=uplinks.get(d["id"]),
+            ips=[{k: v for k, v in x.items() if k != "vpn"} for x in sorted(ips.get(d["id"], []), key=lambda x: (x["vpn"], ip_key(x["address"])))],
+            uplink=uplinks.get(d["id"]),
             ports_total=len(pl), ports_used=sum(1 for i in pl if i in port_peer), children=len(children.get(d["id"], [])),
             updated=d["updated"], online=d["online"], last_seen=d["last_seen"], ident=_ident_short(d["data"]),
             fw_update=bool((json.loads(d["data"] or "{}").get("firmware") or {}).get("update"))))

@@ -11,7 +11,7 @@ in German and English.
 
 [![Topology with live throughput](docs/img/start/en-08-topology.webp)](docs/GETTING-STARTED.md)
 
-> **Status: v0.58 – MVP (M0–M6) complete, phase 2 in progress.** German step-by-step guide:
+> **Status: v0.62 – MVP (M0–M6) complete, phase 2 in progress.** German step-by-step guide:
 > [docs/ANLEITUNG.de.md](docs/ANLEITUNG.de.md). Plan, add-ons and improvements: [docs/ROADMAP.de.md](docs/ROADMAP.de.md).
 
 ## Installation
@@ -445,6 +445,37 @@ top clients only); AdGuard Home uses the web login (blocked per client from the 
 blocker/protection off and on, with automatic switch-back. Only numbers per device are stored, no visited domains.
 If Pi-hole v6 or AdGuard Home is also the DHCP server, its leases bring new devices into the inbox and keep IPs current
 (can be switched off).
+
+## ntopng
+
+The integration "ntopng" reads the active hosts (REST API v2, API token or user/password) with volume, flows and alerts
+and derives the live rate per direction from the byte counters. The rates appear like those of router integrations in the
+topology throughput, the device dialog and "Active now"; the card lists the top talkers, devices with alerts show up on
+the overview. ntopng is used as a data source instead of a flow analysis of díktyo's own.
+
+## VPN networks (Tailscale, Headscale, ZeroTier)
+
+The integration "VPN network" reads the members of a Tailscale tailnet (API), a Headscale server (API), the output of
+`tailscale status --json` on a machine via SSH (direct or via DERP relay from that machine's view), or a ZeroTier network
+(Central API, optionally the local API of a node for direct/relay). Known machines (same host name) get their VPN address
+added; unknown members become devices at a "<service> network" device with the new link type "VPN". Expiring node keys
+show up on the overview and are reported once.
+
+## Zigbee2MQTT / Z-Wave JS
+
+The integration "Zigbee2MQTT / Z-Wave JS" reads the radio devices through the MQTT broker (e.g. Mosquitto in Home
+Assistant): vendor, model, role (coordinator/router/end device), power source and – with availability enabled in
+Zigbee2MQTT – reachability; optionally the Zigbee network map (every 6 hours) for the parent router and the link quality
+(LQI). Devices are added without IP address and appear in the topology with the new link type "radio", grouped under the
+coordinator or their router, with the LQI shown on the node. Z-Wave JS UI via its MQTT gateway API (getNodes).
+
+## NAS (Synology, TrueNAS, Unraid)
+
+The integration "NAS" reads model, version, uptime, CPU/RAM, volumes/pools with state and usage, drives with temperature
+and state, services/containers and the NAS's own alerts – Synology DSM via its Web API (separate user in the
+administrators group, no 2FA), TrueNAS via the REST API with an API key, Unraid 7.2+ via its GraphQL API with an API key.
+Problems (degraded volume, failing or hot drive, volume ≥ 90 % full, NAS alerts) are shown on the card and the overview
+and reported once as a notification; Prometheus metrics for usage and health. QNAP via SNMP for now.
 
 ## DHCP leases (dnsmasq, ISC, Kea)
 

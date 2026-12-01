@@ -1,6 +1,6 @@
 # díktyo – Plan, Erweiterungen und Verbesserungen
 
-Stand: Version 0.58.0 (Dezember 2026). Ideen aus NetworkOptimizer, NetAlertX, homelable, reconYa, netronome,
+Stand: Version 0.62.0 (Dezember 2026). Ideen aus NetworkOptimizer, NetAlertX, homelable, reconYa, netronome,
 ZeroTier und ntop sind in Abschnitt 4 eingeordnet (nur Ideen, kein übernommener Code). Die ausführliche Bedienung steht in [ANLEITUNG.de.md](ANLEITUNG.de.md),
 der technische Aufbau in [architecture.md](architecture.md).
 
@@ -80,6 +80,10 @@ der technische Aufbau in [architecture.md](architecture.md).
 | DHCP-Leases einlesen | Neue Integration *DHCP-Leases*: Lease-Datei per SSH (dnsmasq/OpenWrt, Pi-hole v5, ISC dhcpd inkl. pfSense/OPNsense, Kea-CSV; übliche Pfade automatisch), Kea Control Agent (REST) oder HTTP; Format automatisch; neue Geräte in den Posteingang, IP/Hostname bekannter Geräte aktuell, Online-Status unberührt. Pi-hole v6/AdGuard übernehmen ihre Leases ebenso. Behoben: Integrationsabfragen haben bei bekannten Geräten die Scan-Beobachtungen (Ports, mDNS, UPnP) überschrieben | 0.56 |
 | Regeln | „Wenn Gerät offline bzw. Dienst-Prüfung gestört seit N min, dann Aktion“ (Neustart, PoE, Switch-Port und Steckdose mit automatischem Wiedereinschalten nach 1 min, VM/Container, Aufwecken); einmal je Ausfall, Pause, Tageslimit, nicht bei offline-Uplink oder Massenausfall, Aussperr-Schutz; Protokoll, Benachrichtigung, Liste im Reiter Aktionen und im Gerätedialog, Sicherung | 0.57 |
 | Regeln für neue Geräte | Im Posteingang: Bedingungen Hersteller, Name, MAC-Präfix, Netz, erkannte Art, Betriebssystem (DHCP), zufällige MAC → Art, Standort, Tags, Topologie-Gruppe, übernehmen/ignorieren (ohne Meldung), Quarantäne nie/immer, Wachliste; greift beim ersten Auftauchen vor der Quarantäne, erste passende Regel gilt, Vorschau, nachträglich auf den Posteingang anwendbar, „Regel daraus …“ am Gerät, Sicherung | 0.58 |
+| NAS-Integration | Synology DSM (Web-API), TrueNAS (REST mit API-Schlüssel), Unraid 7.2+ (GraphQL): Modell, Version, Auslastung, Volumes/Pools mit Zustand und Belegung, Laufwerke mit Temperatur/Zustand, Dienste/Container, Warnungen des NAS; Probleme auf Karte und Übersicht, einmal gemeldet; DSM-Update als Firmware-Hinweis; Prometheus | 0.59 |
+| Zigbee2MQTT / Z-Wave JS | Funkgeräte über MQTT (bridge/devices, Verfügbarkeit, LQI; Netzkarte alle 6 h mit Elternrouter; Z-Wave JS UI getNodes) als Geräte ohne IP; neue Verbindungsart „Funk“ in Topologie, Export und Gerätedialog, Gruppe „Funkgeräte“, LQI am Knoten; Online-Status, Meldung neuer Funkgeräte | 0.60 |
+| VPN-Netze | Tailscale (API), Headscale (API), tailscale status per SSH (direkt/DERP-Relay), ZeroTier (Central-API, optional lokale API für direkt/Relay): Teilnehmer mit VPN-Adressen, System, Version, online, Schlüsselablauf; bekannte Rechner bekommen die VPN-Adresse, unbekannte werden Geräte am „VPN-Netz“ (neuer Typ, Verbindungsart VPN); Ablauf in der Übersicht und als Meldung | 0.61 |
+| ntopng | Aktive Hosts (REST v2, API-Token oder Passwort) mit Datenmenge, Flows, Alarmen; Live-Rate je Richtung aus den Byte-Zählern fließt in Topologie-Durchsatz, Gerätedialog und „Gerade aktiv“; Top-Talker auf der Karte, Geräte mit Alarmen in der Übersicht | 0.62 |
 | MikroTik und Sprache | MikroTik über die RouterOS-API (Port 8728/8729, RouterOS 6 und 7) als Standard, REST weiter wählbar, kein SSH-Backup mehr (RouterOS hat eigene Backups); alle Server-Meldungen, Aktionen, Diagnosen und gespeicherten Fehler auf Englisch, wenn Englisch gewählt ist (auch in Benachrichtigungen), Test gegen fehlende Übersetzungen; automatisch erzeugte Gerätenamen auf Englisch | 0.33.1 |
 | Netzplan-Export | Topologie als SVG, PNG (doppelte Auflösung), draw.io (Geräte mit IP/MAC/Typ/Modell/Standort als Eigenschaften) und Poster-PDF A4–A0 mit Schriftfeld, wahlweise auf A4 gekachelt mit Überlappung und Blattnummern; Gruppen aufklappbar; in Topologie und Ausgabe | 0.33 |
 
@@ -113,6 +117,10 @@ der technische Aufbau in [architecture.md](architecture.md).
 | Passive DHCP-Erkennung | Pakete und BPF-Filter gegen nachgebildete Rahmen getestet (Filter identisch mit `tcpdump -dd`); Fingerprint-Tabelle mit verbreiteten Mustern, Trefferquote im echten Netz offen; Rechte im LXC/Docker | Nutzer |
 | DHCP-Leases (SSH, Kea, HTTP; Pi-hole v6/AdGuard-Leases) | Formate gegen Beispieldateien getestet, SSH und Kea nachgebildet; Pfade und Rechte auf echten Servern (OpenWrt, pfSense/OPNsense, Kea) offen | Nutzer/Tester |
 | Regeln (Gerät offline / Dienst gestört → Aktion) | Auslösung, Bremsen und Zurückschalten gegen nachgebildete Switch-Aktionen getestet; im echten Netz offen, ob die Wartezeit von 3 min zu den Ausfällen passt | Nutzer |
+| NAS (Synology, TrueNAS, Unraid) | nach den Schnittstellen-Beschreibungen gegen nachgebildete Antworten getestet; Unraid-GraphQL-Felder je Version tolerant ausgewertet | Nutzer/Tester mit NAS |
+| Zigbee2MQTT / Z-Wave JS UI | Nachrichtenformate nach Doku gegen nachgebildete MQTT-Sitzung getestet; Netzkarten-Auswertung (relationship/LQI) und Z-Wave-Gateway-API am echten System offen | Nutzer (Mosquitto in HA vorhanden) |
+| VPN-Netze (Tailscale, Headscale, ZeroTier) | nach den API-Beschreibungen gegen nachgebildete Antworten getestet; Feldnamen je Version (Headscale node/machine) tolerant | Nutzer/Tester |
+| ntopng | REST-API v2 nach Doku gegen nachgebildete Antworten getestet; Feldnamen (bytes, num_alerts, is_localhost) je Version tolerant | Nutzer/Tester |
 | Internetsperre und Quarantäne über MikroTik (Adressliste, Block-Regel anlegen) und Quarantäne über OPNsense | gegen nachgebildete RouterOS-REST-Antworten getestet; RouterOS-API-Weg (Befehle add/remove) und `place-before` mit echter Regel-ID noch nicht am Gerät | Tester mit MikroTik/OPNsense |
 | FRITZ!Box-Leitungswerte (Kabel: docInfo der Weboberfläche, DSL: WANDSLInterfaceConfig) | Feldnamen nach bekannten Auswertungen der FRITZ!OS-Seiten, gegen nachgebildete Antworten getestet; Richtwerte sind übliche Empfehlungen, nicht die des Netzbetreibers | Nutzer (6591 Cable) |
 | Switch-Aktionen (SNMP-SET) | gegen Test-Agent getestet; Zyxel mit Schreibrechten offen | Tester |
@@ -139,11 +147,8 @@ Einschätzung: Nutzen ★–★★★, Aufwand S/M/L.
 | Idee | Nutzen | Aufwand |
 |---|---|---|
 | pfSense: wartet auf Netgates offizielle REST-API (das Community-Paket „pfrest“ ist im Wartungsmodus und endet nach pfSense 26.10) | ★★ | M |
-| Synology / QNAP / TrueNAS / Unraid: Status, Laufwerke, Dienste | ★★ | M |
-| ZeroTier und Tailscale/Headscale: Teilnehmer als virtuelle Geräte, direkt oder über Relay verbunden, zugewiesene IPs (ZeroTier: lokale API auf Port 9993 mit Token) | ★★ | M |
-| Zigbee2MQTT / Z-Wave JS über MQTT: Funknetz als eigene Gruppe in der Topologie mit Verbindungsqualität (LQI) | ★★ | M |
-| ntopng als Datenquelle (Top-Talker, Alarme je Gerät) statt eigener Flow-Analyse | ★ | M |
-| Erledigt: ~~OPNsense~~ (0.16), ~~Docker~~ (0.16), ~~Shelly/Tasmota~~ (0.22), ~~Aktionen UniFi/Omada~~ (0.22), ~~Pi-hole/AdGuard~~ (0.23), ~~Netgear (SNMP-Profile), devolo Powerline~~ (0.38), ~~VLANs aus MikroTik/OPNsense/UniFi/Omada~~ (0.39), ~~OpenWrt~~ (0.40), ~~ASUS: Aktionen und lesbarer Konfig-Vergleich~~ (0.42) | | |
+| QNAP (eigene Schnittstelle statt SNMP); TrueNAS über JSON-RPC, sobald die REST-API entfällt | ★ | S |
+| Erledigt: ~~OPNsense~~ (0.16), ~~Docker~~ (0.16), ~~Shelly/Tasmota~~ (0.22), ~~Aktionen UniFi/Omada~~ (0.22), ~~Pi-hole/AdGuard~~ (0.23), ~~Netgear (SNMP-Profile), devolo Powerline~~ (0.38), ~~VLANs aus MikroTik/OPNsense/UniFi/Omada~~ (0.39), ~~OpenWrt~~ (0.40), ~~ASUS: Aktionen und lesbarer Konfig-Vergleich~~ (0.42), ~~NAS: Synology, TrueNAS, Unraid~~ (0.59), ~~Zigbee2MQTT / Z-Wave JS über MQTT mit LQI~~ (0.60), ~~Tailscale, Headscale, ZeroTier~~ (0.61), ~~ntopng als Datenquelle~~ (0.62) | | |
 
 ### Wünsche aus dem Test
 
