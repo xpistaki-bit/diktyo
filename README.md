@@ -11,7 +11,7 @@ in German and English.
 
 [![Topology with live throughput](docs/img/start/en-08-topology.webp)](docs/GETTING-STARTED.md)
 
-> **Status: v0.62 – MVP (M0–M6) complete, phase 2 in progress.** German step-by-step guide:
+> **Status: v0.63 – MVP (M0–M6) complete, phase 2 in progress.** German step-by-step guide:
 > [docs/ANLEITUNG.de.md](docs/ANLEITUNG.de.md). Plan, add-ons and improvements: [docs/ROADMAP.de.md](docs/ROADMAP.de.md).
 
 ## Installation
@@ -468,6 +468,14 @@ Assistant): vendor, model, role (coordinator/router/end device), power source an
 Zigbee2MQTT – reachability; optionally the Zigbee network map (every 6 hours) for the parent router and the link quality
 (LQI). Devices are added without IP address and appear in the topology with the new link type "radio", grouped under the
 coordinator or their router, with the LQI shown on the node. Z-Wave JS UI via its MQTT gateway API (getNodes).
+
+## Parallel polling
+
+The background service polls up to six integrations at the same time, so a slow or unreachable one no longer delays the
+others, the online monitoring, rules or quarantine. The same integration is never polled twice at once ("Query now"
+during a running poll gets a clear message). Each card shows how long the last poll took, whether one is running and
+whether it hangs (longer than 3 minutes, Zigbee network map 5 minutes); a hanging poll is flagged as an integration error
+and notified after 15 minutes.
 
 ## NAS (Synology, TrueNAS, Unraid)
 

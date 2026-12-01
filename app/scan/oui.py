@@ -55,8 +55,23 @@ def status():
     return dict(entries=len(_load()), updated=time.strftime("%Y-%m-%d %H:%M", time.localtime(PATH.stat().st_mtime)))
 
 
+_ensure_lock = threading.Lock()
+
+
 def ensure(log=print):
-    """Lädt die Liste, wenn sie fehlt oder älter als 30 Tage ist. Fehler sind nicht fatal."""
+    """Lädt die Liste, wenn sie fehlt oder älter als 30 Tage ist. Fehler sind nicht fatal. Mehrere Integrationen können
+    gleichzeitig fragen – geladen wird nur einmal."""
+    if PATH.exists() and time.time() - PATH.stat().st_mtime < MAX_AGE:
+        return
+    if not _ensure_lock.acquire(blocking=False):
+        return  # lädt gerade schon
+    try:
+        _ensure(log)
+    finally:
+        _ensure_lock.release()
+
+
+def _ensure(log):
     if PATH.exists() and time.time() - PATH.stat().st_mtime < MAX_AGE:
         return
     try:

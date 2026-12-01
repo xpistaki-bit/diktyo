@@ -265,7 +265,7 @@ async function tabIntegrations(ctx) {
           ${i.name !== drv[i.driver]?.name ? `<span class="badge">${h(drv[i.driver]?.name || i.driver)}</span>` : ''}${i.enabled ? '' : `<span class="badge">${t('pausiert')}</span>`}</div>
           <div class="row">${ctx.canEdit ? `<button class="sm" data-poll>${t('Jetzt abfragen')}</button><button class="sm" data-edit>${t('Bearbeiten')}</button><button class="sm danger" data-del>${t('Löschen')}</button>` : ''}</div></div>
         <p class="muted small" style="margin:4px 0 0">${i.last_ok ? t('zuletzt erfolgreich {d}', { d: h(ago(i.last_ok)) }) : t('noch nicht abgefragt')} · ${t('alle {n}', { n: i.interval_s < 60 ? i.interval_s + ' s' : i.interval_s / 60 + ' min' })}
-          ${i.summary?.device_id ? ` · <a href="#" data-dev="${i.summary.device_id}">${t('Gerät öffnen')}</a>` : ''}</p>
+          ${pollState(i)}${i.summary?.device_id ? ` · <a href="#" data-dev="${i.summary.device_id}">${t('Gerät öffnen')}</a>` : ''}</p>
         ${i.last_error ? `<p class="${i.last_ok ? 'warnc' : 'errtxt'} small">${h(ts(i.last_error))}</p>` : ''}
         ${i.can_backup ? `<p class="small cfgline"><b>${t('Konfiguration')}:</b> ${i.cfg_ok ? t('zuletzt gesichert {d}', { d: h(ago(i.cfg_ok)) }) : t('noch nicht gesichert')}
           ${i.cfg_result?.status === 'error' ? ` · <span class="${i.cfg_result.second_factor ? 'warnc' : 'errtxt'}">${h(t(i.cfg_result.message))}</span>` : i.cfg_result?.status === 'unchanged' ? ` · <span class="muted">${t('unverändert')}</span>` : ''}
@@ -293,7 +293,7 @@ async function tabIntegrations(ctx) {
   for (const card of $$('.integ', ctx.el)) {
     const i = r.integrations.find(x => x.id === +card.dataset.id);
     const pb = $('[data-poll]', card);
-    if (pb) pb.onclick = async () => { pb.disabled = true; try { await api('POST', `${P}/integrations/${i.id}/poll`); ctx.reload(); } catch (e) { toast(e.message, true); pb.disabled = false; } };
+    if (pb) pb.onclick = async () => { pb.disabled = true; pb.textContent = t('fragt ab …'); try { await api('POST', `${P}/integrations/${i.id}/poll`); ctx.reload(); } catch (e) { toast(e.message, true); pb.disabled = false; pb.textContent = t('Jetzt abfragen'); } };
     const eb = $('[data-edit]', card); if (eb) eb.onclick = () => integrationDialog(ctx, i, drv[i.driver]);
     const cb = $('[data-cfg]', card);
     if (cb) cb.onclick = async () => {
@@ -889,6 +889,15 @@ function radioCard(i) {
         <td class="mono small ${n.lqi < 50 ? 'errtxt' : n.lqi < 100 ? 'warnc' : ''}">${n.lqi}</td><td class="small">${n.online === false ? `<span class="errtxt">${t('offline')}</span>` : ''}</td></tr>`).join('')}</tbody></table></div>
       <p class="muted small">${t('LQI 0–255: unter 50 schwach, unter 100 mäßig. Hilft oft: ein Router (Steckdose, Lampe mit Dauerstrom) in der Nähe.')}</p></details>` : ''}
     ${s.new ? `<p class="small muted">${t('{n} neue Funkgeräte beim letzten Abruf', { n: s.new })}</p>` : ''}`;
+}
+
+/* Laufende Abfrage, Dauer der letzten, Hänger (Integrationen laufen parallel im Hintergrunddienst) */
+function pollState(i) {
+  const secs = v => v < 60 ? `${v} s` : `${Math.floor(v / 60)} min ${v % 60} s`;
+  if (i.hung) return ` · <span class="errtxt">${t('Abfrage hängt seit {d}', { d: secs(i.polling || 0) })}</span>`;
+  if (i.polling != null && i.polling >= 3) return ` · <span class="${i.polling > i.hang_limit / 2 ? 'warnc' : 'okc'}">${t('fragt gerade ab (seit {d})', { d: secs(i.polling) })}</span>`;
+  if (i.poll_ms != null) return ` · <span class="${i.poll_ms > 30000 ? 'warnc' : ''}" title="${t('Dauer der letzten Abfrage')}">${t('dauerte {d}', { d: i.poll_ms < 1000 ? i.poll_ms + ' ms' : (i.poll_ms / 1000).toLocaleString(LANG === 'en' ? 'en-GB' : 'de-DE', { maximumFractionDigits: 1 }) + ' s' })}</span>`;
+  return '';
 }
 
 function nasCard(i) {

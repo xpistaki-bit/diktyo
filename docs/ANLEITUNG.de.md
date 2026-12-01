@@ -333,6 +333,14 @@ und Rack-Belegung.
 Reiter *Integrationen* → passenden Knopf wählen. Jeder Dialog zeigt oben die Schritte; *Verbindung testen* prüft die
 Angaben, bevor gespeichert wird.
 
+**Abfragen laufen parallel:** Der Hintergrunddienst fragt bis zu sechs Integrationen gleichzeitig ab. Eine langsame oder
+nicht erreichbare Integration hält die anderen, die Online-Überwachung, Regeln und Quarantäne nicht mehr auf. Dieselbe
+Integration wird nie zweimal gleichzeitig abgefragt – drückst du *Jetzt abfragen*, während der Hintergrunddienst sie
+gerade abfragt, sagt díktyo das. Jede Karte zeigt, wie lange die letzte Abfrage **dauerte** (gelb ab 30 s), ob gerade
+eine **läuft** (gelb ab der halben Grenze) und ob sie **hängt**: Läuft eine Abfrage länger als 3 Minuten (Zigbee2MQTT mit
+Netzkarte 5 Minuten, bei längerem Intervall das Intervall), steht das als Störung an der Integration und in der Übersicht;
+nach 15 Minuten kommt die Benachrichtigung *Integration gestört*. Endet die Abfrage doch noch, verschwindet der Hinweis.
+
 ### FRITZ!Box
 
 - In der FRITZ!Box: *Heimnetz → Netzwerk → Netzwerkeinstellungen* → „Zugriff für Anwendungen zulassen“.

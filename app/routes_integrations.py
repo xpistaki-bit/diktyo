@@ -1,5 +1,6 @@
 """API: Integrationen (FRITZ!Box, SNMP), Ping-Überwachung, Messwerte."""
 import json
+import time
 
 from fastapi import APIRouter, Body, Depends, HTTPException
 
@@ -67,7 +68,9 @@ def _out(r):
                 options=json.loads(r["options"] or "{}"), secrets={k: security.MASK for k, v in sec.items() if v},
                 password=security.MASK if sec.get("password") else "", device_id=r["device_id"], interval_s=r["interval_s"],
                 enabled=bool(r["enabled"]), last_poll=r["last_poll"], last_ok=r["last_ok"], last_error=r["last_error"],
-                summary=st.get("summary"), result=st.get("result"))
+                summary=st.get("summary"), result=st.get("result"), poll_ms=r["poll_ms"],
+                polling=round(time.time() - r["poll_started"]) if r["poll_started"] else None, hung=bool(r["hung_since"]),
+                hang_limit=integrations.hang_limit(r))
 
 
 def _body(body, old=None):
@@ -281,7 +284,10 @@ def poll_now(pid: int, iid: int, user=Depends(require_user)):
     with db() as c:
         profile_access(c, user, pid, "edit")
         _get(c, pid, iid)
-    integrations.poll(iid)
+    try:
+        integrations.poll(iid, by="web")
+    except integrations.Busy:
+        raise HTTPException(409, "Diese Integration wird gerade abgefragt – bitte kurz warten")
     with db() as c:
         return _out(_get(c, pid, iid))
 

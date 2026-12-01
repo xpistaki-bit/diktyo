@@ -42,13 +42,74 @@ def conf_of(row):
     return {**opts, **secrets_of(row), "host": row["host"], "port": row["port"], "username": row["username"]}
 
 
-def poll(iid, log=print):
-    """Fragt eine Integration ab. Fehler werden an der Integration vermerkt, nicht geworfen."""
+HANG_S = 180          # so lange darf eine Abfrage laufen, bevor sie als hängend gilt (mindestens; sonst das Intervall)
+SLOW_DRIVERS = {"radio": 300}  # Zigbee-Netzkarte dauert bis zu einer Minute
+
+
+class Busy(Exception):
+    """Die Integration wird gerade abgefragt (Hintergrunddienst oder „Jetzt abfragen“)."""
+
+
+def hang_limit(row):
+    return max(HANG_S, SLOW_DRIVERS.get(row["driver"], 0), int(row["interval_s"] or 0))
+
+
+def claim(iid, by="worker"):
+    """Integration für eine Abfrage belegen – nie zwei Abfragen derselben Integration gleichzeitig. Eine Belegung, die
+    älter als die Hänger-Grenze ist (z. B. nach einem Absturz), darf übernommen werden. -> True, wenn belegt"""
+    t = time.time()
+    with db() as c:
+        row = c.execute("SELECT * FROM integrations WHERE id=?", (iid,)).fetchone()
+        if not row:
+            return False
+        return c.execute("""UPDATE integrations SET poll_started=?, poll_by=?, last_poll=? WHERE id=? AND
+                            (poll_started IS NULL OR poll_started < ?)""", (t, by, now(), iid, t - hang_limit(row))).rowcount == 1
+
+
+def release(iid, started):
+    with db() as c:
+        c.execute("UPDATE integrations SET poll_started=NULL, poll_ms=?, hung_since=NULL WHERE id=? AND poll_started=?",
+                  (int((time.time() - started) * 1000), iid, started))
+
+
+def mark_hung(log=print):
+    """Vom Hintergrunddienst: Abfragen, die länger als ihre Grenze laufen, als Störung vermerken (einmal je Hänger).
+    Die Abfrage selbst läuft weiter; endet sie doch noch, überschreibt sie den Vermerk. -> Anzahl neu erkannter Hänger"""
+    t, n = time.time(), 0
+    with db() as c:
+        rows = c.execute("SELECT * FROM integrations WHERE poll_started IS NOT NULL AND hung_since IS NULL").fetchall()
+    for r in rows:
+        if t - r["poll_started"] >= hang_limit(r):
+            mins = int((t - r["poll_started"]) // 60)
+            with db() as c:
+                c.execute("UPDATE integrations SET hung_since=? WHERE id=?", (t, r["id"]))
+            _fail(r["id"], f"Abfrage hängt seit {mins} min – {r['host']} antwortet nicht oder sehr langsam")
+            log(f"Integration {r['id']} ({r['name']}): Abfrage hängt seit {mins} min")
+            n += 1
+    return n
+
+
+def poll(iid, log=print, by="worker"):
+    """Fragt eine Integration ab. Fehler werden an der Integration vermerkt, nicht geworfen. Läuft gerade schon eine
+    Abfrage derselben Integration, wirft sie Busy."""
+    if not claim(iid, by):
+        with db() as c:
+            if not c.execute("SELECT 1 FROM integrations WHERE id=?", (iid,)).fetchone():
+                return None
+        raise Busy(iid)
+    with db() as c:
+        started = c.execute("SELECT poll_started FROM integrations WHERE id=?", (iid,)).fetchone()["poll_started"]
+    try:
+        return _poll(iid, log)
+    finally:
+        release(iid, started)
+
+
+def _poll(iid, log=print):
     with db() as c:
         row = c.execute("SELECT * FROM integrations WHERE id=?", (iid,)).fetchone()
         if not row:
             return None
-        c.execute("UPDATE integrations SET last_poll=? WHERE id=?", (now(), iid))
     drv = DRIVERS.get(row["driver"])
     state = json.loads(row["state"] or "{}")
     before = json.loads(row["state"] or "{}")

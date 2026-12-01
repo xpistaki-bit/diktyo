@@ -96,6 +96,42 @@ def beat_loop():
         time.sleep(10)
 
 
+POOL_SIZE = 6
+_pool = None
+_running = {}  # Schlüssel -> Future (Abfrage bzw. Konfigurations-Backup einer Integration)
+
+
+def _submit(key, fn, *args):
+    """Aufgabe im Pool starten, außer dieselbe läuft noch."""
+    global _pool
+    import concurrent.futures as cf
+    if _pool is None:
+        _pool = cf.ThreadPoolExecutor(max_workers=POOL_SIZE, thread_name_prefix="integration")
+    for k in [k for k, f in _running.items() if f.done()]:
+        _running.pop(k)
+    if key in _running:
+        return False
+    _running[key] = _pool.submit(fn, *args)
+    return True
+
+
+def _poll_one(iid):
+    try:
+        integrations.poll(iid, log)
+    except integrations.Busy:
+        pass  # gerade über „Jetzt abfragen“ in der Oberfläche
+    except Exception as ex:  # noqa: BLE001 – eine Integration darf die anderen nicht aufhalten
+        log(f"Integration {iid}: {type(ex).__name__}: {ex}")
+
+
+def _backup_one(iid):
+    try:
+        res = configbackup.run(iid)
+        log(f"Konfigurations-Backup Integration {iid}: {res['status']} {res.get('message', '')}".strip())
+    except Exception as ex:  # noqa: BLE001
+        log(f"Konfigurations-Backup Integration {iid}: {type(ex).__name__}: {ex}")
+
+
 def poller():
     """Eigener Thread: Integrationen und Ping-Überwachung laufen weiter, auch während ein langer Scan läuft."""
     last_mon, last_prune, last_sync = {}, 0, {}
@@ -106,8 +142,9 @@ def poller():
                 due = [r["id"] for r in c.execute("SELECT id, interval_s, last_poll FROM integrations WHERE enabled=1").fetchall()
                        if not r["last_poll"] or t - parse_ts(r["last_poll"]).timestamp() >= max(15, r["interval_s"])]
                 profiles = c.execute("SELECT * FROM profiles").fetchall()
-            for iid in due:
-                integrations.poll(iid, log)
+            for iid in due:  # parallel; eine langsame Integration hält die anderen nicht mehr auf
+                _submit(f"poll:{iid}", _poll_one, iid)
+            integrations.mark_hung(log)
             with db() as c:
                 cfg_due = [r["id"] for r in c.execute("SELECT * FROM integrations").fetchall() if configbackup.due(r, t)]
             try:
@@ -137,8 +174,7 @@ def poller():
             except Exception as ex:
                 log(f"Zeitpläne/Quarantäne: {type(ex).__name__}: {ex}")
             for iid in cfg_due:
-                res = configbackup.run(iid)
-                log(f"Konfigurations-Backup Integration {iid}: {res['status']} {res.get('message', '')}".strip())
+                _submit(f"cfg:{iid}", _backup_one, iid)
             try:  # passive DHCP-Erkennung: Lauscher nach Einstellung starten/anhalten
                 from . import dhcpwatch
                 dhcpwatch.ensure(log)

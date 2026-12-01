@@ -446,6 +446,7 @@ PATTERNS = [
     ("ntopng nicht erreichbar: {}", "ntopng not reachable: {}"),
     ("ntopng: HTTP {} bei {}", "ntopng: HTTP {} for {}"),
     ("ntopng meldet: {}", "ntopng reports: {}"),
+    ("Abfrage hängt seit {} min – {} antwortet nicht oder sehr langsam", "Query hanging for {} min – {} does not answer or is very slow"),
     ("{}: {}", "{}: {}"),  # zuletzt: „Name: Meldung“ – beide Teile einzeln übersetzen
 ]
 
@@ -782,3 +783,4 @@ ERR_EN.update({
     "ntopng: Anmeldung abgelehnt – API-Token bzw. Benutzer/Passwort prüfen": "ntopng: sign-in refused – check API token or user/password",
     "ntopng: keine JSON-Antwort – Adresse/Port prüfen (REST-API ab ntopng 5)": "ntopng: no JSON answer – check address/port (REST API from ntopng 5)"
 })
+ERR_EN.update({"Diese Integration wird gerade abgefragt – bitte kurz warten": "This integration is being queried right now – please wait a moment"})

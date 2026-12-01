@@ -630,6 +630,13 @@ MIGRATIONS = [
         last_hit TEXT);
     CREATE INDEX device_rules_profile ON device_rules(profile_id, position);
     """,
+    # Integrationen parallel abfragen: laufende Abfrage (Beginn, Quelle) und Dauer der letzten
+    """
+    ALTER TABLE integrations ADD COLUMN poll_started REAL;
+    ALTER TABLE integrations ADD COLUMN poll_by TEXT NOT NULL DEFAULT '';
+    ALTER TABLE integrations ADD COLUMN poll_ms INTEGER;
+    ALTER TABLE integrations ADD COLUMN hung_since REAL;
+    """,
 ]
 
 

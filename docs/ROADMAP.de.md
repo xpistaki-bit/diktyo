@@ -1,6 +1,6 @@
 # díktyo – Plan, Erweiterungen und Verbesserungen
 
-Stand: Version 0.62.0 (Dezember 2026). Ideen aus NetworkOptimizer, NetAlertX, homelable, reconYa, netronome,
+Stand: Version 0.63.0 (Dezember 2026). Ideen aus NetworkOptimizer, NetAlertX, homelable, reconYa, netronome,
 ZeroTier und ntop sind in Abschnitt 4 eingeordnet (nur Ideen, kein übernommener Code). Die ausführliche Bedienung steht in [ANLEITUNG.de.md](ANLEITUNG.de.md),
 der technische Aufbau in [architecture.md](architecture.md).
 
@@ -84,6 +84,7 @@ der technische Aufbau in [architecture.md](architecture.md).
 | Zigbee2MQTT / Z-Wave JS | Funkgeräte über MQTT (bridge/devices, Verfügbarkeit, LQI; Netzkarte alle 6 h mit Elternrouter; Z-Wave JS UI getNodes) als Geräte ohne IP; neue Verbindungsart „Funk“ in Topologie, Export und Gerätedialog, Gruppe „Funkgeräte“, LQI am Knoten; Online-Status, Meldung neuer Funkgeräte | 0.60 |
 | VPN-Netze | Tailscale (API), Headscale (API), tailscale status per SSH (direkt/DERP-Relay), ZeroTier (Central-API, optional lokale API für direkt/Relay): Teilnehmer mit VPN-Adressen, System, Version, online, Schlüsselablauf; bekannte Rechner bekommen die VPN-Adresse, unbekannte werden Geräte am „VPN-Netz“ (neuer Typ, Verbindungsart VPN); Ablauf in der Übersicht und als Meldung | 0.61 |
 | ntopng | Aktive Hosts (REST v2, API-Token oder Passwort) mit Datenmenge, Flows, Alarmen; Live-Rate je Richtung aus den Byte-Zählern fließt in Topologie-Durchsatz, Gerätedialog und „Gerade aktiv“; Top-Talker auf der Karte, Geräte mit Alarmen in der Übersicht | 0.62 |
+| Integrationen parallel abfragen | Hintergrunddienst fragt bis zu sechs Integrationen gleichzeitig ab (auch Konfigurations-Backups); Belegung in der Datenbank verhindert doppelte Abfragen (auch „Jetzt abfragen“); Dauer der letzten Abfrage, laufende Abfrage und Hänger (ab 3 min, Zigbee 5 min) auf der Karte, Hänger als Störung mit Meldung nach 15 min | 0.63 |
 | MikroTik und Sprache | MikroTik über die RouterOS-API (Port 8728/8729, RouterOS 6 und 7) als Standard, REST weiter wählbar, kein SSH-Backup mehr (RouterOS hat eigene Backups); alle Server-Meldungen, Aktionen, Diagnosen und gespeicherten Fehler auf Englisch, wenn Englisch gewählt ist (auch in Benachrichtigungen), Test gegen fehlende Übersetzungen; automatisch erzeugte Gerätenamen auf Englisch | 0.33.1 |
 | Netzplan-Export | Topologie als SVG, PNG (doppelte Auflösung), draw.io (Geräte mit IP/MAC/Typ/Modell/Standort als Eigenschaften) und Poster-PDF A4–A0 mit Schriftfeld, wahlweise auf A4 gekachelt mit Überlappung und Blattnummern; Gruppen aufklappbar; in Topologie und Ausgabe | 0.33 |
 
@@ -214,7 +215,7 @@ Einschätzung: Nutzen ★–★★★, Aufwand S/M/L.
   und DHCP-Leases (0.56) in den Bestand.)
 - **Sicherung:** Aufbewahrung am Ziel (alte Sicherungen in Google Drive automatisch löschen), einzelne Profile
   wiederherstellen, komplette ZIP-Verschlüsselung.
-- **Abfragen:** Integrationen parallel abfragen; Rückmeldung, wenn eine Integration länger hängt.
+- ~~**Abfragen:** Integrationen parallel abfragen; Rückmeldung, wenn eine Integration länger hängt.~~ (0.63)
 - **Qualität:** CI auf GitHub mit den Tests, fertiges Docker-Image (GHCR), Änderungsprotokoll je Version; doppelte
   Übersetzungsschlüssel in `i18n.js` aufräumen; die Oberflächentests (Playwright) ins Repository übernehmen; ein Test prüft schon alle Oberflächen-Skripte zusammen (0.56).
 - **Härtung:** Content-Security-Policy, Ratenbegrenzung auch außerhalb der Anmeldung.
