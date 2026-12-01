@@ -238,6 +238,9 @@ def _get(ip, svc, sub, password, timeout=10.0):
     try:
         r = httpx.get(url, auth=httpx.DigestAuth(USER, password or ""), timeout=timeout)
         if r.status_code == 401:
+            # Kein Speichern von Passwörtern: manche devolo-Firmware erwartet bei der Digest-Anmeldung als Passwort den
+            # SHA-256-Wert (hex) des Gerätepassworts – so verlangt es das Gerät, ein langsamer Passwort-Hash
+            # (bcrypt/Argon2) würde abgelehnt. Der Wert wird nur für diese Anfrage gebildet und nirgends abgelegt.
             r = httpx.get(url, auth=httpx.DigestAuth(USER, hashlib.sha256((password or "").encode()).hexdigest()), timeout=timeout)
     except httpx.HTTPError as ex:
         raise DriverError(f"Adapter {ip} nicht erreichbar: {type(ex).__name__}")

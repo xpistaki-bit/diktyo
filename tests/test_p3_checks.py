@@ -41,6 +41,7 @@ def _server(tls_dir=None):
         (tls_dir / "c.pem").write_bytes(cert.public_bytes(serialization.Encoding.PEM))
         (tls_dir / "k.pem").write_bytes(key.private_bytes(serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8, serialization.NoEncryption()))
         ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+        ctx.minimum_version = ssl.TLSVersion.TLSv1_2  # keine veralteten TLS-Versionen, auch nicht im Test
         ctx.load_cert_chain(tls_dir / "c.pem", tls_dir / "k.pem")
         srv.socket = ctx.wrap_socket(srv.socket, server_side=True)
     threading.Thread(target=srv.serve_forever, daemon=True).start()
