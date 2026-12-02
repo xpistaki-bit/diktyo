@@ -2,6 +2,7 @@
 Übernahme (bekannte Rechner bekommen die VPN-Adresse, unbekannte werden Geräte am VPN-Netz), Online, Schlüsselablauf."""
 import json
 import time
+from urllib.parse import urlparse
 
 import httpx
 
@@ -68,7 +69,7 @@ def test_sources(monkeypatch):
 
     # ZeroTier Central + lokale API
     def zt_get(url, headers=None, timeout=None, verify=None):
-        if "api.zerotier.com" in url:
+        if urlparse(url).hostname == "api.zerotier.com":
             assert headers["Authorization"] == "token ZT"
             return httpx.Response(200, json=[
                 {"nodeId": "aaaaaaaaaa", "name": "office-pc", "config": {"authorized": True, "ipAssignments": ["10.147.17.5"]}, "lastSeen": NOW * 1000,

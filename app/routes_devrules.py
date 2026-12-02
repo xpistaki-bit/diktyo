@@ -65,7 +65,7 @@ def devrules_preview(pid: int, body: dict = Body(...), user=Depends(require_user
         try:
             _, cond, _ = devrules.clean(c, pid, dict(body, act={"watch": True}))
         except devrules.RuleError as ex:
-            return dict(devices=[], error=str(ex))
+            return dict(devices=[], error=ex.msg)
         return dict(devices=devrules.preview(c, pid, cond))
 
 

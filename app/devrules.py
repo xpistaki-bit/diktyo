@@ -21,7 +21,11 @@ QUARANTINE = ("", "never", "always")
 
 
 class RuleError(Exception):
-    pass
+    """Prüfmeldung für den Nutzer (fester deutscher Text, kein interner Fehler) – in `msg` abgelegt."""
+
+    def __init__(self, msg):
+        super().__init__(msg)
+        self.msg = str(msg)
 
 
 def _alts(v):
