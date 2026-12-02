@@ -11,17 +11,21 @@ function secRing(score, size = 132) {
     <span><b>${score}</b><i>/100</i></span></div>`;
 }
 
-/* Verlauf der Tagespunktzahl als schlichte Linie */
+/* Verlauf der Tagespunktzahl als schlichte Linie. Nur die Linie liegt im (gestreckten) SVG; Achsen und Punkte sind HTML,
+   damit Schrift und Punkte bei jeder Breite unverzerrt bleiben. */
 function secHistory(hist) {
   if (hist.length < 2) return `<p class="muted small">${t('Der Verlauf füllt sich mit jedem Tag – díktyo prüft stündlich und merkt sich die Punktzahl je Tag.')}</p>`;
-  const W = 600, H = 120, n = hist.length;
-  const x = i => 30 + (W - 40) * i / (n - 1), y = v => 8 + (H - 30) * (1 - v / 100);
-  const pts = hist.map((p, i) => `${x(i).toFixed(1)},${y(p.score).toFixed(1)}`).join(' ');
-  const grid = [0, 50, 75, 100].map(v => `<line x1="30" x2="${W - 10}" y1="${y(v)}" y2="${y(v)}" class="hb-grid"/><text x="24" y="${y(v) + 3}" text-anchor="end" class="sec-ax">${v}</text>`).join('');
+  const n = hist.length, x = i => 100 * i / (n - 1), y = v => 100 - v;
+  const pts = hist.map((p, i) => `${x(i).toFixed(2)},${y(p.score).toFixed(2)}`).join(' ');
   const day = d => fmtDate(d + 'T12:00:00').split(',')[0];
-  return `<svg viewBox="0 0 ${W} ${H}" class="sec-hist" preserveAspectRatio="none" role="img" aria-label="${h(t('Verlauf der Punktzahl'))}">${grid}
-    <polyline points="${pts}" class="sec-line"/>${hist.map((p, i) => `<circle cx="${x(i).toFixed(1)}" cy="${y(p.score).toFixed(1)}" r="2.6" class="sec-dot"><title>${h(day(p.day))}: ${p.score}</title></circle>`).join('')}
-    <text x="30" y="${H - 4}" class="sec-ax">${h(day(hist[0].day))}</text><text x="${W - 10}" y="${H - 4}" text-anchor="end" class="sec-ax">${h(day(hist[n - 1].day))}</text></svg>`;
+  return `<div class="hbc line sec-hist" style="--h:110px" role="img" aria-label="${h(t('Verlauf der Punktzahl'))}">
+      <div class="hb-y" style="min-width:36px">${[100, 75, 50, 0].map(v => `<span style="top:${y(v)}%">${v}</span>`).join('')}</div>
+      <div class="hb-plot"><svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+        ${[0, 25, 50].map(g => `<line x1="0" x2="100" y1="${g}" y2="${g}" class="hb-grid" vector-effect="non-scaling-stroke"/>`).join('')}
+        <line x1="0" x2="100" y1="100" y2="100" class="hb-zero" vector-effect="non-scaling-stroke"/><polyline points="${pts}" class="sec-line"/></svg>
+        ${hist.map((p, i) => `<i class="sec-dot" style="left:${x(i).toFixed(2)}%;top:${y(p.score).toFixed(2)}%" title="${h(day(p.day))}: ${p.score}"></i>`).join('')}</div>
+      <div></div><div class="hb-x"><span>${h(day(hist[0].day))}</span><span>${h(day(hist[n - 1].day))}</span></div>
+    </div>`;
 }
 
 async function tabSecurity(ctx) {
