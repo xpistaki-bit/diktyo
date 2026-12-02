@@ -26,6 +26,8 @@ FIELDS = [
     dict(key="password", label="Passwort", type="password", default="", secret=True),
     dict(key="cfg_schedule", label="Konfiguration sichern", type="select", default="weekly", options=[
         ["weekly", "wöchentlich"], ["daily", "täglich"], ["no", "nein"]]),
+    dict(key="wifi_scan", label="Nachbarnetze suchen (experimentell, kann das WLAN kurz unterbrechen)", type="select", default="no",
+         options=[["no", "nein"], ["yes", "ja, alle 30 Minuten"]]),
 ]
 CAN_BACKUP = True
 UA = "asusrouter--DUTUtil-"
@@ -346,6 +348,47 @@ def traffic_analyzer(conf, token, now=None):
 
 # ------------------------------------------------------------ Portfreigaben
 FW_HOOK = ";nvram_get(vts_enable_x);nvram_get(vts_rulelist);nvram_get(upnp_enable)"
+WIFI_HOOK = "".join(f";nvram_get(wl{u}_ssid);nvram_get(wl{u}_chanspec);nvram_get(wl{u}_channel);nvram_get(wl{u}_nband);nvram_get(wl{u}_hwaddr);"
+                    f"nvram_get(wl{u}_radio)" for u in range(4))
+WIFI_SCAN_S = 1800
+
+
+def wifi_radios(data, control=None):
+    """Eigene Funknetze aus nvram: SSID, Kanal (chanspec bzw. tatsächlicher Kanal aus wl_control_channel), Breite, Band."""
+    from .. import wifichan
+    out = []
+    for u in range(4):
+        ssid = data.get(f"wl{u}_ssid")
+        if not ssid or str(data.get(f"wl{u}_radio", "1")) == "0":
+            continue
+        ch, width, band6 = wifichan.parse_chanspec(data.get(f"wl{u}_chanspec"))
+        if not ch and control and u < len(control):
+            try:
+                ch = int(str(control[u]).split("/")[0])
+            except (TypeError, ValueError):
+                ch = None
+        if not ch:
+            try:
+                ch = int(data.get(f"wl{u}_channel") or 0) or None
+            except ValueError:
+                ch = None
+        nband = str(data.get(f"wl{u}_nband") or "")
+        band = "6" if band6 or nband == "4" else "2.4" if nband == "2" else "5" if nband == "1" else ""
+        if ch:
+            out.append(dict(ssid=ssid, channel=ch, width=width, band=band, bssid=str(data.get(f"wl{u}_hwaddr") or "").upper(), unit=u))
+    return out
+
+
+def site_survey(conf, token):
+    """Nachbarnetze aus der Seite apscan.asp (Liste als JavaScript-Feld; je Firmware verschieden, daher tolerant).
+    Kann das WLAN kurz unterbrechen – nur auf ausdrücklichen Wunsch."""
+    with _client(conf) as cl:
+        r = cl.get("/apscan.asp", cookies={"asus_token": token}, headers={"Referer": f"{_base(conf)}/index.asp"})
+    out = []
+    for m in re.finditer(r'\[\s*"((?:[^"\\]|\\.)*)"\s*,\s*"(\d{1,3})"\s*,\s*"([^"]*)"(?:\s*,\s*"([^"]*)")?(?:\s*,\s*"(-?\d+)")?(?:\s*,\s*"([0-9A-Fa-f:]{17})")?', r.text):
+        out.append(dict(ssid=m.group(1), channel=int(m.group(2)), band="", signal=int(m.group(5)) if m.group(5) else None,
+                        bssid=(m.group(6) or "").upper()))
+    return out
 UPNP_S = 300
 
 
@@ -388,7 +431,7 @@ def upnp_list(conf, token):
 
 def poll(conf, state):
     import time as _t
-    data, token = _fetch(conf, state, HOOK + ";netdev(appobj)" + GUEST_HOOK + FW_HOOK)
+    data, token = _fetch(conf, state, HOOK + ";netdev(appobj)" + GUEST_HOOK + FW_HOOK + WIFI_HOOK)
     info, nodes, clients = normalize(data)
     res = dict(info=info, nodes=nodes, clients=clients, keys=sorted(data.keys())[:30])
     res["guest"], res["sdn"] = guests(data)
@@ -425,6 +468,26 @@ def poll(conf, state):
     installed = fw_version(f'{data.get("firmver", "")}_{data.get("buildno", "")}_{data.get("extendno", "")}') or info["firmware"]
     latest = fw_version(data.get("webs_state_info")) if flag in ("1", "2") else ""
     res["firmware"] = dict(installed=installed, latest=latest, update=flag in ("1", "2") if flag else None)
+    control = state.get("wl_control")
+    if any(str(data.get(f"wl{u}_chanspec", "")).strip() in ("0", "") for u in range(2)) and now - state.get("wl_control_ts", 0) >= 300:
+        try:  # Kanal auf „Auto“: tatsächlichen Kanal nachfragen (eigene Anfrage, damit eine Firmware ohne die Funktion nicht stört)
+            d2, _ = _fetch(conf, dict(state, token=token), "wl_control_channel()")
+            control = d2.get("wl_control_channel")
+        except (DriverError, httpx.HTTPError, ValueError):
+            control = None
+        state.update(wl_control=control, wl_control_ts=now)
+    res["wifi_radios"] = wifi_radios(data, control)
+    if conf.get("wifi_scan") == "yes":
+        if now - state.get("wifi_ts", 0) >= WIFI_SCAN_S:
+            try:
+                state.update(wifi_ts=now, wifi_nb=site_survey(conf, token)[:300], wifi_hint=None)
+            except httpx.HTTPError as ex:
+                state.update(wifi_ts=now, wifi_hint=f"Nachbarsuche nicht möglich: {type(ex).__name__}")
+            if not state.get("wifi_nb") and not state.get("wifi_hint"):
+                state["wifi_hint"] = "Nachbarsuche lieferte keine Liste (Firmware ohne apscan.asp?)"
+        res.update(wifi_neighbors=state.get("wifi_nb") or [], wifi_scan_ts=state.get("wifi_ts"))
+        if state.get("wifi_hint"):
+            res["wifi_scan_hint"] = state["wifi_hint"]
     return res, metrics, dict(state, token=token)
 
 

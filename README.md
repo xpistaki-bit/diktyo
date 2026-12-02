@@ -11,7 +11,7 @@ in German and English.
 
 [![Topology with live throughput](docs/img/start/en-08-topology.webp)](docs/GETTING-STARTED.md)
 
-> **Status: v0.63 – MVP (M0–M6) complete, phase 2 in progress.** German step-by-step guide:
+> **Status: v0.64 – MVP (M0–M6) complete, phase 2 in progress.** German step-by-step guide:
 > [docs/ANLEITUNG.de.md](docs/ANLEITUNG.de.md). Plan, add-ons and improvements: [docs/ROADMAP.de.md](docs/ROADMAP.de.md).
 
 ## Installation
@@ -468,6 +468,15 @@ Assistant): vendor, model, role (coordinator/router/end device), power source an
 Zigbee2MQTT – reachability; optionally the Zigbee network map (every 6 hours) for the parent router and the link quality
 (LQI). Devices are added without IP address and appear in the topology with the new link type "radio", grouped under the
 coordinator or their router, with the LQI shown on the node. Z-Wave JS UI via its MQTT gateway API (getNodes).
+
+## Wi-Fi channels and neighbouring networks
+
+FRITZ!Box and ASUS integrations report their own Wi-Fi radios (channel, band, width) and the neighbouring networks the
+router sees (FRITZ!Box: "Radio channel" page every 15 minutes; ASUS: optional site survey every 30 minutes, off by default
+because a scan may briefly interrupt Wi-Fi). The *Wi-Fi channels* panel in the Integrations tab shows the channel usage
+per band, overlaps between your own devices (e.g. router and mesh on overlapping 2.4 GHz channels), strong neighbours on
+overlapping channels, crowded 5 GHz blocks and a coordinated channel suggestion (2.4 GHz: 1/6/11/13; 5 GHz: non-DFS
+blocks preferred). Serious warnings also appear on the overview.
 
 ## Parallel polling
 

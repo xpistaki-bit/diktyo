@@ -183,8 +183,34 @@ def _wlan(fc):
         except Exception:
             break
         out.append(dict(index=n, ssid=r.get("NewSSID", ""), channel=r.get("NewChannel"), enabled=str(r.get("NewEnable")) in ("1", "True"),
-                        standard=r.get("NewStandard", "")))
+                        standard=r.get("NewStandard", ""), bssid=str(r.get("NewBSSID") or "").upper()))
     return out
+
+
+WIFI_SCAN_S = 900  # Nachbarnetze höchstens alle 15 Minuten (jeder Abruf ist eine Anmeldung an der Weboberfläche)
+
+
+def poll_wifi(conf, state, wlan, web, now=None):
+    """Eigene Funknetze aus TR-064 und Nachbarnetze der Seite „WLAN → Funkkanal“ (data.lua page=chan). Die Feldnamen
+    der Seite unterscheiden sich je FRITZ!OS; gesucht wird tolerant (wifichan.find_networks). -> (radios, neighbors, ts, hint)"""
+    import time
+    from .. import wifichan
+    now = now or time.time()
+    radios = [dict(ssid=w["ssid"], channel=w["channel"], bssid=w.get("bssid", ""), band="", standard=w.get("standard", ""), index=w["index"])
+              for w in wlan if w.get("enabled") and str(w.get("channel") or "0") not in ("0", "")]
+    if not conf.get("password") or now - (state.get("wifi_ts") or 0) < WIFI_SCAN_S or now < (state.get("line_block_until") or 0):
+        return radios, state.get("wifi_nb") or [], state.get("wifi_ts"), state.get("wifi_hint")
+    hint = None
+    try:
+        j = web.page("chan")
+        nb = wifichan.find_networks(j) if j is not None else []
+        if not nb:
+            keys = sorted(((j or {}).get("data") or {}).keys()) if isinstance((j or {}).get("data"), dict) else []
+            hint = "Seite „chan“ ohne erkennbare Nachbarliste" + (f" (Felder: {', '.join(keys[:12])})" if keys else "")
+    except Exception as ex:  # noqa: BLE001 – Nachbarnetze sind eine Zugabe
+        nb, hint = state.get("wifi_nb") or [], f"Nachbarnetze nicht lesbar: {type(ex).__name__}"
+    state.update(wifi_ts=now, wifi_nb=nb[:300], wifi_hint=hint)
+    return radios, nb[:300], now, hint
 
 
 # ------------------------------------------------------------ Zweiter Faktor (TR-064 X_AVM-DE_Auth)
@@ -920,6 +946,11 @@ def poll(conf, state):
         elif fw_err:
             res["forwards_error"] = fw_err
         line, lm = poll_line(fc, conf, state, web=web)
+        if res["wlan"]:
+            radios, nb, wts, hint = poll_wifi(conf, state, res["wlan"], web)
+            res.update(wifi_radios=radios, wifi_neighbors=nb, wifi_scan_ts=wts)
+            if hint:
+                res["wifi_scan_hint"] = hint
     if line:
         res["line"] = line
         metrics.update(lm)

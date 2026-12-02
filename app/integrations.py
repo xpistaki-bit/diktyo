@@ -210,6 +210,9 @@ def smart_targets(c, pid, conf):
 def _slim(driver, res):
     """Was die Oberfläche anzeigen soll (ohne die vollständige Hostliste), plus Live-Raten je Client."""
     out = _slim_view(driver, res)
+    for k in ("wifi_radios", "wifi_neighbors", "wifi_scan_ts", "wifi_scan_hint"):  # WLAN-Kanäle (FRITZ!Box, ASUS)
+        if res.get(k) is not None:
+            out[k] = res[k]
     if res.get("forwards") is not None:  # Portfreigaben (alle Router-Treiber)
         out["forwards"] = res["forwards"]
     elif res.get("forwards_error"):

@@ -447,6 +447,9 @@ PATTERNS = [
     ("ntopng: HTTP {} bei {}", "ntopng: HTTP {} for {}"),
     ("ntopng meldet: {}", "ntopng reports: {}"),
     ("Abfrage hängt seit {} min – {} antwortet nicht oder sehr langsam", "Query hanging for {} min – {} does not answer or is very slow"),
+    ("Seite „chan“ ohne erkennbare Nachbarliste (Felder: {})", "Page “chan” without a recognisable neighbour list (fields: {})"),
+    ("Nachbarnetze nicht lesbar: {}", "Neighbouring networks not readable: {}"),
+    ("Nachbarsuche nicht möglich: {}", "Neighbour search not possible: {}"),
     ("{}: {}", "{}: {}"),  # zuletzt: „Name: Meldung“ – beide Teile einzeln übersetzen
 ]
 
@@ -784,3 +787,9 @@ ERR_EN.update({
     "ntopng: keine JSON-Antwort – Adresse/Port prüfen (REST-API ab ntopng 5)": "ntopng: no JSON answer – check address/port (REST API from ntopng 5)"
 })
 ERR_EN.update({"Diese Integration wird gerade abgefragt – bitte kurz warten": "This integration is being queried right now – please wait a moment"})
+ERR_EN.update({
+    "Nachbarsuche lieferte keine Liste (Firmware ohne apscan.asp?)": "Neighbour search returned no list (firmware without apscan.asp?)",
+    "Seite „chan“ ohne erkennbare Nachbarliste": "Page “chan” without a recognisable neighbour list",
+    "Nachbarnetze suchen (experimentell, kann das WLAN kurz unterbrechen)": "Search neighbouring networks (experimental, may briefly interrupt Wi-Fi)",
+    "ja, alle 30 Minuten": "yes, every 30 minutes"
+})

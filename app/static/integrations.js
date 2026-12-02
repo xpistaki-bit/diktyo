@@ -259,6 +259,7 @@ async function tabIntegrations(ctx) {
     </div>
     <div class="grid-out" style="margin-top:16px"><div id="speedbox"></div><div id="prombox"></div></div>
     <div id="netqbox" style="margin-top:16px"></div>
+    <div id="wifibox" style="margin-top:16px"></div>
     <p class="muted small">${t('Benachrichtigungen und Quarantäne stehen jetzt unter')} <a href="#/einstellungen/${ctx.pid}">${t('Einstellungen → Profil-Einstellungen')}</a>, ${t('Zeitpläne und letzte Aktionen im Reiter')} <a href="#/p/${ctx.pid}/aktionen">${t('Aktionen')}</a>.</p>
     <div id="ints" class="ints-grid" style="margin-top:16px">${r.integrations.map(i => `<div class="panel integ ${BIG_CARDS.includes(i.driver) ? 'big' : ''}" data-id="${i.id}">
         <div class="row between int-h"><div class="row"><span class="dot ${st(i)}"></span><b>${h(i.name)}</b><span class="muted mono small">${h(i.host)}</span>
@@ -355,7 +356,7 @@ async function tabIntegrations(ctx) {
   { const hb = document.createElement('div'); hb.style.marginTop = '16px'; ctx.el.appendChild(hb); waits.push(healthPanel(ctx, hb)); }
   { const cb = document.createElement('div'); cb.style.marginTop = '16px'; ctx.el.appendChild(cb); waits.push(checksPanel(ctx, cb)); }
   clearTimeout(tabIntegrations.timer);
-  waits.push(speedSettings(ctx, $('#speedbox', ctx.el)), promPanel(ctx, $('#prombox', ctx.el)), netqPanel(ctx, $('#netqbox', ctx.el)));
+  waits.push(speedSettings(ctx, $('#speedbox', ctx.el)), promPanel(ctx, $('#prombox', ctx.el)), netqPanel(ctx, $('#netqbox', ctx.el)), wifiPanel(ctx, $('#wifibox', ctx.el)));
   await Promise.allSettled(waits);
   // jede Minute aktualisieren: neue Ansicht unsichtbar fertig bauen und dann in einem Schritt tauschen
   tabIntegrations.timer = setTimeout(async () => {
@@ -1200,4 +1201,49 @@ async function traceDialog(ctx, host) {
     if (box) box.innerHTML = `<p class="errtxt">${h(e.message)}</p>`;
   }
   return p;
+}
+
+/* ---------------------------------------------------------------- WLAN-Kanäle und Nachbarnetze */
+const BAND_NAME = new Proxy({}, { get: (_, b) => b === '2.4' ? t('2,4 GHz') : (b === '5' || b === '6') ? `${b} GHz` : undefined });
+function wifiWarnText(w) {
+  const b = BAND_NAME[w.band] || w.band;
+  if (w.kind === 'own_same') return t('{a} und {b} funken beide auf Kanal {c} ({band}) und teilen sich die Sendezeit', { a: h(w.a), b: h(w.b), c: w.channel_a, band: b });
+  if (w.kind === 'own_overlap') return t('{a} (Kanal {c}) und {b} (Kanal {d}) überlappen sich ({band}) und stören sich gegenseitig', { a: h(w.a), b: h(w.b), c: w.channel_a, d: w.channel_b, band: b });
+  if (w.kind === 'odd_channel') return t('{a} nutzt 2,4-GHz-Kanal {c} – überlappungsfrei sind 1, 6, 11 (und 13)', { a: h(w.a), c: w.channel_a });
+  if (w.kind === 'neighbor_overlap') return t(w.count === 1 ? '{a} (Kanal {c}): ein kräftiges Nachbarnetz auf überlappendem Kanal ({s})' : '{a} (Kanal {c}): {n} kräftige Nachbarnetze auf überlappenden Kanälen ({s})', { a: h(w.a), c: w.channel_a, n: w.count, s: h((w.ssids || []).join(', ')) });
+  if (w.kind === 'crowded') return t('{a} (Kanal {c}, 5 GHz): {n} Nachbarnetze im selben 80-MHz-Block', { a: h(w.a), c: w.channel_a, n: w.count });
+  return h(w.kind);
+}
+function wifiChart(band, use) {
+  const chs = band === '2.4' ? [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13] : Object.keys(use).map(Number).sort((a, b) => a - b);
+  if (!chs.length) return '';
+  const max = Math.max(1, ...chs.map(c => (use[c]?.n || 0)));
+  const W = Math.max(260, chs.length * 34), H = 90, bw = W / chs.length;
+  const bars = chs.map((c, i) => { const u = use[c] || { n: 0, strong: 0, own: 0 }, x = i * bw;
+    const hn = (u.n / max) * (H - 40), hs = (u.strong / max) * (H - 40);
+    return `<g><rect x="${x + bw * 0.18}" y="${H - 18 - hn}" width="${bw * 0.64}" height="${hn}" fill="#2D7BFF" opacity=".45"/>
+      <rect x="${x + bw * 0.18}" y="${H - 18 - hs}" width="${bw * 0.64}" height="${hs}" fill="#2D7BFF"/>
+      ${u.own ? `<rect x="${x + bw * 0.1}" y="4" width="${bw * 0.8}" height="${H - 22}" fill="none" stroke="#19F5C8" stroke-width="1.5" rx="3"/>` : ''}
+      ${u.n ? `<text x="${x + bw / 2}" y="${H - 21 - hn}" text-anchor="middle" font-size="10" fill="#9FB4C8">${u.n}</text>` : ''}
+      <text x="${x + bw / 2}" y="${H - 5}" text-anchor="middle" font-size="10" fill="#9FB4C8">${c}</text></g>`; }).join('');
+  return `<svg viewBox="0 0 ${W} ${H}" style="width:100%;max-width:${W * 1.4}px;height:auto">${bars}</svg>`;
+}
+async function wifiPanel(ctx, el) {
+  let r;
+  try { r = await api('GET', `/api/profiles/${ctx.pid}/wifi`); } catch { el.innerHTML = ''; return; }
+  if (!r.sources.length) { el.innerHTML = ''; return; }
+  const bands = ['2.4', '5', '6'].filter(b => r.radios.some(x => x.band === b) || r.usage[b]);
+  el.innerHTML = `<div class="panel"><div class="row between"><h3 style="margin:0">${t('WLAN-Kanäle')}</h3>
+      <span class="muted small">${r.sources.map(s => `${h(s.name)}: ${t('{n} Nachbarnetze', { n: s.neighbors })}${s.scan_ts ? ' · ' + h(ago(new Date(s.scan_ts * 1000).toISOString())) : ''}`).join(' · ')}</span></div>
+    ${r.warnings.length ? `<ul class="small" style="margin:6px 0">${r.warnings.map(w => `<li class="${w.level === 'bad' ? 'errtxt' : 'warnc'}">${wifiWarnText(w)}</li>`).join('')}</ul>` : `<p class="okc small" style="margin:6px 0">${t('Keine Überlappungen erkannt.')}</p>`}
+    <div class="table-wrap"><table class="compact"><thead><tr><th>${t('Gerät')}</th><th>SSID</th><th>${t('Band')}</th><th>${t('Kanal')}</th><th>${t('Nachbarn gleich / überlappend')}</th><th>${t('Vorschlag')}</th></tr></thead><tbody>
+      ${r.radios.map(x => `<tr><td>${h(x.device)}</td><td>${h(x.ssid)}</td><td class="small">${BAND_NAME[x.band] || x.band}</td>
+        <td class="mono">${x.channel}${x.width ? ` <span class="muted small">${x.width} MHz</span>` : ''}</td><td class="mono small">${x.same} / ${x.overlap}</td>
+        <td class="small">${x.suggest ? `${t('Kanal {c}', { c: x.suggest.channel })}${x.suggest.dfs ? ` <span class="muted">(DFS)</span>` : ''}` : `<span class="muted">${t('passt')}</span>`}</td></tr>`).join('')}</tbody></table></div>
+    ${bands.map(b => r.usage[b] ? `<p class="muted small" style="margin:8px 0 0">${BAND_NAME[b] || b}: ${t('Nachbarnetze je Kanal (dunkel = kräftig), eigener Kanal umrandet')}</p>${wifiChart(b, r.usage[b])}` : '').join('')}
+    ${r.neighbors.filter(n => !n.own).length ? `<details><summary class="small">${t('Nachbarnetze')} (${r.neighbors.filter(n => !n.own).length})</summary><div class="table-wrap"><table class="compact"><thead><tr><th>SSID</th><th>${t('Kanal')}</th><th>${t('Signal')}</th><th>${t('gesehen von')}</th></tr></thead><tbody>
+      ${r.neighbors.filter(n => !n.own).slice(0, 150).map(n => `<tr><td>${h(n.ssid || t('(versteckt)'))}</td><td class="mono small">${n.channel} <span class="muted">${BAND_NAME[n.band] || ''}</span></td>
+        <td class="mono small">${n.signal != null ? n.signal + ' dBm' : '–'}</td><td class="small">${h(n.seen_by || '')}</td></tr>`).join('')}</tbody></table></div></details>` : ''}
+    ${r.sources.filter(s => s.hint).map(s => `<p class="muted small">${h(s.name)}: ${h(ts(s.hint))}</p>`).join('')}
+    <p class="muted small">${t('Kanalwechsel nimmst du am Router vor (FRITZ!Box: WLAN → Funkkanal; ASUS: Drahtlos → Allgemein). Steht der Kanal auf „Auto“, wählt der Router selbst – die Warnung zeigt dann den aktuellen Stand.')}</p></div>`;
 }

@@ -1,6 +1,6 @@
 # díktyo – Plan, Erweiterungen und Verbesserungen
 
-Stand: Version 0.63.0 (Dezember 2026). Ideen aus NetworkOptimizer, NetAlertX, homelable, reconYa, netronome,
+Stand: Version 0.64.0 (Dezember 2026). Ideen aus NetworkOptimizer, NetAlertX, homelable, reconYa, netronome,
 ZeroTier und ntop sind in Abschnitt 4 eingeordnet (nur Ideen, kein übernommener Code). Die ausführliche Bedienung steht in [ANLEITUNG.de.md](ANLEITUNG.de.md),
 der technische Aufbau in [architecture.md](architecture.md).
 
@@ -85,6 +85,7 @@ der technische Aufbau in [architecture.md](architecture.md).
 | VPN-Netze | Tailscale (API), Headscale (API), tailscale status per SSH (direkt/DERP-Relay), ZeroTier (Central-API, optional lokale API für direkt/Relay): Teilnehmer mit VPN-Adressen, System, Version, online, Schlüsselablauf; bekannte Rechner bekommen die VPN-Adresse, unbekannte werden Geräte am „VPN-Netz“ (neuer Typ, Verbindungsart VPN); Ablauf in der Übersicht und als Meldung | 0.61 |
 | ntopng | Aktive Hosts (REST v2, API-Token oder Passwort) mit Datenmenge, Flows, Alarmen; Live-Rate je Richtung aus den Byte-Zählern fließt in Topologie-Durchsatz, Gerätedialog und „Gerade aktiv“; Top-Talker auf der Karte, Geräte mit Alarmen in der Übersicht | 0.62 |
 | Integrationen parallel abfragen | Hintergrunddienst fragt bis zu sechs Integrationen gleichzeitig ab (auch Konfigurations-Backups); Belegung in der Datenbank verhindert doppelte Abfragen (auch „Jetzt abfragen“); Dauer der letzten Abfrage, laufende Abfrage und Hänger (ab 3 min, Zigbee 5 min) auf der Karte, Hänger als Störung mit Meldung nach 15 min | 0.63 |
+| WLAN-Kanäle und Nachbarnetze | FRITZ!Box (TR-064 + Seite „Funkkanal“ alle 15 min) und ASUS (nvram-Kanal, bei „Auto“ tatsächlicher Kanal; Nachbarsuche optional alle 30 min): Tafel „WLAN-Kanäle“ mit Belegung je Kanal, Nachbarliste, Warnungen (eigene Geräte gleich/überlappend, 2,4-GHz-Kanal außerhalb 1/6/11/13, kräftige überlappende Nachbarn, volle 5-GHz-Blöcke) und abgestimmtem Kanalvorschlag (DFS markiert, 165–177 ausgeschlossen); rote Warnungen in der Übersicht | 0.64 |
 | MikroTik und Sprache | MikroTik über die RouterOS-API (Port 8728/8729, RouterOS 6 und 7) als Standard, REST weiter wählbar, kein SSH-Backup mehr (RouterOS hat eigene Backups); alle Server-Meldungen, Aktionen, Diagnosen und gespeicherten Fehler auf Englisch, wenn Englisch gewählt ist (auch in Benachrichtigungen), Test gegen fehlende Übersetzungen; automatisch erzeugte Gerätenamen auf Englisch | 0.33.1 |
 | Netzplan-Export | Topologie als SVG, PNG (doppelte Auflösung), draw.io (Geräte mit IP/MAC/Typ/Modell/Standort als Eigenschaften) und Poster-PDF A4–A0 mit Schriftfeld, wahlweise auf A4 gekachelt mit Überlappung und Blattnummern; Gruppen aufklappbar; in Topologie und Ausgabe | 0.33 |
 
@@ -122,6 +123,7 @@ der technische Aufbau in [architecture.md](architecture.md).
 | Zigbee2MQTT / Z-Wave JS UI | Nachrichtenformate nach Doku gegen nachgebildete MQTT-Sitzung getestet; Netzkarten-Auswertung (relationship/LQI) und Z-Wave-Gateway-API am echten System offen | Nutzer (Mosquitto in HA vorhanden) |
 | VPN-Netze (Tailscale, Headscale, ZeroTier) | nach den API-Beschreibungen gegen nachgebildete Antworten getestet; Feldnamen je Version (Headscale node/machine) tolerant | Nutzer/Tester |
 | ntopng | REST-API v2 nach Doku gegen nachgebildete Antworten getestet; Feldnamen (bytes, num_alerts, is_localhost) je Version tolerant | Nutzer/Tester |
+| WLAN-Nachbarnetze (FRITZ!Box-Seite „Funkkanal“, ASUS apscan.asp) | Feldnamen und Listenformat je FRITZ!OS/ASUS-Firmware tolerant gesucht, gegen nachgebildete Antworten getestet; bei unbekanntem Format Hinweis mit Feldnamen an der Tafel | Nutzer (6591 Cable, EBM68) |
 | Internetsperre und Quarantäne über MikroTik (Adressliste, Block-Regel anlegen) und Quarantäne über OPNsense | gegen nachgebildete RouterOS-REST-Antworten getestet; RouterOS-API-Weg (Befehle add/remove) und `place-before` mit echter Regel-ID noch nicht am Gerät | Tester mit MikroTik/OPNsense |
 | FRITZ!Box-Leitungswerte (Kabel: docInfo der Weboberfläche, DSL: WANDSLInterfaceConfig) | Feldnamen nach bekannten Auswertungen der FRITZ!OS-Seiten, gegen nachgebildete Antworten getestet; Richtwerte sind übliche Empfehlungen, nicht die des Netzbetreibers | Nutzer (6591 Cable) |
 | Switch-Aktionen (SNMP-SET) | gegen Test-Agent getestet; Zyxel mit Schreibrechten offen | Tester |
@@ -163,8 +165,8 @@ Einschätzung: Nutzen ★–★★★, Aufwand S/M/L.
 |---|---|---|
 | iperf zwischen zwei beliebigen Geräten (per SSH auf einem der beiden), díktyo als iperf3-Gegenstelle für Handy-Apps | ★ | S |
 | Weitere Benachrichtigungswege: Telegram, Gotify, Apprise (ein Anschluss für über 80 Dienste) – zurückgestellt; über den Webhook (0.49) lassen sich solche Dienste schon anbinden | ★ | S |
-| WLAN-Kanäle und Nachbarnetze (FRITZ!Box, ASUS, UniFi) mit Warnung bei Überlappung | ★★ | M |
-| Erledigt: ~~Leitungswerte der FRITZ!Box (DSL/Kabel)~~ (0.44), ~~Latenz/Verfügbarkeit~~ (0.15), ~~Firmware-Hinweise~~ (0.15), ~~Speedtest/iperf~~ (0.19), ~~E-Mail/ntfy~~ (0.21), ~~Webhook~~ (0.49), ~~Verfügbarkeitsbericht als PDF~~ (0.50), ~~Prüfung per HTTP/HTTPS/TCP mit TLS-Ablauf~~ (0.53), ~~Latenz und Paketverlust als Dauermessung, Traceroute, Bufferbloat~~ (0.54) | | |
+| WLAN-Kanäle und Nachbarnetze bei UniFi (FRITZ!Box und ASUS erledigt, 0.64) | ★ | S |
+| Erledigt: ~~Leitungswerte der FRITZ!Box (DSL/Kabel)~~ (0.44), ~~Latenz/Verfügbarkeit~~ (0.15), ~~Firmware-Hinweise~~ (0.15), ~~Speedtest/iperf~~ (0.19), ~~E-Mail/ntfy~~ (0.21), ~~Webhook~~ (0.49), ~~Verfügbarkeitsbericht als PDF~~ (0.50), ~~Prüfung per HTTP/HTTPS/TCP mit TLS-Ablauf~~ (0.53), ~~Latenz und Paketverlust als Dauermessung, Traceroute, Bufferbloat~~ (0.54), ~~WLAN-Kanäle und Nachbarnetze (FRITZ!Box, ASUS)~~ (0.64) | | |
 
 ### Sicherheit
 

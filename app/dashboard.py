@@ -128,8 +128,13 @@ def build(c, pid):
                     security=_security(c, pid),
                     availability=round(sum(avail) / len(avail), 2) if avail else None),
         wan=wan, speed=speed, dns=dns, top_today=top_today, top_now=top_now, offline=offline[:12], firmware=fw_up[:12], broken=broken, line=line_hints[:6], failed=failed[:10], ports=ports, infra=infra[:16],
-        rtt=rtt_keys, addr=_addr(c, pid), checks=_checks(c, pid), netq=_netq(c, pid), nas=_nas(c, pid), vpn=_vpn(c, pid), ntop=_ntop(c, pid), recent=[x for x in changes.timeline(c, pid, limit=12) if x["cat"] in ("change", "action", "quarantine")][:8],
+        rtt=rtt_keys, addr=_addr(c, pid), checks=_checks(c, pid), netq=_netq(c, pid), nas=_nas(c, pid), vpn=_vpn(c, pid), ntop=_ntop(c, pid), wifi=_wifi(c, pid), recent=[x for x in changes.timeline(c, pid, limit=12) if x["cat"] in ("change", "action", "quarantine")][:8],
         summary=changes.summary(c, pid), watch=watch.state(c, pid))
+
+
+def _wifi(c, pid):
+    from . import wifichan
+    return [w for w in wifichan.report(c, pid)["warnings"] if w["level"] == "bad"][:4]
 
 
 def _ntop(c, pid):

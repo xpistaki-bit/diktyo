@@ -121,7 +121,12 @@ with db() as c:
     fbi = integ("fritzbox", "FRITZ!Box", "192.0.2.1", fb["id"], dict(summary=dict(hosts=23, new=0, links=12), result=dict(
         info=dict(model="FRITZ!Box 6591 Cable", firmware="8.02"), auth=True, hosts=23, active=19,
         wan=dict(connected=True, rx_bps=38_400_000, tx_bps=4_100_000, max_down=1_000_000_000, max_up=50_000_000, uptime=6 * 86400 + 5 * 3600),
-        wlan=[dict(ssid=N("Heimnetz"), channel="36", enabled=True)])))
+        wlan=[dict(ssid=N("Heimnetz"), channel="36", enabled=True)],
+        wifi_radios=[dict(ssid=N("Heimnetz"), channel=3, band=""), dict(ssid=N("Heimnetz"), channel=36, band="")], wifi_scan_ts=time.time() - 420,
+        wifi_neighbors=[dict(ssid=f"WLAN-{k}", bssid=f"02:00:5E:10:00:{i:02X}", channel=ch, band="", signal=sig)
+                        for i, (k, ch, sig) in enumerate([("7A21", 1, -58), ("Vodafone-3C", 1, -71), ("FRITZ!Box 7590 KL", 6, -64), ("Telekom-88", 6, -80),
+                                                          ("o2-WLAN42", 11, -77), ("Magenta-5G", 36, -69), ("Nachbar", 40, -74), ("NETGEAR21", 44, -81),
+                                                          ("TP-Link_8F", 100, -86), ("Gast", 11, -83), ("FB-Repeater", 5, -61)])])))
     swports = []
     live = {1: (46e6, 6e6), 3: (12e6, 2e6), 5: (8e6, 22e6), 7: (0, 0), 9: (24e6, 1e6)}
     for no in range(1, 29):
@@ -136,6 +141,7 @@ with db() as c:
         rates={"02:00:5E:00:00:20": [2_400_000, 900_000], "02:00:5E:00:00:22": [300_000, 150_000]})))
     asi = integ("asuswrt", "ASUS EBM68", "192.0.2.3", mesh["id"], dict(summary=dict(new=0, links=7), result=dict(
         info=dict(model="EBM68", firmware="3.0.0.6.102", ip="192.0.2.3"), clients=7, online=6, wlan=7,
+        wifi_radios=[dict(ssid=N("Heimnetz"), channel=1, width=20, band="2.4"), dict(ssid=N("Heimnetz"), channel=149, width=80, band="5")],
         nodes=[dict(name=N("EBM68 Wohnzimmer"), model="EBM68", ip="192.0.2.3", online=True, wired_backhaul=True),
                dict(name=N("EBM68 Büro"), model="EBM68", ip="192.0.2.4", online=True, wired_backhaul=False)],
         traffic={"wan": dict(name="WAN", rx_bps=38_000_000, tx_bps=4_000_000, rx_total=812e9, tx_total=96e9),

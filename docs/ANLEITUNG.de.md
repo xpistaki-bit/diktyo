@@ -430,6 +430,35 @@ nach 15 Minuten kommt die Benachrichtigung *Integration gestört*. Endet die Abf
   Datei bei jedem Export andere Zufallsbytes enthält, vergleicht díktyo den entschlüsselten Inhalt – eine unveränderte
   Konfiguration wird nicht erneut abgelegt.
 
+### WLAN-Kanäle und Nachbarnetze (FRITZ!Box, ASUS)
+
+Im Reiter *Integrationen* erscheint unter den Karten die Tafel **WLAN-Kanäle**, sobald eine FRITZ!Box- oder
+ASUS-Integration ihre Funknetze meldet:
+
+- **Eigene Funknetze** je Gerät und Band mit Kanal (bei ASUS auch Kanalbreite), wie viele Nachbarnetze auf demselben
+  bzw. einem überlappenden Kanal funken, und ein **Vorschlag**, wenn ein anderer Kanal deutlich freier ist. 2,4 GHz:
+  vorgeschlagen werden nur 1, 6, 11 und 13 (die einzigen ohne gegenseitige Überlappung); 5 GHz: je 80-MHz-Block der erste
+  Kanal, Blöcke ohne DFS werden bevorzugt (DFS-Kanäle sind markiert, dort muss der Router bei Radar wechseln). Die
+  Vorschläge für mehrere eigene Geräte werden aufeinander abgestimmt, damit sie sich nicht gegenseitig stören.
+- **Belegung je Kanal** als Balken (hell = alle Nachbarnetze, dunkel = kräftige ab −60 dBm), der eigene Kanal ist
+  umrandet; darunter die Liste der Nachbarnetze mit Signal und welcher Router sie gesehen hat.
+- **Warnungen**: zwei eigene Geräte (z. B. FRITZ!Box und ASUS-Mesh) auf demselben Kanal (teilen sich die Sendezeit) oder
+  – schlimmer – auf teilweise überlappenden Kanälen; ein 2,4-GHz-Kanal außerhalb 1/6/11/13; kräftige Nachbarnetze auf
+  überlappenden 2,4-GHz-Kanälen; mehr als drei Nachbarnetze im selben 5-GHz-Block. Die roten Warnungen stehen auch in der
+  **Übersicht**.
+
+Woher die Daten kommen:
+
+- **FRITZ!Box:** eigene Funknetze über TR-064; die Nachbarnetze liest díktyo höchstens alle 15 Minuten von der Seite
+  *WLAN → Funkkanal* der Weboberfläche (dafür ist das Passwort der Integration nötig). Erkennt díktyo die Liste in einer
+  FRITZ!OS-Version nicht, steht ein Hinweis mit den gefundenen Feldnamen unter der Tafel – bitte melden.
+- **ASUS:** Kanal, Breite und Band aus den Router-Einstellungen; steht der Kanal auf *Auto*, fragt díktyo alle 5 Minuten
+  den tatsächlichen Kanal ab. Die **Nachbarsuche** ist am ASUS standardmäßig aus, weil ein Scan das WLAN kurz
+  unterbrechen kann: in der Integration *Nachbarnetze suchen* auf „ja, alle 30 Minuten“ stellen.
+
+Den Kanal stellst du am Router selbst um (FRITZ!Box: *WLAN → Funkkanal*, ASUS: *Drahtlos → Allgemein*). Steht er auf
+*Auto*, wählt der Router selbst – die Tafel zeigt dann den aktuellen Stand.
+
 ### Proxmox VE
 
 Auf einem Knoten (Shell als root) einen Nur-Lese-Token anlegen:
