@@ -454,25 +454,51 @@ def apply_fritz(c, row, res):
     for cmac, m in res.get("mesh", {}).items():
         if cmac in by_mac:
             groups.setdefault((m["node"], m["iface"], m["medium"]), []).append(cmac)
+    # Hängt die FRITZ!Box selbst an einem Gerät (z. B. Switch, laut SNMP oder von Hand), meldet sie alles dahinter an
+    # dem LAN-Port, an dem dieses Gerät steckt – oft ohne den Switch selbst zu nennen. Diesen Port als eigenen Port der
+    # FRITZ!Box nachtragen; die Geräte dahinter bleiben, wo sie sind (sonst würden sie an die FRITZ!Box „wandern“).
+    up = inventory._uplink_parent(c, fritz)
+    upstream_port = None
+    if up:
+        best = 0
+        for (node, iface, medium), macs in groups.items():
+            if medium != "lan" or not (node == master_mac or not node) or not iface.upper().startswith("LAN"):
+                continue
+            n = sum(1 for m in macs if _behind(c, by_mac[m]["id"], up, fritz))
+            if n > best:
+                best, upstream_port = n, iface
+        if upstream_port:
+            links += set_local_port(c, fritz, up, upstream_port)
     for (node, iface, medium), macs in groups.items():
         target = fritz if node == master_mac or not node else (by_mac.get(node) or {}).get("id")
         if not target:
             continue
+        if medium == "lan" and target == fritz and iface == upstream_port:
+            continue  # Port zum übergeordneten Switch: die Geräte hängen am Switch, nicht direkt an der FRITZ!Box
         if medium == "lan" and len(macs) > 1:
             # mehrere Geräte am selben LAN-Port: direkt angeschlossen ist der Switch (bzw. Access Point) davor
             n = pick_neighbour(macs, by_mac)
             macs = [n] if n else []
         for cmac in macs:
             d = by_mac[cmac]
-            if medium == "lan" and target == fritz and inventory._uplink_parent(c, fritz) == d["id"]:
-                # FRITZ!Box hängt selbst an diesem Gerät (z. B. Switch): ihren LAN-Port an der Verbindung nachtragen
-                links += set_local_port(c, fritz, d["id"], iface)
-                continue
             if d["id"] != target and set_auto_uplink(c, pid, d["id"], target, medium, port_name=iface if medium == "lan" else None, source="fritzbox"):
                 links += 1
     line_events(c, row, res, fritz)
     return dict(device_id=fritz, hosts=stats["hosts"], new=stats["new"], known=stats["known"], offline=stats["offline"], links=links,
-                mesh=bool(res.get("mesh")))
+                mesh=bool(res.get("mesh")), upstream_port=upstream_port or "")
+
+
+def _behind(c, did, anc, stop):
+    """Liegt das Gerät (laut eingetragenen Verbindungen) hinter `anc` – ohne über `stop` (die FRITZ!Box) zu laufen?"""
+    x, seen = did, set()
+    while x and x not in seen:
+        if x == anc:
+            return True
+        if x == stop:
+            return False
+        seen.add(x)
+        x = inventory._uplink_parent(c, x)
+    return False
 
 
 def line_events(c, row, res, device_id):

@@ -63,3 +63,37 @@ def test_fritz_ports_follow_reality(monkeypatch):
     integrations.poll(iid)  # wird es wieder gemeldet, bekommt es keine neue Verbindung
     assert devs()["ONX-1"]["uplink"] is None
 
+
+
+def test_fritz_port_to_switch_without_switch_in_mesh(monkeypatch):
+    """Typisch: Die FRITZ!Box meldet alle Geräte hinter dem Switch an „LAN 1“, den Switch selbst aber nicht."""
+    cl = login()
+    pid = cl.post("/api/profiles", json={"name": "Switch unsichtbar"}, headers=H).json()["profile"]["id"]
+    P = f"/api/profiles/{pid}"
+    with db() as c:
+        iid = c.execute("INSERT INTO integrations(profile_id, driver, name, host, created) VALUES(?, 'fritzbox', 'FB', '192.0.2.1', ?)",
+                        (pid, now())).lastrowid
+    host = lambda ip, mac, name: dict(ip=ip, mac=mac, name=name, interface="Ethernet", active=True)  # noqa: E731
+    hosts = [host("192.0.2.3", PC, "PC"), host("192.0.2.4", ONX, "EBM68")]
+    mesh = {}
+    monkeypatch.setattr(fritzbox, "poll", lambda conf, st: (dict(info=dict(model="FRITZ!Box 6591 Cable"), auth=True, wlan=[], hosts=hosts, mesh=mesh), {}, st))
+    integrations.poll(iid)
+    mk = lambda **kw: cl.post(f"{P}/devices", json={"status": "confirmed", **kw}, headers=H).json()["id"]  # noqa: E731
+    sw = mk(name="XGS1935", type="switch", mac=SW, ports=[{"count": 24, "kind": "rj45", "speed": "1G"}])
+    devs = lambda: {d["name"]: d for d in cl.get(f"{P}/devices").json()["devices"]}  # noqa: E731
+    d = devs()
+    fb, pc, ebm = d["FRITZ!Box 6591 Cable"]["id"], d["PC"]["id"], d["EBM68"]["id"]
+    cl.put(f"{P}/devices/{ebm}", json={"name": "EBM68", "type": "mesh", "status": "confirmed"}, headers=H)
+    swp = {p["name"]: p["id"] for p in cl.get(f"{P}/devices/{sw}/ports").json()["ports"]}
+    with db() as c:  # so hat es SNMP erkannt: PC an Port 3, EBM68 an Port 2, FRITZ!Box an Port 21 (eigener Port unbekannt)
+        integrations.set_auto_uplink(c, pid, pc, sw, "lan", port_id=swp["3"], source="snmp")
+        integrations.set_auto_uplink(c, pid, ebm, sw, "lan", port_id=swp["2"], source="snmp")
+        integrations.set_auto_uplink(c, pid, fb, sw, "lan", port_id=swp["21"], source="snmp")
+    mesh.update({PC: dict(node=FB, iface="LAN 1", medium="lan", master=True), ONX: dict(node=FB, iface="LAN 1", medium="lan", master=True)})
+    summary = integrations.poll(iid)
+    d = devs()
+    assert summary["upstream_port"] == "LAN 1"
+    assert d["FRITZ!Box 6591 Cable"]["uplink"]["local_port_name"] == "LAN 1" and d["FRITZ!Box 6591 Cable"]["uplink"]["port_name"] == "21"
+    assert d["EBM68"]["uplink"]["device_id"] == sw and d["EBM68"]["uplink"]["port_name"] == "2"  # bleibt am Switch
+    fbp = {p["name"]: p["peer"] for p in cl.get(f"{P}/devices/{fb}/ports").json()["ports"]}
+    assert fbp["LAN 1"]["device_id"] == sw

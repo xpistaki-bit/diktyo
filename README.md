@@ -137,7 +137,7 @@ Each profile has tabs such as **Devices**, **History**, **Integrations**, **IPAM
 - **Port assignments stay current:** a port detected by an integration is released when another device is reported
   there (after 30 minutes without confirmation) or when no source has reported the connection for seven days; ignored
   devices lose their detected connections. If the FRITZ!Box itself hangs on a switch, its own LAN port is filled in from
-  its mesh data. Manual connections are never changed (an empty own-port field may be filled in). díktyo only documents the bundle – set it
+  its mesh data – also when it only reports the devices behind the switch at that port. Manual connections are never changed (an empty own-port field may be filled in). díktyo only documents the bundle – set it
   up on both ends before plugging in the second cable, otherwise the two cables form a loop.
 - **IPAM:** subnets with gateway, DNS, DHCP range and VLAN; usage per subnet; assigned and free addresses (free for
   static use vs. inside the DHCP pool). Notes point out duplicate IPs or MACs, static IPs inside the DHCP range,

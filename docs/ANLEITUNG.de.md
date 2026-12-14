@@ -366,8 +366,9 @@ nach 15 Minuten kommt die Benachrichtigung *Integration gestört*. Endet die Abf
 - Mit Benutzer (*System → FRITZ!Box-Benutzer*, Recht „FRITZ!Box Einstellungen“): zusätzlich Mesh-Topologie (welches
   Gerät an welchem LAN-Port bzw. WLAN hängt), WLAN-Daten und das Konfigurations-Backup.
 - **Port-Belegung bleibt aktuell:** Hängt die FRITZ!Box selbst an einem Switch (z. B. an Port 21, erkannt per SNMP oder
-  von Hand eingetragen), trägt díktyo ihren eigenen LAN-Port dazu ein, sobald sie meldet, an welchem Port der Switch
-  steckt – nur wenn das Feld noch leer ist. Ein Gerät, das nur kurz an einem Port hing, belegt ihn nicht mehr dauerhaft:
+  von Hand eingetragen), trägt díktyo ihren eigenen LAN-Port dazu ein – nur wenn das Feld noch leer ist. Die FRITZ!Box
+  nennt den Switch selbst oft nicht, sondern meldet alle Geräte dahinter an demselben LAN-Port; daran erkennt díktyo den
+  Port (die Geräte bleiben dabei am Switch). Das passiert bei der nächsten Abfrage der FRITZ!Box. Ein Gerät, das nur kurz an einem Port hing, belegt ihn nicht mehr dauerhaft:
   Meldet die FRITZ!Box dort ein anderes Gerät, übernimmt es den Port; meldet sieben Tage lang keine Quelle die
   Verbindung, wird der Port frei (das Gerät bleibt unter der FRITZ!Box, nur ohne Port). **Ignorierte** Geräte verlieren
   ihre automatisch erkannten Verbindungen. Von Hand gesetzte Verbindungen bleiben immer, wie sie sind. Das gilt genauso
