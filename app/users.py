@@ -31,7 +31,7 @@ def check_new_pw(pw):
     return pw
 
 
-THEMES = ("hud", "graphit")  # Darstellung; die Farben stehen in style.css unter :root[data-theme=…]
+THEMES = ("hud", "graphit", "noc")  # Darstellung; die Farben stehen in style.css unter :root[data-theme=…]
 
 
 def public(r):

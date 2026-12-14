@@ -18,13 +18,18 @@ def test_theme_per_user():
     # Sprache allein ändert das Theme nicht
     cl.put("/api/auth/me", json={"theme": "graphit"}, headers=H)
     assert cl.put("/api/auth/me", json={"lang": "en"}, headers=H).json()["user"]["theme"] == "graphit"
+    assert cl.put("/api/auth/me", json={"theme": "noc"}, headers=H).json()["user"]["theme"] == "noc"
 
 
 def test_theme_assets():
     html = (STATIC / "index.html").read_text(encoding="utf-8")
     assert html.index("/theme.js") < html.index("<body>")  # vor dem ersten Zeichnen
     css = (STATIC / "style.css").read_text(encoding="utf-8")
-    assert ':root[data-theme="graphit"]' in css
+    assert ':root[data-theme="graphit"]' in css and ':root[data-theme="noc"]' in css
+    # NOC: Statusfarben nur für Zustände, Datenreihen blau/violett
+    noc = css[css.index(':root[data-theme="noc"]'):]
+    noc = noc[:noc.index("}")]
+    assert "--ok:#10B981" in noc and "--warn:#F59E0B" in noc and "--err:#EF4444" in noc and "--c1:#38BDF8" in noc and "--c2:#A78BFA" in noc
     from app.users import THEMES
     js = (STATIC / "theme.js").read_text(encoding="utf-8")
     assert all(f"id: '{t}'" in js for t in THEMES)

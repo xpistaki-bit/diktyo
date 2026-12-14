@@ -82,7 +82,11 @@ díktyo dann beim DNS des Subnetzes ab (Gateway bzw. DNS-Angabe im IPAM), die MA
   Profil steht oben nur noch Name und Beschreibung.
 - **Darstellung (Theme):** ganz oben unter *Mein Konto*. **HUD** ist das Original (Leuchtlinien, Raster,
   Eckwinkel). **Graphit** ist ruhiger: warmes Anthrazit, kein Leuchten, größere Rundungen, Überschriften in normaler
-  Schrift und ein Akzent in Iris-Blau; IP-Adressen, Ports und VLAN-Nummern bleiben in Monospace. Die Wahl gilt sofort,
+  Schrift und ein Akzent in Iris-Blau; IP-Adressen, Ports und VLAN-Nummern bleiben in Monospace. **NOC** hat dieselbe
+  ruhige Form, aber ein tiefes Schiefer statt Schwarz und eine **strikte Bedeutungs-Trennung**: Grün, Amber und Rot
+  stehen nur für Zustände (online/gesund, Aktion nötig wie Updates und neue Geräte, Ausfall/Fehler), Datenreihen wie
+  Download, Upload und Port-Traffic sind Himmelblau und Violett – so konkurriert ein Diagramm nie mit einer echten
+  Warnung. Gedacht für den großen Monitor, den man über den Tag überfliegt. Die Wahl gilt sofort,
   wird am Konto gespeichert und folgt dir auf andere Geräte. Topologie-Linien und Diagramme übernehmen die Farben des
   Themes; PDF-Ausgaben bleiben hell.
 
