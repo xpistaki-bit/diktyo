@@ -947,7 +947,7 @@ async function integrationDialog(ctx, i, drv) {
     ? `<select name="${f.key}">${f.options.map(([k, n]) => `<option value="${h(k)}" ${k === val(f) ? 'selected' : ''}>${h(t(n))}</option>`).join('')}</select>`
     : f.type === 'textarea' ? `<textarea name="${f.key}" rows="5" class="mono small" autocomplete="off" spellcheck="false" ${f.placeholder ? `placeholder="${h(f.placeholder)}"` : ''}>${h(val(f))}</textarea>`
     : f.type === 'sshpub' ? `<div class="sshpub" data-sshpub><p class="muted small">${t('wird erzeugt …')}</p></div>`
-    : `<input name="${f.key}" type="${f.type === 'password' ? 'password' : f.type === 'number' ? 'number' : 'text'}" autocomplete="off" value="${h(val(f))}" ${f.placeholder ? `placeholder="${h(f.placeholder)}"` : ''} ${f.required ? 'required' : ''}>`}</div>`).join('');
+    : `<input name="${f.key}" type="${f.type === 'password' ? 'password' : f.type === 'number' ? 'number' : 'text'}" ${f.type === 'password' ? 'data-bwignore data-1p-ignore data-lpignore="true"' : ''} autocomplete="off" value="${h(val(f))}" ${f.placeholder ? `placeholder="${h(f.placeholder)}"` : ''} ${f.required ? 'required' : ''}>`}</div>`).join('');
   const res = await dialog(i.id ? i.name : t(drv.name), `
     ${steps ? `<ol class="steps">${steps.map(x => `<li>${t(x)}</li>`).join('')}</ol>` : ''}
     ${DRIVER_HELP[drv.key] ? `<p class="muted small" style="margin-top:0">${t(DRIVER_HELP[drv.key])}</p>` : ''}

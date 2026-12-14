@@ -167,7 +167,7 @@ function viewSetup() {
 function viewRestore() {
   authFrame(t('Aus Sicherung wiederherstellen'), t('Übernimmt Konten, Profile, Geräte und Einstellungen aus einer díktyo-Sicherung (ZIP). Danach meldest du dich mit deinem bisherigen Konto an.'),
     `<form id="f"><label>${t('Sicherungsdatei (ZIP)')}</label><input name="file" type="file" accept=".zip,application/zip" required>
-     <label>${t('Backup-Passphrase (falls vergeben)')}</label><input name="passphrase" type="password" autocomplete="off">
+     <label>${t('Backup-Passphrase (falls vergeben)')}</label><input name="passphrase" type="password" data-bwignore data-1p-ignore data-lpignore="true" autocomplete="off">
      <p class="hint">${t('Ohne Passphrase werden Konten und Daten übernommen, gespeicherte Zugangsdaten (z. B. SMTP-Passwort) aber nicht.')}</p>
      <div class="actions"><a href="#/">${t('Zurück')}</a><button class="pri">${t('Wiederherstellen')}</button></div></form>`);
   $('#f').onsubmit = async ev => {
@@ -364,7 +364,7 @@ async function viewSettings(pidWant = 0) {
         <div><label>${t('Port')}</label><input name="port" inputmode="numeric" value="${h(smtp.port || '587')}"></div>
         <div><label>${t('Verschlüsselung')}</label><select name="security">${[['starttls', 'STARTTLS'], ['ssl', 'SSL/TLS'], ['none', t('keine')]].map(([k, n]) => `<option value="${k}" ${(smtp.security || 'starttls') === k ? 'selected' : ''}>${n}</option>`).join('')}</select></div>
         <div><label>${t('Benutzername')}</label><input name="user" autocomplete="off" value="${h(smtp.user || '')}"></div>
-        <div><label>${t('Passwort')}</label><input name="password" type="password" autocomplete="new-password" value="${h(smtp.password || '')}"></div>
+        <div><label>${t('Passwort')}</label><input name="password" type="password" data-bwignore data-1p-ignore data-lpignore="true" autocomplete="new-password" value="${h(smtp.password || '')}"></div>
         <div><label>${t('Absender')}</label><input name="sender" value="${h(smtp.sender || '')}" placeholder="diktyo@example.com"></div>
       </div>
       <label>${t('Adresse der Weboberfläche (für Links in E-Mails, optional)')}</label><input name="app_url" value="${h(smtp.app_url || '')}" placeholder="http://192.168.178.50:8090">
@@ -457,7 +457,7 @@ async function renderDetection(el) {
   const r = await api('GET', '/api/settings/detection');
   el.innerHTML = `<form class="panel stack" id="det"><h3>${t('Erkennung')}</h3>
     <div class="grid2">
-      <div><label>${t('Fingerbank-API-Schlüssel (optional)')}</label><input name="fingerbank_key" type="password" autocomplete="off" value="${h(r.fingerbank_key)}">
+      <div><label>${t('Fingerbank-API-Schlüssel (optional)')}</label><input name="fingerbank_key" type="password" data-bwignore data-1p-ignore data-lpignore="true" autocomplete="off" value="${h(r.fingerbank_key)}">
         <small class="muted">${t('Kostenlos auf fingerbank.org. Wird nur genutzt, wenn er in einem Profil unter Netzscan eingeschaltet ist; dann gehen MAC-Adresse und Hostname an fingerbank.org.')}</small></div>
       <div><label>${t('Herstellerliste (IEEE)')}</label><p style="margin:4px 0">${r.oui.entries ? t('{n} Einträge, Stand {d}', { n: r.oui.entries.toLocaleString(), d: h(r.oui.updated) }) : t('noch nicht geladen')}</p>
         <button type="button" class="sm" id="ouiup">${t('Jetzt aktualisieren')}</button>
@@ -482,7 +482,7 @@ async function renderAI(el) {
   el.innerHTML = `<form class="panel stack" id="aif"><h3>${t('KI-Recherche (Claude API)')}</h3>
     <p class="muted small" style="margin:0">${t('Optional. Im Katalog recherchiert Claude mit der Websuche Datenblätter (Ports, WLAN, Eckdaten) und schlägt einen Eintrag mit Quellen vor. Gesendet werden nur Hersteller, Modell und erkannte Eckdaten – nie Seriennummern, IP-Adressen oder Daten aus deinem Netz. Die Kosten trägt dein Anthropic-Konto (meist wenige Cent je Recherche).')}</p>
     <div class="grid2">
-      <div><label>${t('API-Schlüssel')}</label><input name="key" type="password" autocomplete="off" value="${h(r.key)}" placeholder="sk-ant-…">
+      <div><label>${t('API-Schlüssel')}</label><input name="key" type="password" data-bwignore data-1p-ignore data-lpignore="true" autocomplete="off" value="${h(r.key)}" placeholder="sk-ant-…">
         <small class="muted">${t('Aus der Claude Console (platform.claude.com → API Keys). Wird verschlüsselt gespeichert.')}</small></div>
       <div><label>${t('Modell')}</label><select name="model">${r.models.map(m => `<option value="${m.id}" ${m.id === r.model ? 'selected' : ''}>${h(m.name)} – $${m.price_in}/$${m.price_out} ${t('je 1 Mio. Token')}</option>`).join('')}</select>
         <small class="muted">${t('Standard: Claude Opus 5.5 (beste Recherche). Dazu kommen 1 Cent je Websuche (höchstens 5 je Recherche).')}</small></div>
@@ -505,7 +505,7 @@ async function renderBackup(el) {
       <div class="row between"><b>${t(TARGET[tg.type])}</b><button type="button" class="sm danger" data-rmt>${t('Entfernen')}</button></div>
       ${tg.type === 'local' ? `<label>${t('Pfad im Container')}</label><input data-f="path" value="${h(tg.path || '')}" placeholder="/mnt/sicherung">`
       : tg.type === 'webdav' ? `<label>${t('Adresse')}</label><input data-f="url" value="${h(tg.url || '')}" placeholder="https://cloud.example.com/remote.php/dav/files/NAME/diktyo">
-        <div class="grid2"><div><label>${t('Benutzername')}</label><input data-f="user" value="${h(tg.user || '')}"></div><div><label>${t('Passwort')}</label><input data-f="password" type="password" autocomplete="new-password" value="${h(tg.password || '')}"></div></div>`
+        <div class="grid2"><div><label>${t('Benutzername')}</label><input data-f="user" value="${h(tg.user || '')}"></div><div><label>${t('Passwort')}</label><input data-f="password" type="password" data-bwignore data-1p-ignore data-lpignore="true" autocomplete="new-password" value="${h(tg.password || '')}"></div></div>`
       : `<label>${t('rclone-Ziel')}</label><input data-f="remote" value="${h(tg.remote || '')}" placeholder="gdrive:diktyo">
         <small class="muted">${t('Form „Name:Ordner“, z. B. gdrive:diktyo. Der Name ist eine in rclone eingerichtete Verbindung.')} <span data-remotes></span></small>
         <div class="row" style="margin-top:6px"><button type="button" class="sm" data-gdrive>${t('Google Drive verbinden')}</button></div>`}</div>`);
@@ -516,7 +516,7 @@ async function renderBackup(el) {
     <div class="grid2">
       <div><label>${t('Automatisch sichern')}</label><select name="auto_hours">${[[0, 'aus'], [12, 'alle 12 Stunden'], [24, 'täglich'], [168, 'wöchentlich']].map(([v, n]) => `<option value="${v}" ${+s.auto_hours === v ? 'selected' : ''}>${t(n)}</option>`).join('')}</select>
         <small class="muted">${t('Nur wenn sich seit der letzten Sicherung etwas geändert hat.')}</small></div>
-      <div><label>${t('Backup-Passphrase')}</label><input name="passphrase" type="password" autocomplete="new-password" value="${h(s.passphrase)}" placeholder="${t('mindestens 8 Zeichen')}">
+      <div><label>${t('Backup-Passphrase')}</label><input name="passphrase" type="password" data-bwignore data-1p-ignore data-lpignore="true" autocomplete="new-password" value="${h(s.passphrase)}" placeholder="${t('mindestens 8 Zeichen')}">
         <small class="muted">${t('Verschlüsselt gespeicherte Zugangsdaten in der Sicherung. Ohne Passphrase bleiben sie draußen. Gut aufheben: ohne sie lassen sich die Zugangsdaten nicht wiederherstellen.')}</small></div>
     </div>
     <div class="row"><button class="pri">${t('Speichern')}</button><button type="button" id="runbk">${t('Jetzt sichern')}</button>

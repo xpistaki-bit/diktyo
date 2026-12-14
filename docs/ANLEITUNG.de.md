@@ -68,6 +68,9 @@ díktyo dann beim DNS des Subnetzes ab (Gateway bzw. DNS-Angabe im IPAM), die MA
   E-Mail-Versand, OIDC, Erkennung, KI-Recherche, Sicherung). Jede Kachel hat oben einen Kopf mit ihrem Namen. Bei den
   Benachrichtigungen stehen die Ereignisse (*Melden bei*) rechts neben den Kanälen; unter *System* stehen *Erkennung* und
   *KI-Recherche* gleich groß nebeneinander, die *Sicherung* darunter neben der OIDC-Anmeldung.
+- **Passwortmanager:** Felder für Zugangsdaten von Geräten und Diensten (SMTP, OIDC, Backup-Passphrase, API-Schlüssel,
+  Integrationen) sind für Bitwarden, 1Password und LastPass als „nicht speichern“ markiert; nur die díktyo-Anmeldung
+  und das eigene Passwort bietet der Passwortmanager zum Speichern an.
 - **Datenbank** (*Einstellungen → System*, ganz unten): Größe der SQLite-Datei, die größten Tabellen mit Zeilenzahl und
   die Aufbewahrung je Datenart (Messwerte 2–14 Tage einstellbar, Online/Offline-Wechsel 90 Tage, Änderungsverlauf ein
   Jahr, Auffälligkeiten 30 Tage, Prüfungen und DHCP-Beobachtung 90 Tage, Speedtests zwei Jahre). Alles mit Zeitreihen

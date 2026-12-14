@@ -615,6 +615,11 @@ shows progress and reloads into the new version. The web app never runs anything
 branch live in `/opt/diktyo/update.conf`. Existing installations get the update service with their next update via
 `update-proxmox.sh`. Docker: rebuild with `git pull && docker compose up -d --build`.
 
+## Password managers
+
+Secret fields for devices and services (SMTP, OIDC, backup passphrase, API keys, integrations) are marked as
+"do not save" for Bitwarden, 1Password and LastPass; only the díktyo login and your own password are offered for saving.
+
 ## Database
 
 *Settings → System → Database* (admins) shows the size of the SQLite file, the largest tables with row counts and the

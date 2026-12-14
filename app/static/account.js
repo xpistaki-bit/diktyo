@@ -184,7 +184,7 @@ async function oidcSettings(el) {
     <label>${t('Aussteller (Issuer-URL)')}</label><input name="issuer" class="mono" value="${h(s.issuer)}" placeholder="https://auth.example.com/application/o/diktyo/">
     <div class="grid2">
       <div><label>${t('Client-ID')}</label><input name="client_id" class="mono" autocomplete="off" value="${h(s.client_id)}"></div>
-      <div><label>${t('Client-Secret')}</label><input name="client_secret" type="password" autocomplete="new-password" value="${h(s.client_secret)}" placeholder="${h(t('leer bei öffentlichem Client (nur PKCE)'))}"></div>
+      <div><label>${t('Client-Secret')}</label><input name="client_secret" type="password" data-bwignore data-1p-ignore data-lpignore="true" autocomplete="new-password" value="${h(s.client_secret)}" placeholder="${h(t('leer bei öffentlichem Client (nur PKCE)'))}"></div>
     </div>
     <h4>${t('Konten')}</h4>
     ${chk('auto_create', t('Konten automatisch anlegen'), t('Wer sich beim Anbieter anmelden darf, bekommt ein díktyo-Konto (ohne Profile, bis jemand sie teilt). Aus: nur bestehende Konten.'))}
@@ -259,7 +259,7 @@ async function updatePanel(el) {
     const tick = async () => {
       try {
         const s = await (await fetch('/api/state')).json();
-        if (target && s.version === target) { updatePanel.following = false; toast(t('díktyo läuft jetzt in Version {v}', { v: target })); setTimeout(() => location.reload(), 1200); return; }
+        if (target && s.version === target) { updatePanel.following = false; toast(t('díktyo läuft jetzt in Version {v}', { v: target })); setTimeout(() => { document.querySelectorAll('input[type=password]').forEach(i => { i.value = ''; }); location.reload(); }, 1200); return; }
         try { r = await api('GET', '/api/update'); draw(); } catch { }
         if (r.status?.state === 'error') { updatePanel.following = false; return; }
       } catch {

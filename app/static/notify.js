@@ -26,12 +26,12 @@ async function notifySettings(ctx, el) {
       <div><label class="chk"><input type="checkbox" name="ntfy" ${s.ntfy ? 'checked' : ''} ${dis}> <b>ntfy</b></label>
         <div class="grid2" style="gap:0 10px"><div><label>${t('Server')}</label><input name="ntfy_url" value="${h(s.ntfy_url)}" placeholder="https://ntfy.sh" ${dis}></div>
           <div><label>${t('Thema (Topic)')}</label><input name="ntfy_topic" value="${h(s.ntfy_topic)}" placeholder="diktyo-${Math.random().toString(36).slice(2, 10)}" ${dis}></div></div>
-        <label>${t('Zugangstoken (optional, bei geschütztem Thema)')}</label><input name="ntfy_token" type="password" autocomplete="off" value="${h(s.ntfy_token)}" ${dis}>
+        <label>${t('Zugangstoken (optional, bei geschütztem Thema)')}</label><input name="ntfy_token" type="password" data-bwignore data-1p-ignore data-lpignore="true" autocomplete="off" value="${h(s.ntfy_token)}" ${dis}>
         <small class="muted">${t('In der ntfy-App das gleiche Thema abonnieren. Bei ntfy.sh kann jeder ein Thema lesen, der den Namen kennt – einen schwer erratbaren Namen wählen oder einen eigenen ntfy-Server nutzen.')}</small></div>
     </div>
     <div class="nt-webhook"><label class="chk"><input type="checkbox" name="webhook" ${s.webhook ? 'checked' : ''} ${dis}> <b>Webhook</b></label>
       <div class="grid2"><div><label>${t('Adresse')}</label><input name="webhook_url" value="${h(s.webhook_url)}" placeholder="http://homeassistant.local:8123/api/webhook/diktyo" ${dis}></div>
-        <div><label>${t('Geheimnis für die Signatur (optional)')}</label><input name="webhook_secret" type="password" autocomplete="off" value="${h(s.webhook_secret)}" ${dis}></div></div>
+        <div><label>${t('Geheimnis für die Signatur (optional)')}</label><input name="webhook_secret" type="password" data-bwignore data-1p-ignore data-lpignore="true" autocomplete="off" value="${h(s.webhook_secret)}" ${dis}></div></div>
       <small class="muted">${t('díktyo schickt die Meldungen als JSON per POST – z. B. an Home Assistant (Automation mit Webhook-Auslöser), n8n oder Node-RED. Mit Geheimnis trägt jede Nachricht die Kopfzeile X-Diktyo-Signature (HMAC-SHA256 des Inhalts).')}</small></div>
     </div><div class="nt-side">
     <label>${t('Melden bei')}</label>
