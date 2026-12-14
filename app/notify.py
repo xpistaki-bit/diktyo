@@ -37,11 +37,12 @@ KINDS = {  # Art -> (deutsch, englisch, ntfy-Priorität, ntfy-Tag)
     "nas_problem": ("NAS {name}: {text}", "NAS {name}: {text}", 4, "floppy_disk"),
     "rule_fired": ("Regel ausgelöst: {name} {what} → {label}: {message}", "Rule fired: {name} {what} → {label}: {message}", 4, "robot"),
     "net_quality": ("Verbindungsqualität: {target} – {loss} % Verlust, {rtt} ms", "Connection quality: {target} – {loss} % loss, {rtt} ms", 4, "chart_with_downwards_trend"),
+    "anomaly": ("Auffällig: {text_de}", "Unusual: {text_en}", 4, "mag"),
     "cert_expiring": ("Zertifikat läuft ab: {name} – noch {days} Tage (bis {expires})", "Certificate expiring: {name} – {days} days left (until {expires})", 4, "lock"),
 }
 DEFAULT_KINDS = ["device_offline", "new_device", "quarantined", "action_undo_failed", "schedule_failed", "speed_slow", "backup_failed",
                  "integration_failed", "line_degraded", "port_forward_new", "watch_change", "security_finding", "ip_conflict", "mac_conflict",
-                 "check_down", "cert_expiring", "net_quality", "rule_fired", "nas_problem", "vpn_key_expiring"]
+                 "check_down", "cert_expiring", "net_quality", "rule_fired", "nas_problem", "vpn_key_expiring", "anomaly"]
 DEFAULTS = dict(email=False, email_to="", ntfy=False, ntfy_url="https://ntfy.sh", ntfy_topic="", ntfy_token="", kinds=DEFAULT_KINDS,
                 lang="de", only_infra_offline=False, webhook=False, webhook_url="", webhook_secret="", monthly_report=False, monthly_from="")
 SECRETS = ("ntfy_token", "webhook_secret")

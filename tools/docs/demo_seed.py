@@ -164,4 +164,22 @@ with db() as c:
         for d_, base in ((fb, 1.2), (sw, 0.8), (mesh, 2.4), (mesh2, 6.5), (pve, 0.6), (nas, 0.9)):
             vals[f"d{d_['id']}:rtt"] = base * (0.7 + 0.6 * random.random()) + (8 if random.random() < 0.01 else 0)
         metrics.put(c, pid, vals, ts=ts)
+    # Auffälligkeiten: gelernte Normalwerte (für die Anzeige „gelernt“ etwas älter gemacht) und drei Funde
+    from app import anomaly
+    anomaly.learn_metrics(c, pid, t)
+    anomaly.learn_presence(c, pid, t)
+    c.execute("UPDATE anomaly_base SET n=n+8 WHERE profile_id=?", (pid,))
+    for d_ in (fb, sw, mesh, mesh2, pve, nas, tv):
+        for h_ in range(24):
+            c.execute("INSERT OR IGNORE INTO anomaly_base(profile_id, key, slot, n, mean, var, updated) VALUES(?,?,?,?,?,?,?)",
+                      (pid, f"on:d{d_['id']}", h_, 12, 1.0 if d_ is not tv else (0.0 if h_ < 7 else 0.8), 0, t))
+    k_ = f"i{fbi}:wan:tx"
+    de_, en_, did_ = anomaly.label(c, pid, k_)
+    for kind_, key_, did_x, val_, exp_, up_, unit_, det_, st_, age_ in [
+            ("metric", k_, did_, 48e6, 1.6e6, 7.4e6, "bps", dict(label_de=de_, label_en=en_, z=9.1, basis="day", n=12), "open", 1500),
+            ("presence_on", f"on:d{tv['id']}", tv["id"], 1, 0.0, None, "", dict(device=N("Fernseher"), hour=3), "open", 2400),
+            ("ports_new", f"ports:d{nas['id']}:1", nas["id"], None, None, None, "", dict(device="NAS", opened=[5001]), "normal", 3 * 86400)]:
+        c.execute("""INSERT INTO anomalies(profile_id, kind, key, device_id, first_ts, last_ts, closed_ts, value, expected, upper, unit, detail, status, hits)
+                     VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,2)""", (pid, kind_, key_, did_x, t - age_, t - 60, t - age_ + 600 if st_ != "open" else None,
+                                                             val_, exp_, up_, unit_, json.dumps(det_, ensure_ascii=False), st_))
 print(json.dumps(dict(pid=pid, switch=sw["id"], fritz=fb["id"])))

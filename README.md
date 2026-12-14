@@ -11,7 +11,7 @@ in German and English.
 
 [![Topology with live throughput](docs/img/start/en-08-topology.webp)](docs/GETTING-STARTED.md)
 
-> **Status: v0.64 – MVP (M0–M6) complete, phase 2 in progress.** German step-by-step guide:
+> **Status: v0.65 – MVP (M0–M6) complete, phase 2 in progress.** German step-by-step guide:
 > [docs/ANLEITUNG.de.md](docs/ANLEITUNG.de.md). Plan, add-ons and improvements: [docs/ROADMAP.de.md](docs/ROADMAP.de.md).
 
 ## Installation
@@ -468,6 +468,18 @@ Assistant): vendor, model, role (coordinator/router/end device), power source an
 Zigbee2MQTT – reachability; optionally the Zigbee network map (every 6 hours) for the parent router and the link quality
 (LQI). Devices are added without IP address and appear in the topology with the new link type "radio", grouped under the
 coordinator or their router, with the LQI shown on the node. Z-Wave JS UI via its MQTT gateway API (getNodes).
+
+## Anomaly detection
+
+díktyo learns what is normal in your network and reports clear deviations – locally, without an AI service. For every
+series (internet ↓/↑, switch ports, DNS queries, latency/loss to fixed targets, service response times, plug power,
+per-device traffic) it keeps a moving mean and spread per hour of day and, after about three weeks, per hour of week.
+Every 15 minutes the last half hour is compared; only clear upward spikes, twice in a row and with a minimum absolute
+gap, are reported. It also learns when each device is usually online (back-filled from the online history) and reports
+devices online at unusual hours or missing when they are normally always present, newly open ports on known devices and
+a changed DHCP fingerprint for a known MAC (possible MAC spoofing). "Is normal" teaches díktyo the value, "stop reporting"
+excludes the series or device; sensitivity low/medium/high. Shown in the History tab and on the overview, notification
+kind "anomaly". Learning phase: a few days.
 
 ## Wi-Fi channels and neighbouring networks
 

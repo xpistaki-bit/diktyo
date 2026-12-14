@@ -793,3 +793,4 @@ ERR_EN.update({
     "Nachbarnetze suchen (experimentell, kann das WLAN kurz unterbrechen)": "Search neighbouring networks (experimental, may briefly interrupt Wi-Fi)",
     "ja, alle 30 Minuten": "yes, every 30 minutes"
 })
+ERR_EN.update({"Auffälligkeit nicht gefunden": "Anomaly not found"})

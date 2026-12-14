@@ -1143,6 +1143,39 @@ Der Reiter **Verlauf** zeigt, was sich wann geändert hat – und wodurch:
 - Wechselt ein Handy nur zwischen WLAN- bzw. Mesh-Zugangspunkten (Roaming), wird das nicht eingetragen.
 - Der Verlauf wird ein Jahr aufbewahrt und ist Teil der díktyo-Sicherung.
 
+### Auffälligkeiten
+
+Ganz oben im Reiter **Verlauf** steht die Tafel **Auffälligkeiten**. díktyo lernt dafür, was in deinem Netz normal ist,
+und meldet deutliche Abweichungen – ohne KI-Dienst, alles läuft lokal:
+
+- **Ungewöhnliche Messwerte:** Für jede Messreihe (Internet ↓/↑, Switch-Ports, DNS-Anfragen, Latenz und Paketverlust zu
+  den festen Zielen, Antwortzeiten der Dienst-Prüfungen, Leistung von Steckdosen, Datenrate je Gerät aus den
+  Integrationen) merkt sich díktyo, was zu welcher Stunde üblich ist – je Tagesstunde und, nach etwa drei Wochen, je
+  Wochenstunde (Dienstag 3 Uhr ist anders als Samstag 20 Uhr). Alle 15 Minuten vergleicht es die letzte halbe Stunde damit.
+  Gemeldet wird nur ein **deutlicher Ausschlag nach oben, zweimal hintereinander**, und nur, wenn auch der Abstand zählt
+  (z. B. mindestens 2 Mbit/s oder 20 ms mehr). Beispiel: „FRITZ!Box: Internet ↑ Upload: 48 Mbit/s – üblich um diese
+  Zeit 1,6 Mbit/s (bis 7,4 Mbit/s)“. Die Ping-Latenz einzelner Geräte und Füllstände von Laufwerken prüft díktyo nicht
+  (schwanken zu stark bzw. ändern sich nur langsam).
+- **Gerät zu ungewohnter Zeit:** díktyo lernt aus dem Online/Offline-Verlauf, zu welchen Stunden ein Gerät üblicherweise
+  da ist (rückwirkend bis 28 Tage). Ist es zu einer Stunde online, zu der es sonst (fast) nie da ist, kommt eine Meldung –
+  ebenso, wenn ein Gerät, das zu dieser Zeit sonst immer da ist, seit über einer Stunde fehlt.
+- **Neue offene Ports** auf einem bekannten Gerät (aus dem Dienste-Scan).
+- **Anderer DHCP-Fingerabdruck** zu einer bekannten MAC-Adresse (nur mit eingeschalteter passiver DHCP-Erkennung): Meldet
+  sich unter der MAC des Laptops plötzlich ein Gerät mit anderem Betriebssystem, kann jemand die MAC übernommen haben.
+
+**Lernphase:** Die ersten Tage meldet díktyo nichts. Messwerte lernt es rückwirkend aus den gespeicherten Werten
+(Aufbewahrung der Messwerte, Standard 2 Tage), danach laufend; nach etwa 4–5 Tagen wird verglichen. Oben rechts steht,
+wie viele Messreihen und Geräte schon genug gelernt sind. Stunden, in denen eine Auffälligkeit offen war, lernt díktyo
+nicht mit – ein dauerhafter Upload wird so nicht von selbst „normal“.
+
+**Bedienung:** *ist normal* lernt den Wert mit (bzw. zählt das Gerät zu dieser Stunde als üblich) und schweigt sechs
+Stunden zu dieser Messreihe. *nicht mehr melden* nimmt die Messreihe bzw. das Gerät ganz aus; unter *Nicht geprüft*
+lässt es sich wieder aufnehmen. Die **Empfindlichkeit** (niedrig/mittel/hoch) bestimmt, wie weit ein Wert danebenliegen
+muss; mit *aktiv* schaltest du alles ab. Offene Auffälligkeiten stehen auch in der **Übersicht**; als Benachrichtigung
+gibt es die Art *Auffälligkeit* (E-Mail, ntfy, Webhook, Home Assistant). díktyo ändert dabei nichts im Netz. Was
+díktyo nicht sieht, kann es nicht melden: Wohin ein Gerät Verbindungen aufbaut, weiß es nur mit ntopng – eine
+Frühwarnung, kein Einbruchserkennungssystem.
+
 ## 7. Konfigurations-Backups der Geräte
 
 - FRITZ!Box (mit Benutzer), ASUS-Router, OPNsense, OpenWrt und Switches per SSH sichern ihre Konfiguration wöchentlich oder täglich

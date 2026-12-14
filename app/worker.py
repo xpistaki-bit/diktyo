@@ -190,6 +190,12 @@ def poller():
                         netquality.run(p["id"], log)
             except Exception as ex:  # noqa: BLE001
                 log(f"Verbindungsqualität: {type(ex).__name__}: {ex}")
+            try:  # Auffälligkeiten: lernen und prüfen (alle 15 Minuten je Profil, Takt in anomaly.run)
+                from . import anomaly
+                for p in profiles:
+                    anomaly.run(p["id"], log)
+            except Exception as ex:  # noqa: BLE001
+                log(f"Auffälligkeiten: {type(ex).__name__}: {ex}")
             try:  # Dienst-Prüfungen (HTTP/HTTPS/TCP) im eigenen Intervall
                 from . import checks
                 checks.run_due(log)
@@ -228,6 +234,8 @@ def poller():
                         checks.prune(c)
                         from . import dhcpwatch
                         dhcpwatch.prune(c)
+                        from . import anomaly
+                        anomaly.prune(c)
                     report.send_monthly(log)
                 except Exception as ex:  # noqa: BLE001
                     log("Verfügbarkeitsbericht:", ex)

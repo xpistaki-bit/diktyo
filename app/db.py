@@ -637,6 +637,40 @@ MIGRATIONS = [
     ALTER TABLE integrations ADD COLUMN poll_ms INTEGER;
     ALTER TABLE integrations ADD COLUMN hung_since REAL;
     """,
+    # Auffälligkeiten: gelernte Normalwerte je Messreihe/Stunde, Funde, Merkposten
+    """
+    CREATE TABLE anomaly_base(
+        profile_id INTEGER NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+        key TEXT NOT NULL,
+        slot INTEGER NOT NULL,
+        n INTEGER NOT NULL DEFAULT 0,
+        mean REAL NOT NULL DEFAULT 0,
+        var REAL NOT NULL DEFAULT 0,
+        updated REAL NOT NULL DEFAULT 0,
+        PRIMARY KEY(profile_id, key, slot));
+    CREATE TABLE anomalies(
+        id INTEGER PRIMARY KEY,
+        profile_id INTEGER NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+        kind TEXT NOT NULL,
+        key TEXT NOT NULL,
+        device_id INTEGER REFERENCES devices(id) ON DELETE CASCADE,
+        first_ts REAL NOT NULL,
+        last_ts REAL NOT NULL,
+        closed_ts REAL,
+        value REAL,
+        expected REAL,
+        upper REAL,
+        unit TEXT NOT NULL DEFAULT '',
+        detail TEXT NOT NULL DEFAULT '{}',
+        status TEXT NOT NULL DEFAULT 'pending',
+        hits INTEGER NOT NULL DEFAULT 1);
+    CREATE INDEX anomalies_profile ON anomalies(profile_id, status, last_ts);
+    CREATE TABLE anomaly_seen(
+        profile_id INTEGER NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+        key TEXT NOT NULL,
+        value TEXT NOT NULL,
+        PRIMARY KEY(profile_id, key));
+    """,
 ]
 
 
