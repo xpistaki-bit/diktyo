@@ -165,6 +165,9 @@ def inbox_action(pid: int, body: dict = Body(...), user=Depends(require_user)):
             n = c.execute(f"DELETE FROM devices WHERE {q} AND status<>'confirmed'", (*ids, pid)).rowcount
         else:
             n = c.execute(f"UPDATE devices SET status=?, updated=? WHERE {q}", (status, now(), *ids, pid)).rowcount
+            if action == "ignore":  # ignorierte Geräte belegen keine Ports mehr (Verbindungen aus Integrationen weg)
+                c.execute(f"""DELETE FROM links WHERE source<>'manual' AND a_if IN (SELECT i.id FROM interfaces i JOIN devices d ON d.id=i.device_id
+                              WHERE d.{q})""", (*ids, pid))
         audit(c, f"inbox.{action}", user["id"], pid, dict(ids=ids))
         touch(c, pid, user)
     return dict(ok=True, changed=n)

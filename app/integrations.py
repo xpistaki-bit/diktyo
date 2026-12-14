@@ -325,6 +325,11 @@ def set_auto_uplink(c, pid, did, target, medium="lan", port_name=None, port_id=N
                        WHERE ai.device_id=? AND l.uplink=1""", (did,)).fetchone()
     if cur and cur["source"] == "manual":
         return False
+    st = c.execute("SELECT status FROM devices WHERE id=?", (did,)).fetchone()
+    if st and st["status"] == "ignored":  # ignorierte Geräte belegen keine Ports
+        if cur:
+            c.execute("DELETE FROM links WHERE id=?", (cur["id"],))
+        return False
     if port_name and not port_id:
         r = c.execute("SELECT id FROM interfaces WHERE device_id=? AND role='port' AND lower(name)=lower(?)", (target, port_name)).fetchone()
         port_id = r["id"] if r else None
@@ -341,9 +346,11 @@ def set_auto_uplink(c, pid, did, target, medium="lan", port_name=None, port_id=N
             and _link_rank(cur["medium"], "port" in (cur["a_role"], cur["b_role"])) > _link_rank(medium, bool(port_id or local_port_id)):
         return False  # genauere Angabe einer anderen Quelle ist noch aktuell
     for iface in {x for x in (port_id, local_port_id) if x}:
-        used = c.execute("SELECT 1 FROM links WHERE (a_if=? OR b_if=?) AND NOT (a_if IN (SELECT id FROM interfaces WHERE device_id=?))",
+        used = c.execute("SELECT * FROM links WHERE (a_if=? OR b_if=?) AND NOT (a_if IN (SELECT id FROM interfaces WHERE device_id=?))",
                          (iface, iface, did)).fetchone()
-        if used:
+        if used and used["source"] != "manual" and ts - (used["confirmed"] or 0) > STALE_LINK:
+            _release_port(c, used, iface)  # alte, nicht mehr bestätigte Angabe einer Integration: Port ist wieder frei
+        elif used:
             return False
     # keine Ringe
     seen, x = set(), target
@@ -354,6 +361,60 @@ def set_auto_uplink(c, pid, did, target, medium="lan", port_name=None, port_id=N
         x = inventory._uplink_parent(c, x)
     c.execute("DELETE FROM links WHERE uplink=1 AND a_if IN (SELECT id FROM interfaces WHERE device_id=?)", (did,))
     c.execute("INSERT INTO links(profile_id, a_if, b_if, medium, uplink, source, confirmed) VALUES(?,?,?,?,1,?,?)", (pid, a_if, b_if, medium, source, ts))
+    return True
+
+
+PORT_KEEP_S = 7 * 86400  # so lange hält eine Integration einen Port belegt, ohne die Verbindung erneut zu melden
+
+
+def _release_port(c, link, iface):
+    """Port einer Verbindung freigeben: das Ende wandert auf die Netzwerkschnittstelle desselben Geräts (die Verbindung
+    selbst – „hängt an …“ – bleibt)."""
+    dev = c.execute("SELECT device_id FROM interfaces WHERE id=?", (iface,)).fetchone()
+    if not dev:
+        return
+    nic = inventory.nic_of(c, dev["device_id"])["id"]
+    col = "a_if" if link["a_if"] == iface else "b_if"
+    c.execute(f"UPDATE links SET {col}=? WHERE id=?", (nic, link["id"]))
+
+
+def release_stale_links(c, now_ts=None):
+    """Aufräumen (stündlich): Verbindungen aus Integrationen, die seit PORT_KEEP_S keine Quelle mehr gemeldet hat, geben ihre
+    Ports frei (z. B. ein Gerät war einmal an LAN 3 der FRITZ!Box); ignorierte Geräte verlieren automatisch gesetzte Verbindungen.
+    Von Hand gesetzte Verbindungen bleiben unberührt. -> Anzahl geänderter Verbindungen"""
+    import time as _t
+    ts = now_ts or _t.time()
+    n = c.execute("""DELETE FROM links WHERE source<>'manual' AND a_if IN
+                     (SELECT i.id FROM interfaces i JOIN devices d ON d.id=i.device_id WHERE d.status='ignored')""").rowcount
+    rows = c.execute("""SELECT l.*, ai.role AS ar, bi.role AS br FROM links l JOIN interfaces ai ON ai.id=l.a_if JOIN interfaces bi ON bi.id=l.b_if
+                        WHERE l.source<>'manual' AND l.lag_of IS NULL AND COALESCE(l.confirmed, 0) < ? AND (ai.role='port' OR bi.role='port')""",
+                     (ts - PORT_KEEP_S,)).fetchall()
+    for r in rows:
+        for iface, role in ((r["a_if"], r["ar"]), (r["b_if"], r["br"])):
+            if role == "port":
+                _release_port(c, c.execute("SELECT * FROM links WHERE id=?", (r["id"],)).fetchone(), iface)
+        n += 1
+    return n
+
+
+def set_local_port(c, did, parent, port_name):
+    """Eigenen Port einer bestehenden Verbindung nachtragen, z. B. FRITZ!Box hängt laut Switch an Port 21 und meldet selbst,
+    dass der Switch an ihrem LAN 1 steckt. Nur wenn bisher kein eigener Port eingetragen ist (auch bei von Hand gesetzten
+    Verbindungen: es wird nur ein leeres Feld gefüllt) und der Port frei ist."""
+    cur = c.execute("""SELECT l.* FROM links l JOIN interfaces ai ON ai.id=l.a_if JOIN interfaces bi ON bi.id=l.b_if
+                       WHERE ai.device_id=? AND l.uplink=1 AND bi.device_id=? AND ai.role='nic'""", (did, parent)).fetchone()
+    if not cur:
+        return False
+    p = c.execute("SELECT id FROM interfaces WHERE device_id=? AND role='port' AND lower(name)=lower(?)", (did, port_name)).fetchone()
+    if not p:
+        return False
+    used = c.execute("SELECT * FROM links WHERE (a_if=? OR b_if=?) AND id<>?", (p["id"], p["id"], cur["id"])).fetchone()
+    if used:
+        import time as _t
+        if used["source"] == "manual" or _t.time() - (used["confirmed"] or 0) <= STALE_LINK:
+            return False
+        _release_port(c, used, p["id"])
+    c.execute("UPDATE links SET a_if=? WHERE id=?", (p["id"], cur["id"]))
     return True
 
 
@@ -403,6 +464,10 @@ def apply_fritz(c, row, res):
             macs = [n] if n else []
         for cmac in macs:
             d = by_mac[cmac]
+            if medium == "lan" and target == fritz and inventory._uplink_parent(c, fritz) == d["id"]:
+                # FRITZ!Box hängt selbst an diesem Gerät (z. B. Switch): ihren LAN-Port an der Verbindung nachtragen
+                links += set_local_port(c, fritz, d["id"], iface)
+                continue
             if d["id"] != target and set_auto_uplink(c, pid, d["id"], target, medium, port_name=iface if medium == "lan" else None, source="fritzbox"):
                 links += 1
     line_events(c, row, res, fritz)

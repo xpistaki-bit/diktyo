@@ -677,6 +677,10 @@ MIGRATIONS = [
     ALTER TABLE links ADD COLUMN lag TEXT NOT NULL DEFAULT '';
     CREATE INDEX links_lag ON links(lag_of);
     """,
+    # alte Verbindungen ohne Zeitstempel: ab jetzt 7 Tage Frist, bevor ihre Ports freigegeben werden
+    """
+    UPDATE links SET confirmed=CAST(strftime('%s','now') AS REAL) WHERE COALESCE(confirmed, 0)=0 AND source<>'manual';
+    """,
 ]
 
 

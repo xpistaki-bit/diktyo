@@ -236,6 +236,8 @@ def poller():
                         dhcpwatch.prune(c)
                         from . import anomaly
                         anomaly.prune(c)
+                        from .integrations import release_stale_links
+                        release_stale_links(c)
                     report.send_monthly(log)
                 except Exception as ex:  # noqa: BLE001
                     log("Verfügbarkeitsbericht:", ex)
