@@ -924,6 +924,7 @@ label.chk.tg-dev{margin:0;padding:6px 0;border-bottom:1px solid rgba(0,229,255,.
 .sec-grade{font:600 20px var(--mono);color:var(--ink);text-transform:uppercase;letter-spacing:.08em;margin-bottom:6px}
 .sec-hist{margin-top:4px}
 .anom .ov-issues li{flex-wrap:wrap;row-gap:6px}
+.elabel.lag{fill:var(--cyan);font-weight:600;paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round}
 .anom .ov-issues li .grow{min-width:min(100%,260px)}
 .sec-line{fill:none;stroke:var(--cyan);stroke-width:2;vector-effect:non-scaling-stroke}
 .sec-dot{position:absolute;width:7px;height:7px;border-radius:50%;background:var(--cyan);transform:translate(-50%,-50%);box-shadow:0 0 4px rgba(0,229,255,.6)}

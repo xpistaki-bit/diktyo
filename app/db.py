@@ -671,6 +671,12 @@ MIGRATIONS = [
         value TEXT NOT NULL,
         PRIMARY KEY(profile_id, key));
     """,
+    # Link Aggregation (LACP/statisch): weitere Leitungen einer Verbindung hängen an der Hauptleitung (lag_of)
+    """
+    ALTER TABLE links ADD COLUMN lag_of INTEGER REFERENCES links(id) ON DELETE CASCADE;
+    ALTER TABLE links ADD COLUMN lag TEXT NOT NULL DEFAULT '';
+    CREATE INDEX links_lag ON links(lag_of);
+    """,
 ]
 
 

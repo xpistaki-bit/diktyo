@@ -347,7 +347,7 @@ def traffic_analyzer(conf, token, now=None):
 
 
 # ------------------------------------------------------------ Portfreigaben
-FW_HOOK = ";nvram_get(vts_enable_x);nvram_get(vts_rulelist);nvram_get(upnp_enable)"
+FW_HOOK = ";nvram_get(vts_enable_x);nvram_get(vts_rulelist);nvram_get(upnp_enable);nvram_get(lacp_enabled)"
 WIFI_HOOK = "".join(f";nvram_get(wl{u}_ssid);nvram_get(wl{u}_chanspec);nvram_get(wl{u}_channel);nvram_get(wl{u}_nband);nvram_get(wl{u}_hwaddr);"
                     f"nvram_get(wl{u}_radio)" for u in range(4))
 WIFI_SCAN_S = 1800
@@ -435,6 +435,8 @@ def poll(conf, state):
     info, nodes, clients = normalize(data)
     res = dict(info=info, nodes=nodes, clients=clients, keys=sorted(data.keys())[:30])
     res["guest"], res["sdn"] = guests(data)
+    lacp = str(data.get("lacp_enabled", "")).strip()
+    res["lacp"] = lacp == "1" if lacp in ("0", "1") else None  # Link Aggregation (LAN, 802.3ad); None: Modell kennt es nicht
     now = _t.time()
     traffic, counters = parse_netdev(data.get("netdev") or {}, state.get("counters", {}), now)
     metrics = {}

@@ -229,7 +229,7 @@ def _slim_view(driver, res):
                     nodes=[{k: n[k] for k in ("name", "model", "ip", "online", "wired_backhaul")} for n in res.get("nodes", [])],
                     clients=len(res.get("clients", [])), online=sum(1 for x in res.get("clients", []) if x["online"]),
                     wlan=sum(1 for x in res.get("clients", []) if x["online"] and x["medium"] == "wlan"),
-                    guest=res.get("guest") or [], sdn=bool(res.get("sdn")))
+                    guest=res.get("guest") or [], sdn=bool(res.get("sdn")), lacp=res.get("lacp"))
     if driver == "proxmox":
         return dict(info=res.get("info"), nodes=res.get("nodes"), guests=len(res.get("guests", [])),
                     running=sum(1 for g in res.get("guests", []) if g["running"]))

@@ -450,6 +450,7 @@ PATTERNS = [
     ("Seite „chan“ ohne erkennbare Nachbarliste (Felder: {})", "Page “chan” without a recognisable neighbour list (fields: {})"),
     ("Nachbarnetze nicht lesbar: {}", "Neighbouring networks not readable: {}"),
     ("Nachbarsuche nicht möglich: {}", "Neighbour search not possible: {}"),
+    ("Link Aggregation: Port {} doppelt gewählt", "Link aggregation: port {} chosen twice"),
     ("{}: {}", "{}: {}"),  # zuletzt: „Name: Meldung“ – beide Teile einzeln übersetzen
 ]
 
@@ -794,3 +795,4 @@ ERR_EN.update({
     "ja, alle 30 Minuten": "yes, every 30 minutes"
 })
 ERR_EN.update({"Auffälligkeit nicht gefunden": "Anomaly not found"})
+ERR_EN.update({"Link Aggregation geht nur bei Kabelverbindungen (LAN)": "Link aggregation only works with cable connections (LAN)", "Für Link Aggregation zuerst den Port an der Gegenstelle wählen": "For link aggregation, first choose the port on the other side", "Link Aggregation: höchstens 8 Leitungen": "Link aggregation: at most 8 links", "Link Aggregation: jede weitere Leitung braucht einen Port an der Gegenstelle": "Link aggregation: every additional link needs a port on the other side"})

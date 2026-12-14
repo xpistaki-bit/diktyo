@@ -235,6 +235,18 @@ Spalten ein, einfache eine.
 - **Geräte:** Im Gerätedialog Katalogmodell wählen – damit entstehen die Ports (z. B. 24 × RJ45 + 4 × SFP+). Unter
   *Anschluss* legst du fest, woran das Gerät hängt: LAN an einen Port, WLAN bzw. Mesh an einen Access Point, virtuell
   an einen Host. Von Hand gesetzte Verbindungen überschreibt keine Integration.
+- **Link Aggregation (LACP):** Hängt ein Gerät mit mehreren Kabeln am selben Switch oder Router (z. B. der
+  Haupt-ASUS mit zwei Leitungen am Switch), unter *Anschluss* zuerst Leitung 1 wie gewohnt eintragen (Port an der
+  Gegenstelle und eigener Port), dann **Link Aggregation** ankreuzen, das Verfahren wählen (*LACP* = 802.3ad,
+  dynamisch, oder *statisch*) und mit **+ Leitung** jede weitere Leitung mit ihren beiden Ports ergänzen (bis zu acht
+  Leitungen, nur bei LAN). Alle Ports des Bündels gelten als belegt und tragen in der Portbelegung das Kennzeichen
+  **LAG**; die Geräteliste zeigt z. B. „Port 1+2 · LAG 2×“. In der Topologie ist die Verbindung eine breite
+  Doppellinie mit „LAG 2×1G“, „Durchsatz“ zählt alle Leitungen zusammen. Die Abschaltsperre unter *Aktionen* schützt
+  jede Leitung des Bündels. Häkchen entfernen löst das Bündel auf.
+  **Wichtig:** díktyo dokumentiert das Bündel nur, es stellt an den Geräten nichts um. Das Bündel erst an **beiden**
+  Enden einrichten (beim ASUS unter *LAN → Switch Control → Bonding/Link aggregation*, am Switch eine LACP-Gruppe auf
+  denselben Ports), dann die zweite Leitung stecken – zwei Kabel ohne Bündel bilden eine Schleife, die das Netz
+  lahmlegen kann.
 - **Nur Netzwerkanschlüsse am Gerät:** Der Katalog darf alle Anschlüsse eines Modells enthalten (USB, HDMI,
   Thunderbolt, MagSafe, Kartenleser, Audio …). Am Gerät – und damit im Gerätedialog, in der Topologie, im VLAN-Plan,
   bei der Verkabelung und im PDF – erscheinen nur Netzwerkanschlüsse (RJ45, SFP, Glasfaser, DSL, Koax), fortlaufend
@@ -421,6 +433,9 @@ nach 15 Minuten kommt die Benachrichtigung *Integration gestört*. Endet die Abf
   sie sich ein- und ausschalten (mit Zurückschalten und als Zeitplan, z. B. Gastnetz nur Fr–So). Das WLAN des Routers
   startet dafür kurz neu. Bei Firmware mit **Gastnetz Pro** (SDN, z. B. ExpertWiFi-Modelle mit mehreren Netzprofilen)
   verwaltet der Router Gastnetze anders – dort zeigt díktyo nur einen Hinweis und bietet das Schalten (noch) nicht an.
+- **Link Aggregation:** Kennt die Firmware die Funktion, zeigt die Karte „Link Aggregation (LACP): an/aus“ (Einstellung
+  *LAN → Switch Control*). Welche Leitungen gebündelt sind, trägst du im Gerätedialog unter *Anschluss* ein (siehe
+  Abschnitt 3).
 - **Neustart** des Hauptrouters unter *Aktionen* (Internet und WLAN sind etwa zwei Minuten weg).
 - **Konfigurations-Backup:** Die Einstellungsdatei (`Settings_<Modell>.CFG`) ist verschlüsselt. díktyo entschlüsselt sie
   zum Vergleichen: *Änderungen* zeigt, welche Einstellungen sich geändert haben (sortiert als `name=wert`), *als Text*

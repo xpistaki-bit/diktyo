@@ -67,6 +67,11 @@ cl.post(f"{P}/subnets", json={"cidr": "192.0.2.0/24", "name": N("Heimnetz"), "ga
 fb = dev("FRITZ!Box", "router", ["FRITZ!Box 6591 Cable"], "192.0.2.1", "02:00:5E:00:00:01")
 sw = dev(N("Switch Keller"), "switch", ["XGS1935-28"], "192.0.2.2", "02:00:5E:00:00:02", uplink=dict(device_id=fb["id"], port_id=port(fb, 1)["id"], medium="lan"))
 mesh = dev(N("EBM68 Wohnzimmer"), "mesh", ["ExpertWiFi EBM68", "EBM68"], "192.0.2.3", "02:00:5E:00:00:03", uplink=dict(device_id=sw["id"], port_id=port(sw, 1)["id"], medium="lan"))
+if len(mesh["ports"]) >= 3:  # Link Aggregation: Haupt-EBM68 mit zwei Leitungen (Switch-Ports 1+2, LACP)
+    r = cl.put(f"{P}/devices/{mesh['id']}", json=dict(name=mesh["name"], type="mesh", uplink=dict(
+        device_id=sw["id"], port_id=port(sw, 1)["id"], local_port_id=mesh["ports"][1]["id"], medium="lan",
+        lag=dict(mode="lacp", members=[dict(port_id=port(sw, 2)["id"], local_port_id=mesh["ports"][2]["id"])]))), headers=H)
+    assert r.status_code == 200, r.text
 mesh2 = dev(N("EBM68 Büro"), "mesh", ["ExpertWiFi EBM68", "EBM68"], "192.0.2.4", "02:00:5E:00:00:04", uplink=dict(device_id=mesh["id"], medium="mesh"))
 pve = dev("Proxmox", "hypervisor", None, "192.0.2.10", "02:00:5E:00:00:10", manufacturer="Intel", model="NUC 13 Pro",
           uplink=dict(device_id=sw["id"], port_id=port(sw, 5)["id"], medium="lan"))
@@ -140,7 +145,7 @@ with db() as c:
         info=dict(version="9.1.4", nodes=1), nodes=[dict(name="pve", ip="192.0.2.10", online=True)], guests=3, running=3,
         rates={"02:00:5E:00:00:20": [2_400_000, 900_000], "02:00:5E:00:00:22": [300_000, 150_000]})))
     asi = integ("asuswrt", "ASUS EBM68", "192.0.2.3", mesh["id"], dict(summary=dict(new=0, links=7), result=dict(
-        info=dict(model="EBM68", firmware="3.0.0.6.102", ip="192.0.2.3"), clients=7, online=6, wlan=7,
+        info=dict(model="EBM68", firmware="3.0.0.6.102", ip="192.0.2.3"), clients=7, online=6, wlan=7, lacp=True,
         wifi_radios=[dict(ssid=N("Heimnetz"), channel=1, width=20, band="2.4"), dict(ssid=N("Heimnetz"), channel=149, width=80, band="5")],
         nodes=[dict(name=N("EBM68 Wohnzimmer"), model="EBM68", ip="192.0.2.3", online=True, wired_backhaul=True),
                dict(name=N("EBM68 Büro"), model="EBM68", ip="192.0.2.4", online=True, wired_backhaul=False)],

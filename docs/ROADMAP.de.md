@@ -1,6 +1,6 @@
 # díktyo – Plan, Erweiterungen und Verbesserungen
 
-Stand: Version 0.65.0 (Dezember 2026). Ideen aus NetworkOptimizer, NetAlertX, homelable, reconYa, netronome,
+Stand: Version 0.66.0 (Dezember 2026). Ideen aus NetworkOptimizer, NetAlertX, homelable, reconYa, netronome,
 ZeroTier und ntop sind in Abschnitt 4 eingeordnet (nur Ideen, kein übernommener Code). Die ausführliche Bedienung steht in [ANLEITUNG.de.md](ANLEITUNG.de.md),
 der technische Aufbau in [architecture.md](architecture.md).
 
@@ -87,6 +87,7 @@ der technische Aufbau in [architecture.md](architecture.md).
 | Integrationen parallel abfragen | Hintergrunddienst fragt bis zu sechs Integrationen gleichzeitig ab (auch Konfigurations-Backups); Belegung in der Datenbank verhindert doppelte Abfragen (auch „Jetzt abfragen“); Dauer der letzten Abfrage, laufende Abfrage und Hänger (ab 3 min, Zigbee 5 min) auf der Karte, Hänger als Störung mit Meldung nach 15 min | 0.63 |
 | WLAN-Kanäle und Nachbarnetze | FRITZ!Box (TR-064 + Seite „Funkkanal“ alle 15 min) und ASUS (nvram-Kanal, bei „Auto“ tatsächlicher Kanal; Nachbarsuche optional alle 30 min): Tafel „WLAN-Kanäle“ mit Belegung je Kanal, Nachbarliste, Warnungen (eigene Geräte gleich/überlappend, 2,4-GHz-Kanal außerhalb 1/6/11/13, kräftige überlappende Nachbarn, volle 5-GHz-Blöcke) und abgestimmtem Kanalvorschlag (DFS markiert, 165–177 ausgeschlossen); rote Warnungen in der Übersicht | 0.64 |
 | Auffälligkeiten | lernt je Messreihe Mittelwert und Streuung je Tages- und Wochenstunde (Datenraten logarithmisch, rückwirkend aus gespeicherten Messwerten), prüft alle 15 min die letzte halbe Stunde (zwei Treffer hintereinander, nur nach oben, Mindestabstand); Anwesenheitsprofil je Gerät aus dem Online-Verlauf (ungewohnte Zeit, ungewohnt abwesend); neue offene Ports; anderer DHCP-Fingerabdruck zu bekannter MAC; „ist normal“ lernt mit, „nicht mehr melden“ schließt aus, Empfindlichkeit; Tafel im Verlauf, Übersicht, Benachrichtigung „Auffälligkeit“; Datenrate je Gerät wird dafür als Messreihe gespeichert | 0.65 |
+| Link Aggregation | Anschluss mit mehreren Leitungen (LACP/802.3ad oder statisch, bis 8, nur LAN) je mit Port an beiden Enden; Ports belegt und als „LAG“ markiert; Topologie mit Doppellinie „LAG 2×1G“ und Summe des Durchsatzes (auch bei umgedrehter Richtung am Gateway); Abschaltsperre schützt jede Leitung; Sicherung, Export; ASUS-Karte zeigt, ob Link Aggregation an ist (nvram `lacp_enabled`) | 0.66 |
 | MikroTik und Sprache | MikroTik über die RouterOS-API (Port 8728/8729, RouterOS 6 und 7) als Standard, REST weiter wählbar, kein SSH-Backup mehr (RouterOS hat eigene Backups); alle Server-Meldungen, Aktionen, Diagnosen und gespeicherten Fehler auf Englisch, wenn Englisch gewählt ist (auch in Benachrichtigungen), Test gegen fehlende Übersetzungen; automatisch erzeugte Gerätenamen auf Englisch | 0.33.1 |
 | Netzplan-Export | Topologie als SVG, PNG (doppelte Auflösung), draw.io (Geräte mit IP/MAC/Typ/Modell/Standort als Eigenschaften) und Poster-PDF A4–A0 mit Schriftfeld, wahlweise auf A4 gekachelt mit Überlappung und Blattnummern; Gruppen aufklappbar; in Topologie und Ausgabe | 0.33 |
 

@@ -198,6 +198,13 @@ def _path_targets(c, pid, sw_did):
     return out
 
 
+def _lag_ports(c, did):
+    """Port-Nummern am übergeordneten Gerät für die weiteren Leitungen eines Bündels (Link Aggregation)."""
+    return {r["port_no"] for r in c.execute("""SELECT bi.port_no FROM links m JOIN interfaces ai ON ai.id=m.a_if JOIN links l ON l.lag_of=m.id
+                                                 JOIN interfaces bi ON bi.id=l.b_if WHERE ai.device_id=? AND m.uplink=1 AND bi.role='port'""", (did,))
+            if r["port_no"]}
+
+
 def _protected_ports(c, pid, sw_did, st):
     """Ports des Switches, über die díktyo oder ein Router erreichbar ist (abschalten würde die Verwaltung aussperren)."""
     keep = set()
@@ -209,6 +216,7 @@ def _protected_ports(c, pid, sw_did, st):
             if parent == sw_did:
                 if port:
                     keep.add(port)
+                keep |= _lag_ports(c, x)  # Link Aggregation: alle Leitungen des Bündels
                 break
             x = parent
     own_ips, own_macs = _own_addresses()
@@ -219,10 +227,10 @@ def _protected_ports(c, pid, sw_did, st):
         macs = {m.upper() for m in p.get("macs") or []}
         if macs & (routers | own_macs):
             keep.add(p["port_no"])
-    up = c.execute("""SELECT ai.port_no FROM links l JOIN interfaces ai ON ai.id=l.a_if WHERE ai.device_id=? AND l.uplink=1 AND ai.role='port'""",
-                   (sw_did,)).fetchone()
-    if up and up["port_no"]:
-        keep.add(up["port_no"])
+    for up in c.execute("""SELECT ai.port_no FROM links l JOIN interfaces ai ON ai.id=l.a_if WHERE ai.device_id=? AND ai.role='port'
+                           AND (l.uplink=1 OR l.lag_of IN (SELECT id FROM links WHERE uplink=1))""", (sw_did,)):
+        if up["port_no"]:
+            keep.add(up["port_no"])  # Uplink zum Gerät darüber – bei Link Aggregation jede Leitung des Bündels
     return keep
 
 

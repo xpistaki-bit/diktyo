@@ -106,8 +106,30 @@ def _uplink_parent(c, did):
     return r["device_id"] if r else None
 
 
+LAG_MODES = ("lacp", "static")
+MAX_LAG = 8
+
+
+def _lag_now(c, did):
+    """Bestehendes Bündel des Uplinks -> (gegenstelle, modus, [(port_id, local_port_id)]) oder None"""
+    m = c.execute("""SELECT l.id, l.lag, bi.device_id AS target FROM links l JOIN interfaces ai ON ai.id=l.a_if JOIN interfaces bi ON bi.id=l.b_if
+                     WHERE ai.device_id=? AND l.uplink=1""", (did,)).fetchone()
+    if not m:
+        return None
+    rows = c.execute("""SELECT l.a_if, l.b_if, ai.role AS ar, bi.role AS br FROM links l JOIN interfaces ai ON ai.id=l.a_if
+                        JOIN interfaces bi ON bi.id=l.b_if WHERE l.lag_of=? ORDER BY l.id""", (m["id"],)).fetchall()
+    if not rows:
+        return None
+    return m["target"], m["lag"] or "lacp", [(r["b_if"] if r["br"] == "port" else None, r["a_if"] if r["ar"] == "port" else None) for r in rows]
+
+
 def set_uplink(c, pid, did, up):
-    """up = {device_id, port_id (Port der Gegenstelle), local_port_id (eigener Port), medium} oder leer."""
+    """up = {device_id, port_id (Port der Gegenstelle), local_port_id (eigener Port), medium, lag} oder leer.
+    lag = {mode: lacp|static, members: [{port_id, local_port_id}, …]} – weitere Leitungen derselben Verbindung (Link
+    Aggregation). Fehlt „lag“, bleibt ein bestehendes Bündel erhalten, solange die Gegenstelle dieselbe ist."""
+    before = _lag_now(c, did)
+    c.execute("""DELETE FROM links WHERE lag_of IN (SELECT l.id FROM links l JOIN interfaces ai ON ai.id=l.a_if
+                 WHERE ai.device_id=? AND l.uplink=1)""", (did,))
     c.execute("DELETE FROM links WHERE uplink=1 AND a_if IN (SELECT id FROM interfaces WHERE device_id=?)", (did,))
     if not up or not up.get("device_id"):
         return
@@ -140,7 +162,39 @@ def set_uplink(c, pid, did, up):
 
     b_if = port(up["port_id"], target["id"]) if up.get("port_id") else nic_of(c, target["id"])["id"]
     a_if = port(up["local_port_id"], did) if up.get("local_port_id") else nic_of(c, did)["id"]
-    c.execute("INSERT INTO links(profile_id, a_if, b_if, medium, uplink, source) VALUES(?,?,?,?,1,'manual')", (pid, a_if, b_if, medium))
+    lag, strict = up.get("lag"), "lag" in up
+    if not strict and before and before[0] == target["id"] and medium == "lan" and up.get("port_id"):
+        lag = dict(mode=before[1], members=[dict(port_id=a, local_port_id=b) for a, b in before[2]])
+    members = [m for m in ((lag or {}).get("members") or []) if isinstance(m, dict) and (m.get("port_id") or m.get("local_port_id"))]
+    mode = (lag or {}).get("mode") if (lag or {}).get("mode") in LAG_MODES else "lacp"
+    if members and strict:
+        if medium != "lan":
+            raise HTTPException(400, "Link Aggregation geht nur bei Kabelverbindungen (LAN)")
+        if not up.get("port_id"):
+            raise HTTPException(400, "Für Link Aggregation zuerst den Port an der Gegenstelle wählen")
+        if len(members) + 1 > MAX_LAG:
+            raise HTTPException(400, "Link Aggregation: höchstens 8 Leitungen")
+        if any(not m.get("port_id") for m in members):
+            raise HTTPException(400, "Link Aggregation: jede weitere Leitung braucht einen Port an der Gegenstelle")
+    lid = c.execute("INSERT INTO links(profile_id, a_if, b_if, medium, uplink, source, lag) VALUES(?,?,?,?,1,'manual',?)",
+                    (pid, a_if, b_if, medium, mode if members and medium == "lan" else "")).lastrowid
+    if not members or medium != "lan":
+        return
+    taken = {b_if, a_if}
+    for m in members:
+        try:
+            mb = port(m["port_id"], target["id"])
+            ma = port(m["local_port_id"], did) if m.get("local_port_id") else nic_of(c, did)["id"]
+            if mb in taken or (ma in taken and m.get("local_port_id")):
+                raise HTTPException(400, f"Link Aggregation: Port {_device_of_if(c, mb if mb in taken else ma)['ifname']} doppelt gewählt")
+        except (HTTPException, TypeError, ValueError):
+            if strict:
+                raise
+            continue  # beibehaltenes Bündel: nicht mehr passende Leitung still weglassen
+        taken |= {mb, ma}
+        c.execute("INSERT INTO links(profile_id, a_if, b_if, medium, uplink, source, lag_of) VALUES(?,?,?,'lan',0,'manual',?)", (pid, ma, mb, lid))
+    if not c.execute("SELECT 1 FROM links WHERE lag_of=?", (lid,)).fetchone():
+        c.execute("UPDATE links SET lag='' WHERE id=?", (lid,))
 
 
 # ------------------------------------------------------------ Speichern
@@ -243,18 +297,27 @@ def _links_by_device(c, pid):
                         FROM links l JOIN interfaces ai ON ai.id=l.a_if JOIN interfaces bi ON bi.id=l.b_if
                         JOIN devices ad ON ad.id=ai.device_id JOIN devices bd ON bd.id=bi.device_id
                         WHERE l.profile_id=?""", (pid,)).fetchall()
-    uplinks, children, port_peer = {}, {}, {}
+    uplinks, children, port_peer, main_of = {}, {}, {}, {}
     for r in rows:
         if r["uplink"]:
             uplinks[r["a_dev"]] = dict(device_id=r["b_dev"], device_name=r["b_devname"], medium=r["medium"],
                                        port_id=r["b_if"] if r["b_role"] == "port" else None, port_name=r["b_name"] if r["b_role"] == "port" else "",
                                        local_port_id=r["a_if"] if r["a_role"] == "port" else None,
-                                       local_port_name=r["a_name"] if r["a_role"] == "port" else "")
+                                       local_port_name=r["a_name"] if r["a_role"] == "port" else "", lag_mode=r["lag"] or "", lag=[])
             children.setdefault(r["b_dev"], []).append(r["a_dev"])
+            main_of[r["id"]] = r["a_dev"]
+        lag = bool(r["lag_of"] or r["lag"])
         if r["b_role"] == "port":
-            port_peer[r["b_if"]] = dict(device_id=r["a_dev"], device_name=r["a_devname"], medium=r["medium"], direction="down")
+            port_peer[r["b_if"]] = dict(device_id=r["a_dev"], device_name=r["a_devname"], medium=r["medium"], direction="down", lag=lag)
         if r["a_role"] == "port":
-            port_peer[r["a_if"]] = dict(device_id=r["b_dev"], device_name=r["b_devname"], medium=r["medium"], direction="up")
+            port_peer[r["a_if"]] = dict(device_id=r["b_dev"], device_name=r["b_devname"], medium=r["medium"], direction="up", lag=lag)
+    for r in sorted((r for r in rows if r["lag_of"] in main_of), key=lambda r: r["id"]):  # weitere Leitungen eines Bündels
+        u = uplinks[main_of[r["lag_of"]]]
+        u["lag"].append(dict(port_id=r["b_if"] if r["b_role"] == "port" else None, port_name=r["b_name"] if r["b_role"] == "port" else "",
+                             local_port_id=r["a_if"] if r["a_role"] == "port" else None,
+                             local_port_name=r["a_name"] if r["a_role"] == "port" else ""))
+    for u in uplinks.values():
+        u["lag_mode"] = (u["lag_mode"] or "lacp") if u["lag"] else ""
     return uplinks, children, port_peer
 
 

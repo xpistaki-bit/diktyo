@@ -165,6 +165,16 @@ async function tabTopology(ctx) {
         return `<path d="M${x1},${y1} C${mx},${y1} ${mx},${y2} ${x2},${y2}" class="${cls}"/>${lbl}${e.child_label ? `<text x="${x2 - 8}" y="${y2 - 5}" class="elabel" text-anchor="end">${esc(e.child_label)}</text>` : ''}`;
       }
       const [col, dash] = MSTYLE[e.medium] || MSTYLE.lan;
+      const lagMark = e.lag ? (() => {  // Link Aggregation: breite Doppellinie und „LAG 2×1G“ in der Mitte
+        const sp = e.lag_speeds || [], same = sp.length === e.lag && sp.every(x => x === sp[0]);
+        const txt = `LAG ${same && sp[0] ? `${e.lag}×${sp[0]}` : `${e.lag}×`}`;
+        return `<path d="M${x1},${y1} C${mx},${y1} ${mx},${y2} ${x2},${y2}" fill="none" stroke="${col}" stroke-width="6" opacity=".55"/>
+          <path d="M${x1},${y1} C${mx},${y1} ${mx},${y2} ${x2},${y2}" fill="none" style="stroke:var(--bg)" stroke-width="2"/>
+          <text x="${(x1 + x2) / 2}" y="${(y1 + y2) / 2 - 7}" text-anchor="middle" class="elabel lag"><title>${esc(e.lag_mode === 'static' ? t('Link Aggregation (statisch)') : t('Link Aggregation (LACP)'))}</title>${esc(txt)}</text>`;
+      })() : '';
+      if (e.lag && !(e.down_bps != null || e.up_bps != null)) {
+        return `${lagMark}${e.label ? `<text x="${x1 + 8}" y="${y1 - 5}" class="elabel">${esc(e.label)}</text>` : ''}${e.child_label ? `<text x="${x2 - 8}" y="${y2 - 5}" class="elabel" text-anchor="end">${esc(e.child_label)}</text>` : ''}`;
+      }
       if (e.today_bytes) {  // WLAN: kein Live-Wert je Gerät – Verbrauch der letzten 24 Stunden (Traffic Analyzer)
         // Beschriftung kurz vor dem Zielgerät: dort hat jede Linie ihre eigene Zeile (in der Mitte überlagern sich Fächer)
         return `<path d="M${x1},${y1} C${mx},${y1} ${mx},${y2} ${x2},${y2}" fill="none" stroke="${col}" stroke-width="1.6" stroke-dasharray="${dash}" opacity=".85"/>
@@ -172,7 +182,7 @@ async function tabTopology(ctx) {
       }
       if (e.down_bps != null || e.up_bps != null) {  // Durchsatz: Linienstärke nach Last, Werte an der Linie
         const tot = (e.down_bps || 0) + (e.up_bps || 0), wdt = tot > 0 ? Math.min(7, 1.6 + Math.log10(Math.max(1, tot / 1e5)) * 1.4) : 1.6;
-        return `<path d="M${x1},${y1} C${mx},${y1} ${mx},${y2} ${x2},${y2}" fill="none" stroke="${col}" stroke-width="${wdt.toFixed(1)}" stroke-dasharray="${dash}" opacity=".9" class="${tot > 1e6 ? 'tp-busy' : ''}"/>
+        return `${lagMark}<path d="M${x1},${y1} C${mx},${y1} ${mx},${y2} ${x2},${y2}" fill="none" stroke="${col}" stroke-width="${e.lag ? Math.min(2.2, wdt).toFixed(1) : wdt.toFixed(1)}" stroke-dasharray="${dash}" opacity=".9" class="${tot > 1e6 ? 'tp-busy' : ''}"/>
           ${tot > 1000 ? `<text x="${x2 - 10}" y="${y2 + 16}" text-anchor="end" class="tplabel">${e.traffic_src ? `<title>${esc(t('Live-Rate aus {s}', { s: e.traffic_src }))}</title>` : ''}↓${esc(fmtBpsShort(e.down_bps))} ↑${esc(fmtBpsShort(e.up_bps))}</text>` : ''}
           ${e.label ? `<text x="${x1 + 8}" y="${y1 - 5}" class="elabel">${esc(e.label)}</text>` : ''}${e.child_label ? `<text x="${x2 - 8}" y="${y2 - 5}" class="elabel" text-anchor="end">${esc(e.child_label)}</text>` : ''}`;
       }

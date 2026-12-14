@@ -14,7 +14,8 @@ async function meta(pid) {
 const typeName = k => (META?.types.find(x => x.key === k) || {}).name || k;
 const ipNum = a => { const p = String(a || '').split('.'); return p.length === 4 ? p.reduce((n, x) => n * 256 + (+x || 0), 0) : 1e12 + String(a).length; };
 const cmp = (a, b) => typeof a === 'number' && typeof b === 'number' ? a - b : String(a ?? '').localeCompare(String(b ?? ''), LANG, { numeric: true, sensitivity: 'base' });
-const uplinkText = u => !u ? '' : `${u.device_name}${u.port_name ? ' · ' + t('Port') + ' ' + u.port_name : ''}`;
+const uplinkText = u => { if (!u) return ''; const ps = [u.port_name, ...(u.lag || []).map(m => m.port_name)].filter(Boolean);
+  return `${u.device_name}${ps.length ? ' · ' + t('Port') + ' ' + ps.join('+') : ''}${u.lag?.length ? ` · LAG ${u.lag.length + 1}×` : ''}`; };
 
 /* Sortierbare Tabelle: cols = [{k, label, val(row), html(row), cls}] */
 function sortTable(el, cols, rows, { onRow, empty, key = 'tbl', initial } = {}) {
@@ -157,6 +158,7 @@ async function deviceDialog(ctx, did) {
       <div class="lanonly"><label>${t('Eigener Port (bei Switches/Routern)')}</label><select name="local_port" ${dis}><option value="">${t('– Netzwerkschnittstelle des Geräts –')}</option>
         ${(v.ports || []).map(p => `<option value="${p.id}" ${p.id === up.local_port_id ? 'selected' : ''} ${p.peer && p.peer.direction === 'down' ? 'disabled' : ''}>${h(p.name)}${p.peer && p.peer.direction === 'down' ? ' – ' + t('belegt: {n}', { n: h(p.peer.device_name) }) : ''}</option>`).join('')}</select>
         ${!did ? `<small class="muted">${t('Eigene Ports lassen sich nach dem ersten Speichern wählen.')}</small>` : ''}</div>
+      <div class="lanonly span2" id="lagbox"></div>
     </div>
     <h4>${t('Ports')} <small class="muted" id="pcount"></small></h4>
     <div id="pe">${portEditorHtml(netGroups(v.port_groups), dis)}</div>
@@ -223,11 +225,43 @@ async function deviceDialog(ctx, did) {
         toWlan();
       };
       setTimeout(toWlan, 0);
+      let tports = [], lagFirst = true;
+      const lagRows = () => $$('.lagrow', f).map(r => ({ port_id: +$('[data-lagp]', r).value || null, local_port_id: +$('[data-lagl]', r).value || null }));
+      const lagHtml = (rows, mode, on) => {
+        const ropt = sel_ => `<option value="">${t('– Port wählen –')}</option>` + tports.map(p => {
+          const busy = p.peer && p.peer.device_id !== did;
+          return `<option value="${p.id}" ${p.id === sel_ ? 'selected' : ''} ${busy ? 'disabled' : ''}>${h(p.name)} (${h(p.kind.toUpperCase())} ${h(p.speed)})${busy ? ' – ' + t('belegt: {n}', { n: h(p.peer.device_name) }) : ''}</option>`; }).join('');
+        const lopt = sel_ => `<option value="">${t('– Netzwerkschnittstelle des Geräts –')}</option>` + (v.ports || []).map(p => {
+          const busy = p.peer && p.peer.direction === 'down';
+          return `<option value="${p.id}" ${p.id === sel_ ? 'selected' : ''} ${busy ? 'disabled' : ''}>${h(p.name)}${busy ? ' – ' + t('belegt: {n}', { n: h(p.peer.device_name) }) : ''}</option>`; }).join('');
+        return `<label class="chk"><input type="checkbox" id="lagon" ${on ? 'checked' : ''} ${dis}> ${t('Link Aggregation – mehrere Leitungen zu einer Verbindung bündeln')}</label>
+          <div id="lagbody" style="${on ? '' : 'display:none'}">
+            <div class="row" style="gap:8px;margin:6px 0"><label class="small" style="margin:0">${t('Verfahren')}</label>
+              <select id="lagmode" style="width:auto" ${dis}><option value="lacp" ${mode !== 'static' ? 'selected' : ''}>${t('LACP (802.3ad, dynamisch)')}</option><option value="static" ${mode === 'static' ? 'selected' : ''}>${t('statisch')}</option></select></div>
+            <p class="muted small" style="margin:2px 0 6px">${t('Leitung 1 sind die Ports oben. Hier die weiteren Leitungen eintragen:')}</p>
+            ${rows.map((m, i) => `<div class="grid2 lagrow" style="align-items:end"><div><label>${t('Leitung {n}: Port an der Gegenstelle', { n: i + 2 })}</label><select data-lagp ${dis}>${ropt(m.port_id)}</select></div>
+              <div class="row" style="gap:6px"><div class="grow"><label>${t('Eigener Port')}</label><select data-lagl ${dis}>${lopt(m.local_port_id)}</select></div>
+              ${dis ? '' : `<button type="button" class="sm" data-lagrm="${i}" title="${t('Entfernen')}">×</button>`}</div></div>`).join('')}
+            ${dis ? '' : `<button type="button" class="sm" id="lagadd">${t('+ Leitung')}</button>`}
+            <p class="muted small">${t('Wichtig: Das Bündel erst an beiden Enden einrichten (Router und Switch, gleiche Ports, gleiches Verfahren), dann die zweite Leitung stecken – sonst entsteht eine Schleife, die das Netz lahmlegen kann. díktyo dokumentiert das Bündel, es stellt an den Geräten nichts um.')}</p></div>`;
+      };
+      const renderLag = (rows, mode, on) => {
+        const box = $('#lagbox', f);
+        box.innerHTML = lagHtml(rows, mode, on);
+        $('#lagon', box)?.addEventListener('change', e => renderLag(lagRows().length ? lagRows() : [{}], $('#lagmode', box).value, e.target.checked));
+        $('#lagadd', box)?.addEventListener('click', () => renderLag([...lagRows(), {}], $('#lagmode', box).value, true));
+        $$('[data-lagrm]', box).forEach(b => b.onclick = () => { const r = lagRows(); r.splice(+b.dataset.lagrm, 1); renderLag(r, $('#lagmode', box).value, r.length > 0); });
+      };
+      renderLag((up.lag || []).length ? up.lag : [{}], up.lag_mode, (up.lag || []).length > 0);
       const loadPorts = async () => {
         const target = sel('up_device').value, ps = sel('up_port');
         ps.innerHTML = `<option value="">${t('– kein bestimmter Port –')}</option>`;
-        if (!target) return;
+        if (!target) { tports = []; return; }
         const { ports } = await api('GET', `${P}/devices/${target}/ports`);
+        tports = ports;
+        const keep = $('#lagon', f) ? { rows: lagRows(), mode: $('#lagmode', f).value, on: $('#lagon', f).checked } : null;
+        if (keep) renderLag(lagFirst && +target === up.device_id && (up.lag || []).length ? up.lag : +target === up.device_id || !keep.on ? keep.rows : [{}], keep.mode, keep.on);
+        lagFirst = false;  // beim ersten Laden die gespeicherten Leitungen nehmen (vorher gab es noch keine Port-Liste)
         ps.innerHTML += ports.map(p => {
           const mine = p.peer && p.peer.device_id === did, busy = p.peer && !mine;
           return `<option value="${p.id}" ${p.id === up.port_id ? 'selected' : ''} ${busy ? 'disabled' : ''}>${h(p.name)} (${h(p.kind.toUpperCase())} ${h(p.speed)})${busy ? ' – ' + t('belegt: {n}', { n: h(p.peer.device_name) }) : ''}</option>`;
@@ -258,6 +292,10 @@ async function deviceDialog(ctx, did) {
         uplink: x.medium && x.up_device ? { medium: x.medium, device_id: +x.up_device, port_id: x.medium === 'lan' && x.up_port ? +x.up_port : null,
           local_port_id: x.medium === 'lan' && x.local_port ? +x.local_port : null } : null,
       };
+      if (body.uplink && x.medium === 'lan' && $('#lagon', f)) {  // Link Aggregation: immer mitschicken (leer = Bündel auflösen)
+        const on = $('#lagon', f).checked;
+        body.uplink.lag = { mode: $('#lagmode', f).value, members: on ? lagRows().filter(m => m.port_id || m.local_port_id) : [] };
+      }
       if (discovered) body.status = 'confirmed';
       return did ? api('PUT', `${P}/devices/${did}`, body) : api('POST', `${P}/devices`, body);
     },
@@ -341,7 +379,7 @@ function portTable(d) {
   return `<h4>${t('Portbelegung')}${live ? ` <small class="muted">· ${t('Status per SNMP')}</small>` : ''}</h4><div class="table-wrap"><table class="compact"><thead><tr>${live ? '<th></th>' : ''}<th>${t('Port')}</th><th>${t('Art')}</th><th>${t('Verbunden mit')}</th><th>${t('IP')}</th><th>${t('MAC')}</th>
     ${live ? `<th>${t('Link')}</th><th>↓ / ↑</th><th>${t('gelernt')}</th>` : ''}</tr></thead><tbody>
     ${d.ports.map(p => `<tr>${live ? `<td>${p.live ? `<span class="dot ${p.live.oper === 'up' ? 'on' : 'off'}"></span>` : ''}</td>` : ''}<td>${h(p.name)}</td><td class="mono">${h(p.kind.toUpperCase())} ${h(p.speed)}${p.poe ? ' PoE' : ''}</td>
-      <td>${p.peer ? `${h(p.peer.device_name)}${p.peer.direction === 'up' ? ` <span class="badge">${t('Uplink')}</span>` : ''}` : p.live?.lldp ? `<span class="muted">LLDP: ${h(p.live.lldp.name)}</span>` : '<span class="muted">–</span>'}</td>
+      <td>${p.peer ? `${h(p.peer.device_name)}${p.peer.direction === 'up' ? ` <span class="badge">${t('Uplink')}</span>` : ''}${p.peer.lag ? ` <span class="badge" title="${h(t('Teil einer Link Aggregation (mehrere Leitungen gebündelt)'))}">LAG</span>` : ''}` : p.live?.lldp ? `<span class="muted">LLDP: ${h(p.live.lldp.name)}</span>` : '<span class="muted">–</span>'}</td>
       <td class="mono">${h(p.peer?.ip || '')}</td><td class="mono">${h(p.peer?.mac || '')}</td>
       ${live ? `<td class="mono small">${p.live && p.live.oper === 'up' ? (p.live.speed >= 1000 ? p.live.speed / 1000 + 'G' : p.live.speed + 'M') : ''}</td>
         <td class="mono small">${p.live && p.live.in_bps != null ? fmtBps(p.live.in_bps) + ' / ' + fmtBps(p.live.out_bps) : ''}</td>

@@ -172,9 +172,7 @@ def build(c, pid, expanded=(), status="confirmed", traffic=False, filt=None):
             if grid and k["id"] in grid:
                 continue  # Endgeräte im Raster, siehe unten
             child = place(k, depth + 1)
-            u = k["uplink"]
-            edges.append(dict(source=n["id"], target=child["id"], medium=u["medium"], label=u["port_name"] or "",
-                              child_label=u["local_port_name"] or "", port_id=u.get("port_id"), local_port_id=u.get("local_port_id")))
+            edges.append(_edge(c, n["id"], child["id"], k["uplink"]))
             ys.append(child["y"])
         if grid:
             # viele Endgeräte am selben Gerät: in mehreren Spalten nebeneinander statt einer langen Liste (Bildschirme sind breiter als hoch)
@@ -186,9 +184,7 @@ def build(c, pid, expanded=(), status="confirmed", traffic=False, filt=None):
                 child = node_of(k, depth + 1)
                 child.update(x=(depth + 1) * COLW + col * (NODE_W + GRID_GAP), y=(start + r) * ROWH, children=0, grid_col=col)
                 nodes.append(child)
-                u = k["uplink"]
-                edges.append(dict(source=n["id"], target=child["id"], medium=u["medium"], label=u["port_name"] or "",
-                                  child_label=u["local_port_name"] or "", port_id=u.get("port_id"), local_port_id=u.get("local_port_id")))
+                edges.append(_edge(c, n["id"], child["id"], k["uplink"]))
                 if col == 0:
                     ys.append(child["y"])
             row[0] = start + min(len(leaves), per_col)
@@ -250,6 +246,20 @@ def build(c, pid, expanded=(), status="confirmed", traffic=False, filt=None):
                 pinned=sum(1 for n in nodes if n.get("pinned")), bbox=bbox, grouping=gs, filter=fstate, filters=options)
 
 
+def _edge(c, src, dst, u):
+    """Kante zum übergeordneten Gerät; bei Link Aggregation mit allen Leitungen (Ports, Geschwindigkeiten)."""
+    e = dict(source=src, target=dst, medium=u["medium"], label=u["port_name"] or "", child_label=u["local_port_name"] or "",
+             port_id=u.get("port_id"), local_port_id=u.get("local_port_id"))
+    if u.get("lag"):
+        ms = [u] + u["lag"]
+        e.update(lag=len(ms), lag_mode=u.get("lag_mode") or "lacp",
+                 label="+".join(m["port_name"] for m in ms if m["port_name"]), child_label="+".join(m["local_port_name"] for m in ms if m["local_port_name"]),
+                 lag_ports=[m["port_id"] for m in ms if m["port_id"]], lag_local_ports=[m["local_port_id"] for m in ms if m["local_port_id"]])
+        sp = [r["speed"] for r in (c.execute("SELECT speed FROM interfaces WHERE id=?", (i,)).fetchone() for i in e["lag_ports"]) if r]
+        e["lag_speeds"] = [x for x in sp if x]
+    return e
+
+
 def save_positions(c, pid, positions):
     """positions = {knoten_id: [x, y]}; null entfernt die Position eines Knotens."""
     import re
@@ -298,9 +308,22 @@ def _add_traffic(c, pid, edges, nodes=()):
             td += [b] if b else []
         return lv, td
 
+    def lag_sum(ids, swap):
+        vals = [port(i)[0] for i in ids]
+        vals = [v for v in vals if v and v.get("in_bps") is not None]
+        if not vals:
+            return None
+        a, b = sum(v.get("out_bps") or 0 for v in vals), sum(v.get("in_bps") or 0 for v in vals)
+        return (b, a) if swap else (a, b)
+
     for e in edges:
         if e.get("medium") == "wan":
             continue
+        if e.get("lag"):  # Bündel: Summe über alle Leitungen
+            v = lag_sum(e.get("lag_ports") or [], False) or lag_sum(e.get("lag_local_ports") or [], True)
+            if v:
+                e["down_bps"], e["up_bps"] = v
+                continue
         lp, _ = port(e.get("port_id"))            # Port am übergeordneten Gerät
         if lp and lp.get("in_bps") is not None:
             e["down_bps"], e["up_bps"] = lp.get("out_bps"), lp.get("in_bps")
@@ -360,7 +383,9 @@ def _root_at_gateway(devs, gw):
     for a, b in zip(path, path[1:]):  # a hing an b -> jetzt hängt b an a; Ports tauschen die Seite
         u = devs[a]["uplink"]
         new[b] = dict(u, device_id=a, device_name=devs[a]["name"], port_name=u.get("local_port_name") or "", local_port_name=u.get("port_name") or "",
-                      port_id=u.get("local_port_id"), local_port_id=u.get("port_id"))
+                      port_id=u.get("local_port_id"), local_port_id=u.get("port_id"),
+                      lag=[dict(port_id=m.get("local_port_id"), port_name=m.get("local_port_name") or "", local_port_id=m.get("port_id"),
+                                local_port_name=m.get("port_name") or "") for m in u.get("lag") or []])
     for k, v in new.items():
         devs[k] = dict(devs[k], uplink=v)
 

@@ -129,6 +129,11 @@ Each profile has tabs such as **Devices**, **History**, **Integrations**, **IPAM
   from a specific own port), *Wi-Fi* or *mesh backhaul* to an access point or mesh node, or *virtual* for a VM or
   container running on a host. An occupied port cannot be used twice, and loops are rejected. The device dialog
   shows the port assignment and all devices connected to it.
+- **Link aggregation (LACP):** a LAN connection can bundle up to eight links (LACP/802.3ad or static), each with its
+  port on both sides. All ports count as occupied and are marked **LAG**; the topology draws one wide double line
+  labelled e.g. "LAG 2×1G" and sums the throughput of all links; the lock-out protection of switch actions covers
+  every link. The ASUS card shows whether link aggregation is switched on. díktyo only documents the bundle – set it
+  up on both ends before plugging in the second cable, otherwise the two cables form a loop.
 - **IPAM:** subnets with gateway, DNS, DHCP range and VLAN; usage per subnet; assigned and free addresses (free for
   static use vs. inside the DHCP pool). Notes point out duplicate IPs or MACs, static IPs inside the DHCP range,
   addresses outside every subnet and overlapping subnets.

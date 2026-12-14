@@ -48,8 +48,11 @@ def _uplink_text(d, lang):
     u = d.get("uplink")
     if not u:
         return ""
-    port = f" · {tr('port', lang)} {u['port_name']}" if u.get("port_name") else ""
-    return f"{u['device_name']}{port} ({MEDIUM[lang].get(u['medium'], u['medium'])})"
+    names = [u.get("port_name")] + [m["port_name"] for m in u.get("lag") or []]
+    names = [x for x in names if x]
+    port = f" · {tr('port', lang)} {'+'.join(names)}" if names else ""
+    lag = f", LAG {len(u['lag']) + 1}×" if u.get("lag") else ""
+    return f"{u['device_name']}{port} ({MEDIUM[lang].get(u['medium'], u['medium'])}{lag})"
 
 
 def _model_text(d):

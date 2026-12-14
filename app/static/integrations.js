@@ -469,6 +469,7 @@ function asusCard(i) {
       ${r.clients != null ? `<span>${t('Clients')}: <b>${r.online} ${t('online')} / ${r.clients}</b> (${t('{n} per WLAN', { n: r.wlan })})</span>` : ''}</div>
     ${r.nodes?.length ? `<div class="kv">${r.nodes.map(n => `<span><span class="dot ${n.online ? 'on' : 'off'}"></span> <b>${h(n.name)}</b> <span class="mono small">${h(n.ip)}</span> <small class="muted">${n.wired_backhaul ? t('LAN-Backhaul') : n.ip === info.ip ? t('Hauptrouter') : t('Mesh')}</small></span>`).join('')}</div>` : ''}
     ${r.guest?.length ? `<div class="kv">${r.guest.map(g => `<span><span class="dot ${g.enabled ? 'on' : 'off'}"></span> ${t('Gastnetz')} <b>${h(g.ssid)}</b> <small class="muted">${h(g.band)}</small></span>`).join('')}</div>` : ''}
+    ${r.lacp != null ? `<div class="kv"><span><span class="dot ${r.lacp ? 'on' : 'off'}"></span> ${t('Link Aggregation (LACP)')}: <b>${r.lacp ? t('an') : t('aus')}</b></span></div>` : ''}
     ${r.sdn ? `<p class="muted small">${t('Gastnetze laufen über „Gastnetz Pro“ (SDN) – Schalten aus díktyo wird dafür noch nicht unterstützt.')}</p>` : ''}
     ${trafficHtml}
     ${tr.wan ? `<div class="row between" style="margin-top:8px"><b class="small">${t('WAN-Traffic')}</b>${rangeButtons(tabIntegrations.since || 7200)}</div><div class="chartbox"></div>` : ''}

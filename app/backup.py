@@ -276,9 +276,13 @@ def _import_profiles(c, exp, umap, rename, fernet=None):
     for x in exp.get("interfaces", []):
         if x["device_id"] in dmap:
             imap[x["id"]] = _insert(c, "interfaces", dict(x, device_id=dmap[x["device_id"]]))
-    for x in exp.get("links", []):
+    lnk = {}
+    for x in sorted(exp.get("links", []), key=lambda x: (x.get("lag_of") is not None, x["id"])):  # Hauptleitungen zuerst
         if x["a_if"] in imap and x["b_if"] in imap and x["profile_id"] in pmap:
-            _insert(c, "links", dict(x, profile_id=pmap[x["profile_id"]], a_if=imap[x["a_if"]], b_if=imap[x["b_if"]]))
+            if x.get("lag_of") is not None and x["lag_of"] not in lnk:
+                continue
+            lnk[x["id"]] = _insert(c, "links", dict(x, profile_id=pmap[x["profile_id"]], a_if=imap[x["a_if"]], b_if=imap[x["b_if"]],
+                                                    **({"lag_of": lnk[x["lag_of"]]} if x.get("lag_of") is not None else {})))
     import re as _re
     gmap = topogroups.import_rows(c, exp, pmap, dmap)  # eigene Gruppen der Topologie
     cmap = checks.import_rows(c, exp, pmap, dmap)  # Dienst-Prüfungen (ohne Verlauf)
