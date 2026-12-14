@@ -69,7 +69,12 @@ async function tabHistory(ctx) {
   if (clr) clr.onclick = async () => {
     const KIND = [['change', 'Änderungen'], ['status', 'Online/Offline'], ['action', 'Aktionen'], ['quarantine', 'Quarantäne']];
     const r = await dialog(t('Verlauf löschen'), `
-      <p class="muted small">${t('Gelöscht wird nur der Verlauf dieses Profils, nicht die Geräte. Erhalten bleiben der letzte Online/Offline-Stand je Gerät, Aktionen mit noch offenem Zurückschalten, Geräte in aktiver Quarantäne und die Konfigurationsstände (die löschst du im Gerätedialog).')}</p>
+      <p class="muted small">${t('Gelöscht wird nur der Verlauf dieses Profils, nicht die Geräte.')}</p>
+      <p class="small"><b>${t('Was bewusst bleibt:')}</b></p><ul class="small muted hkeep">
+        <li>${t('der letzte Online/Offline-Stand je Gerät – unsichtbar, nur als Ausgangspunkt für die Verfügbarkeit')}</li>
+        <li>${t('Konfigurationsstände (Router-/Switch-Sicherungen) – löschen im Gerätedialog')}</li>
+        <li>${t('Aktionen, die noch automatisch zurückgeschaltet werden, und Geräte in aktiver Quarantäne')}</li>
+        <li>${t('Auffälligkeiten oben – die bestätigst oder verwirfst du dort')}</li></ul>
       <label>${t('Was')}</label><div class="chips">${KIND.map(([k, n]) => `<label class="chk"><input type="checkbox" name="k_${k}" checked> ${t(n)}</label>`).join('')}</div>
       <label>${t('Welche Einträge')}</label><select name="older">${[[0, 'alle'], [30, 'älter als 30 Tage'], [90, 'älter als 90 Tage'], [365, 'älter als ein Jahr']].map(([v, n]) => `<option value="${v}">${t(n)}</option>`).join('')}</select>
       <p class="warnc small">${t('Online/Offline-Einträge sind die Grundlage für die Verfügbarkeit (Erreichbarkeit & Firmware) – ohne sie beginnt die Messung neu. Vorher am besten „Verlauf speichern“.')}</p>`, {
@@ -80,7 +85,18 @@ async function tabHistory(ctx) {
         return api('DELETE', `${P}/history?kinds=${kinds.join(',')}&older_than_days=${+fd(f).older}`);
       },
     });
-    if (r) { toast(t('{n} Einträge gelöscht', { n: r.total })); load(); }
+    if (r) {
+      const k = r.kept || {}, rest = [
+        k.configs && t('{n} Konfigurationsstände (im Gerätedialog löschen)', { n: k.configs }),
+        k.actions && t('{n} Aktionen mit offenem Zurückschalten', { n: k.actions }),
+        k.quarantine && t('{n} Geräte in aktiver Quarantäne', { n: k.quarantine }),
+        k.anomalies && t('{n} offene Auffälligkeiten (oben)', { n: k.anomalies })].filter(Boolean);
+      await dialog(t('Verlauf gelöscht'), `<p>${t('{n} Einträge gelöscht', { n: r.total })}.</p>
+        ${k.baseline ? `<p class="muted small">${t('Der letzte Online/Offline-Stand von {n} Geräten bleibt unsichtbar gespeichert – ohne ihn wüsste díktyo nicht, seit wann ein Gerät online ist.', { n: k.baseline })}</p>` : ''}
+        ${rest.length ? `<p class="small"><b>${t('Weiterhin im Verlauf sichtbar:')}</b></p><ul class="small">${rest.map(x => `<li>${h(x)}</li>`).join('')}</ul>` : ''}
+        <p class="muted small">${t('Neue Ereignisse (Online/Offline, Änderungen) erscheinen ab jetzt wieder.')}</p>`, { ok: '' });
+      load();
+    }
   };
   $('#hdays', ctx.el).onchange = e => { f.days = +e.target.value; load(); };
   $$('[data-hk]', ctx.el).forEach(cb => cb.onchange = () => { f.kinds = $$('[data-hk]', ctx.el).filter(x => x.checked).map(x => x.dataset.hk); load(); });

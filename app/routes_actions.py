@@ -149,7 +149,7 @@ def history_clear(pid: int, kinds: str = "", older_than_days: int = 0, user=Depe
         profile_access(c, user, pid, "owner")
         res = changes.clear(c, pid, want, before)
         audit(c, "history.clear", user["id"], pid, dict(res, older_than_days=older_than_days))
-        return dict(deleted=res, total=sum(res.values()))
+        return dict(deleted=res, total=sum(res.values()), kept=changes.kept(c, pid))
 
 
 @router.get("/history.csv")

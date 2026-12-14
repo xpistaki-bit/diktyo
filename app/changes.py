@@ -122,12 +122,27 @@ def clear(c, pid, kinds, before=None):
     if "status" in kinds:
         out["status"] = c.execute("""DELETE FROM status_events WHERE ts<? AND device_id IN (SELECT id FROM devices WHERE profile_id=?)
                                      AND id NOT IN (SELECT MAX(id) FROM status_events GROUP BY device_id)""", (cut, pid)).rowcount
+        # der letzte Stand je Gerät bleibt als Ausgangspunkt für die Verfügbarkeit, verschwindet aber aus dem Verlauf
+        out["status"] += c.execute("""UPDATE status_events SET baseline=1 WHERE baseline=0 AND ts<?
+                                      AND device_id IN (SELECT id FROM devices WHERE profile_id=?)""", (cut, pid)).rowcount
     if "action" in kinds:
         out["action"] = c.execute("""DELETE FROM actions WHERE profile_id=? AND created<? AND NOT (undo_at IS NOT NULL AND undone IS NULL)""",
                                   (pid, cut)).rowcount
     if "quarantine" in kinds:
         out["quarantine"] = c.execute("DELETE FROM quarantine WHERE profile_id=? AND since<? AND status<>'active'", (pid, cut)).rowcount
     return out
+
+
+def kept(c, pid):
+    """Was „Verlauf löschen“ bewusst stehen lässt (für die Rückmeldung nach dem Löschen)."""
+    one = lambda sql: c.execute(sql, (pid,)).fetchone()[0]  # noqa: E731
+    return dict(
+        configs=one("SELECT COUNT(*) FROM config_backups WHERE profile_id=?"),
+        actions=one("SELECT COUNT(*) FROM actions WHERE profile_id=? AND undo_at IS NOT NULL AND undone IS NULL"),
+        quarantine=one("SELECT COUNT(*) FROM quarantine WHERE profile_id=? AND status='active'"),
+        baseline=one("SELECT COUNT(*) FROM status_events s JOIN devices d ON d.id=s.device_id WHERE d.profile_id=? AND s.baseline=1"),
+        anomalies=one("SELECT COUNT(*) FROM anomalies WHERE profile_id=? AND status IN ('pending', 'open')"),
+    )
 
 
 def timeline(c, pid, did=None, since=None, kinds=None, q="", limit=300):
@@ -146,7 +161,7 @@ def timeline(c, pid, did=None, since=None, kinds=None, q="", limit=300):
                             user=users.get(r["user_id"], ""), device_id=r["device_id"], device=names.get(r["device_id"]) or det.get("name") or r["old"],
                             detail=det))
     if "status" in kinds:
-        q2 = f"""SELECT s.*, d.name FROM status_events s JOIN devices d ON d.id=s.device_id WHERE d.profile_id=? AND s.ts>=?
+        q2 = f"""SELECT s.*, d.name FROM status_events s JOIN devices d ON d.id=s.device_id WHERE d.profile_id=? AND s.ts>=? AND s.baseline=0
                  {'AND s.device_id=?' if did else ''} ORDER BY s.id DESC LIMIT ?"""
         for r in c.execute(q2, args + (limit,)):
             out.append(dict(ts=r["ts"], cat="status", kind="online" if r["online"] else "offline", source=r["source"] or "", device_id=r["device_id"],
@@ -182,7 +197,7 @@ def summary(c, pid, hours=24):
         ip=r("SELECT COUNT(*) FROM changes WHERE profile_id=? AND ts>=? AND field='ips'"),
         moved=r("SELECT COUNT(*) FROM changes WHERE profile_id=? AND ts>=? AND field='uplink'"),
         offline=c.execute("""SELECT COUNT(DISTINCT s.device_id) FROM status_events s JOIN devices d ON d.id=s.device_id
-                             WHERE d.profile_id=? AND s.ts>=? AND s.online=0""", (pid, since)).fetchone()[0],
+                             WHERE d.profile_id=? AND s.ts>=? AND s.online=0 AND s.baseline=0""", (pid, since)).fetchone()[0],
         configs=r("SELECT COUNT(*) FROM config_backups WHERE profile_id=? AND created>=?"),
         ports=r("SELECT COUNT(*) FROM changes WHERE profile_id=? AND ts>=? AND field='ports'"),
     )

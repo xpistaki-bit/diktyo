@@ -42,7 +42,8 @@ def test_history_clear_and_csv():
         assert sorted(x["new"] for x in c.execute("SELECT new FROM changes WHERE profile_id=?", (pid,))) == ["NAS", "neu1"]  # „NAS“: Anlegen
     # alles: Status behält den letzten Stand, offene Zurückschaltung und aktive Quarantäne bleiben
     r = cl.delete(f"{P}/history?kinds=change,status,action,quarantine", headers=H).json()
-    assert r["deleted"] == {"change": 2, "status": 0, "action": 1, "quarantine": 1}
+    # Status: der letzte Stand bleibt gespeichert, zählt aber als aus dem Verlauf entfernt (ausgeblendet)
+    assert r["deleted"] == {"change": 2, "status": 1, "action": 1, "quarantine": 1}
     with db() as c:
         assert c.execute("SELECT COUNT(*) FROM status_events WHERE device_id=?", (did,)).fetchone()[0] == 1
         assert [x["label"] for x in c.execute("SELECT label FROM actions WHERE profile_id=?", (pid,))] == ["WLAN aus (zurück später)"]

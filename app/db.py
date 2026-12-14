@@ -685,6 +685,10 @@ MIGRATIONS = [
     """
     ALTER TABLE users ADD COLUMN theme TEXT NOT NULL DEFAULT '';
     """,
+    # letzter Online/Offline-Stand je Gerät nach dem Löschen des Verlaufs: bleibt für die Verfügbarkeit, steht aber nicht mehr im Verlauf
+    """
+    ALTER TABLE status_events ADD COLUMN baseline INTEGER NOT NULL DEFAULT 0;
+    """,
 ]
 
 

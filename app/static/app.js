@@ -402,6 +402,7 @@ async function viewSettings(pidWant = 0) {
       <div id="detection"></div>
       <div id="aibox"></div>
       <div id="backup"></div>
+      <div id="dbbox"></div>
     </div>` : ''}
   </div>`;
 
@@ -449,6 +450,7 @@ async function viewSettings(pidWant = 0) {
   $('#detection').classList.add('set-tile');
   await renderAI($('#aibox'));
   await renderBackup($('#backup'));
+  dbPanel($('#dbbox'));
 }
 
 async function renderDetection(el) {
@@ -616,6 +618,32 @@ async function profileSettings(pid, p) {
 }
 
 /* ---------------------------------------------------------------- Mein Konto */
+/* Datenbank (Admin): Größe, größte Tabellen, Aufbewahrung, Platz freigeben */
+async function dbPanel(el) {
+  if (!el) return;
+  let r; try { r = await api('GET', '/api/system/db'); } catch (e) { el.innerHTML = ''; return; }
+  const total = r.files.db + r.files['-wal'], free = r.free_bytes;
+  const max = Math.max(...r.tables.map(x => x.bytes), 1);
+  el.innerHTML = `<div class="panel dbp"><h3>${t('Datenbank')}</h3>
+    <div class="dbp-top"><div><b class="mono">${fmtBytes(total)}</b><span class="muted small">${t('belegt (SQLite-Datei inkl. Schreibprotokoll)')}</span></div>
+      <div><b class="mono">${fmtBytes(free)}</b><span class="muted small">${t('frei in der Datei (wird wiederverwendet)')}</span></div>
+      <span class="grow"></span>${free > 8 * 1048576 ? `<button type="button" class="sm" data-vacuum title="${h(t('Gibt den freien Platz ans Dateisystem zurück. Die Datenbank ist dafür einige Sekunden gesperrt.'))}">${t('Platz freigeben')}</button>` : ''}</div>
+    <div class="dbp-cols"><div><h4>${t('Größte Tabellen')}</h4><table class="compact"><tbody>
+      ${r.tables.map(x => `<tr><td>${h(x.label)}</td><td class="dbp-bar"><i style="width:${Math.max(2, Math.round(x.bytes / max * 100))}%"></i></td>
+        <td class="mono num">${fmtBytes(x.bytes)}</td><td class="mono num muted">${x.rows == null ? '' : fmtInt(x.rows)}</td></tr>`).join('')}</tbody></table></div>
+      <div><h4>${t('Aufbewahrung (räumt sich selbst auf)')}</h4><table class="compact"><tbody>
+      ${r.retention.map(x => `<tr><td>${h(x.label)}</td><td class="mono num">${x.days === 365 ? t('1 Jahr') : x.days >= 365 ? t('{n} Jahre', { n: +(x.days / 365).toFixed(1) }) : t('{n} Tage', { n: x.days })}</td>
+        <td class="muted small">${x.setting ? t('einstellbar unter Erkennung') : ''}</td></tr>`).join('')}</tbody></table>
+      <p class="muted small">${t('SQLite reicht für ein Heim- oder Büronetz gut aus: Die Datenmenge wächst nicht endlos, weil alles mit Zeitreihen nach der Frist gelöscht wird. Gelöschter Platz bleibt in der Datei und wird wiederverwendet – „Platz freigeben“ verkleinert die Datei.')}</p></div></div></div>`;
+  const vb = $('[data-vacuum]', el);
+  if (vb) vb.onclick = async () => {
+    if (!await confirmDlg(t('Platz freigeben'), t('Die Datenbank wird neu geschrieben und ist dafür einige Sekunden gesperrt. Fortfahren?'), t('Freigeben'))) return;
+    vb.disabled = true;
+    try { const x = await api('POST', '/api/system/db/vacuum'); toast(t('Datei: {a} → {b}', { a: fmtBytes(x.before), b: fmtBytes(x.after) })); } catch (e) { toast(e.message, true); }
+    dbPanel(el);
+  };
+}
+
 async function viewAccount(pidWant = 0) {
   crumbs([[t('Mein Konto')]]);
   const u = STATE.user;

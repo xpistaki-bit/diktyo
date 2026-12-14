@@ -68,6 +68,12 @@ díktyo dann beim DNS des Subnetzes ab (Gateway bzw. DNS-Angabe im IPAM), die MA
   E-Mail-Versand, OIDC, Erkennung, KI-Recherche, Sicherung). Jede Kachel hat oben einen Kopf mit ihrem Namen. Bei den
   Benachrichtigungen stehen die Ereignisse (*Melden bei*) rechts neben den Kanälen; unter *System* stehen *Erkennung* und
   *KI-Recherche* gleich groß nebeneinander, die *Sicherung* darunter neben der OIDC-Anmeldung.
+- **Datenbank** (*Einstellungen → System*, ganz unten): Größe der SQLite-Datei, die größten Tabellen mit Zeilenzahl und
+  die Aufbewahrung je Datenart (Messwerte 2–14 Tage einstellbar, Online/Offline-Wechsel 90 Tage, Änderungsverlauf ein
+  Jahr, Auffälligkeiten 30 Tage, Prüfungen und DHCP-Beobachtung 90 Tage, Speedtests zwei Jahre). Alles mit Zeitreihen
+  räumt sich selbst auf, die Datei wächst also nicht endlos – für ein Heim- oder Büronetz reicht SQLite gut aus.
+  Gelöschter Platz bleibt in der Datei und wird wiederverwendet; **Platz freigeben** (erscheint ab 8 MB freiem Platz)
+  verkleinert die Datei, die Datenbank ist dafür einige Sekunden gesperrt.
 - **Profil teilen, einstellen, umbenennen, löschen:** auf der Seite **Profile** hat jede Profilkarte die Knöpfe *Teilen*
   (bzw. *Mitglieder*), *Einstellungen*, *Bearbeiten* (Name, Beschreibung) und *Löschen* (nur Besitzer). Im geöffneten
   Profil steht oben nur noch Name und Beschreibung.
@@ -1169,10 +1175,16 @@ Der Reiter **Verlauf** zeigt, was sich wann geändert hat – und wodurch:
 - **Verlauf speichern** lädt die gerade gefilterten Einträge (Zeitraum, Art, Suche) als CSV-Datei herunter (Excel,
   LibreOffice).
 - **Verlauf löschen** (nur Besitzer): wählen, was (Änderungen, Online/Offline, Aktionen, Quarantäne) und welche Einträge
-  (alle oder älter als 30/90 Tage/ein Jahr). Erhalten bleiben der letzte Online/Offline-Stand je Gerät, Aktionen mit noch
-  offenem Zurückschalten, Geräte in aktiver Quarantäne und die Konfigurationsstände (die löschst du im Gerätedialog).
-  Achtung: Online/Offline-Einträge sind die Grundlage der Verfügbarkeit – vorher am besten speichern. Das Löschen steht
-  im Protokoll.
+  (alle oder älter als 30/90 Tage/ein Jahr). Der Dialog nennt vorher, was bewusst bleibt, und danach, was noch im
+  Verlauf steht:
+  - der **letzte Online/Offline-Stand je Gerät** bleibt gespeichert, aber **unsichtbar** – ohne ihn wüsste díktyo nicht,
+    seit wann ein Gerät online ist (Verfügbarkeit). Bis 0.69.0 stand er sichtbar im Verlauf, deshalb sah es so aus, als
+    würde „alle“ nichts löschen;
+  - **Konfigurationsstände** (löschen im Gerätedialog), Aktionen mit noch offenem Zurückschalten, Geräte in aktiver
+    Quarantäne und die **Auffälligkeiten** oben (dort bestätigen oder verwerfen).
+
+  Neue Ereignisse erscheinen danach sofort wieder. Achtung: Online/Offline-Einträge sind die Grundlage der
+  Verfügbarkeit – vorher am besten speichern. Das Löschen steht im Protokoll.
 - Im **Gerätedialog** steht der Verlauf der letzten 30 Tage.
 - Wechselt ein Handy nur zwischen WLAN- bzw. Mesh-Zugangspunkten (Roaming), wird das nicht eingetragen.
 - Der Verlauf wird ein Jahr aufbewahrt und ist Teil der díktyo-Sicherung.

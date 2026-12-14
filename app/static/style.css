@@ -978,15 +978,15 @@ label.chk.tg-dev{margin:0;padding:6px 0;border-bottom:1px solid rgba(var(--acc-r
   .nt-side>label:first-child{margin-top:0}
   .nt-side .kinds{grid-template-columns:1fr}
 }
-.sys-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:auto 1fr;grid-template-areas:"oidc det ai" "oidc bak bak";gap:16px;margin-top:16px;align-items:stretch}
+.sys-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:auto 1fr auto;grid-template-areas:"oidc det ai" "oidc bak bak" "db db db";gap:16px;margin-top:16px;align-items:stretch}
 .sys-grid>#oidcbox{grid-area:oidc;align-self:start}.sys-grid>#detection{grid-area:det}.sys-grid>#aibox{grid-area:ai}.sys-grid>#backup{grid-area:bak;align-self:start}
 .sys-grid>div>.panel,.sys-grid>div>form.panel{margin:0!important}
 .sys-grid>#detection>.panel,.sys-grid>#aibox>.panel{height:100%;box-sizing:border-box}
 @media (max-width:1500px){.settings .set-grid.set-wide.set-prof{grid-template-columns:minmax(0,1fr) 380px}.set-prof .set-combo-in{grid-template-columns:1fr}
   .set-prof .set-half{padding:0}.set-prof .set-half+.set-half{border-left:0;border-top:1px solid var(--line);margin-top:18px;padding-top:16px}}
-@media (max-width:1300px){.sys-grid{grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:auto;grid-template-areas:"det ai" "oidc oidc" "bak bak"}}
+@media (max-width:1300px){.sys-grid{grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:auto;grid-template-areas:"det ai" "oidc oidc" "bak bak" "db db"}}
 @media (max-width:1100px){.settings .set-grid.set-wide.set-prof{grid-template-columns:1fr}.settings #updbox{max-width:none}}
-@media (max-width:720px){.sys-grid{grid-template-columns:1fr;grid-template-areas:"det" "ai" "oidc" "bak"}}
+@media (max-width:720px){.sys-grid{grid-template-columns:1fr;grid-template-areas:"det" "ai" "oidc" "bak" "db"}}
 
 /* VLAN-Plan 0.68: Dose an der Port-Kachel, Plan-Beschreibung, Reihenfolge, Gäste mit mehreren VLANs */
 .vp-port .vp-outlet{display:block;font-size:9.5px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
@@ -1110,3 +1110,14 @@ label.chk.tg-dev{margin:0;padding:6px 0;border-bottom:1px solid rgba(var(--acc-r
 /* viele „+ Integration“-Knöpfe nebeneinander: getönt statt gefüllt */
 :where([data-theme="graphit"]) button.pri[data-add]{background:rgba(143,160,255,.14);border-color:rgba(143,160,255,.35);color:#C9D1FF;font-weight:600}
 :where([data-theme="graphit"]) button.pri[data-add]:hover{background:rgba(143,160,255,.24);border-color:rgba(143,160,255,.6)}
+.hkeep{margin:4px 0 10px;padding-left:20px}.hkeep li{margin:2px 0}
+
+/* Datenbank-Übersicht (System) */
+.sys-grid>#dbbox{grid-area:db}
+.dbp-top{display:flex;flex-wrap:wrap;gap:12px 32px;align-items:center;margin-bottom:12px}
+.dbp-top>div{display:flex;flex-direction:column}.dbp-top b{font-size:22px}
+.dbp-cols{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px}
+@media (max-width:900px){.dbp-cols{grid-template-columns:1fr}}
+.dbp h4{margin:4px 0 6px;font-size:13px;color:var(--mute)}
+.dbp td.num{text-align:right;white-space:nowrap}
+.dbp-bar{width:28%}.dbp-bar i{display:block;height:6px;border-radius:3px;background:var(--cyan);opacity:.75}

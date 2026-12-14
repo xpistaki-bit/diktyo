@@ -4,6 +4,7 @@ import time
 from .db import get_setting
 
 DEFAULT_DAYS, MAX_DAYS = 2, 14
+STATUS_DAYS = 90  # Online/Offline-Wechsel
 
 
 def retention_days(c):
@@ -48,5 +49,10 @@ def query(c, pid, keys, since_s=7200, points=240):
 def prune(c):
     cut = int(time.time()) - retention_days(c) * 86400
     n = c.execute("DELETE FROM metrics WHERE ts<?", (cut,)).rowcount
-    c.execute("DELETE FROM status_events WHERE ts < datetime('now', '-90 days')")
+    # Online/Offline-Wechsel 90 Tage; die Zeitstempel sind ISO mit Zeitzone (db.now) – also auch so vergleichen.
+    # Der letzte Stand je Gerät bleibt (sonst fehlt der Ausgangspunkt für die Verfügbarkeit eines lange stabilen Geräts).
+    import datetime as dt
+    scut = (dt.datetime.now().astimezone() - dt.timedelta(days=STATUS_DAYS)).isoformat(timespec="seconds")
+    c.execute("DELETE FROM status_events WHERE ts<? AND id NOT IN (SELECT MAX(id) FROM status_events GROUP BY device_id)", (scut,))
+    c.execute("UPDATE status_events SET baseline=1 WHERE baseline=0 AND ts<?", (scut,))
     return n

@@ -270,7 +270,8 @@ addresses, MAC and connection (e.g. switch port 3 → 5), each with its source (
 FRITZ!Box, SNMP, MikroTik, service scan …), plus online/offline, actions, new configuration versions, quarantine and
 open ports appearing or disappearing. A "since yesterday" summary, filters and search; **Save history** downloads the
 filtered entries as CSV, **Clear history** (owners) deletes chosen kinds, all or older than 30/90/365 days (the latest
-online state per device, pending switch-backs and active quarantine stay); the device dialog
+online state per device stays stored but hidden as the starting point for availability; configuration backups, pending
+switch-backs, active quarantine and anomalies stay – the dialog says so before and after); the device dialog
 shows the last 30 days. Roaming between Wi-Fi/mesh access points is not recorded. Kept for a year and included in backups.
 
 ## Network scan and identification
@@ -611,6 +612,14 @@ a fixed root script that backs up the database, downloads the branch from GitHub
 shows progress and reloads into the new version. The web app never runs anything as root; the source repository and
 branch live in `/opt/diktyo/update.conf`. Existing installations get the update service with their next update via
 `update-proxmox.sh`. Docker: rebuild with `git pull && docker compose up -d --build`.
+
+## Database
+
+*Settings → System → Database* (admins) shows the size of the SQLite file, the largest tables with row counts and the
+retention per kind of data (measurements 2–14 days, online/offline changes 90 days, change history one year, anomalies
+30 days, checks and DHCP watch 90 days, speed tests two years). Time series clean up by themselves, so the file does not
+grow forever; SQLite is plenty for a home or office network. **Free up space** (shown from 8 MB of free pages) runs
+VACUUM to shrink the file.
 
 ## Appearance (themes)
 

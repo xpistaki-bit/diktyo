@@ -546,6 +546,23 @@ def settings_put(body: dict = Body(...), admin=Depends(require_admin)):
         return _settings_out(c)
 
 
+# ------------------------------------------------------------------ Datenbank (Admin): Größe, Tabellen, Aufbewahrung
+@app.get("/api/system/db")
+def db_info(request: Request, admin=Depends(require_admin)):
+    from . import dbinfo
+    with db() as c:
+        return dbinfo.info(c, lang_of(request))
+
+
+@app.post("/api/system/db/vacuum")
+def db_vacuum(admin=Depends(require_admin)):
+    from . import dbinfo
+    res = dbinfo.vacuum()
+    with db() as c:
+        audit(c, "db.vacuum", admin["id"], None, res)
+    return res
+
+
 # ------------------------------------------------------------------ Updates aus der Oberfläche (Admin)
 @app.get("/api/update")
 def update_get(admin=Depends(require_admin)):
