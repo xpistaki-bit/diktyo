@@ -94,3 +94,18 @@ def test_proxmox_nets_and_old_plans():
         st["vlan_plan"]["guests"] = {str(d["ha"]): 1}
         c.execute("UPDATE profiles SET settings=? WHERE id=?", (json.dumps(st), pid))
         assert vlanplan.plan_guests(c, pid) == {d["ha"]: [1]}
+
+
+def test_port_dialog_remove_tag_and_untagged():
+    """Port-Dialog: tagged VLAN entfernen (False) und untagged auf „kein Mitglied“ (None) – so schickt es der Dialog."""
+    cl = login()
+    pid, P, d, ports, v1 = _setup(cl)
+    cl.post(f"{P}/vlanplan/plan", json={}, headers=H)
+    v30 = next(v["id"] for v in cl.post(f"{P}/vlans", json={"vid": 30, "name": "IoT", "planned": True}, headers=H).json()["vlans"] if v["vid"] == 30)
+    port = lambda st: next(p for s in st["switches"] for p in s["ports"] if p["id"] == ports["sw3"])["plan"]  # noqa: E731
+    st = cl.put(f"{P}/vlanplan/ports", json={"mode": "plan", "ports": [ports["sw3"]], "untagged": "keep", "tagged": {str(v30): True}}, headers=H).json()
+    assert port(st) == dict(u=v1, t=[v30])
+    st = cl.put(f"{P}/vlanplan/ports", json={"mode": "plan", "ports": [ports["sw3"]], "untagged": "keep", "tagged": {str(v30): False, str(v1): False}}, headers=H).json()
+    assert port(st) == dict(u=v1, t=[])
+    st = cl.put(f"{P}/vlanplan/ports", json={"mode": "plan", "ports": [ports["sw3"]], "untagged": None, "tagged": {str(v30): True}}, headers=H).json()
+    assert port(st) == dict(u=None, t=[v30])

@@ -33,9 +33,10 @@ async function tabVlans(ctx) {
     const peer = p.peers.map(x => x.name).join(', ') || (outl ? '⌂ ' + outl : '');
     const tip = `${t('Port')} ${p.name}${p.peers.length ? ' → ' + p.peers.map(x => x.name + (x.via === 'cabling' ? ' (' + t('laut Verkabelung') + ')' : '')).join(', ') : ''}${outl ? `\n${t('Dose/Patchfeld')}: ${outl}` : ''}\n${t('Untagged')}: ${u ? vlabel(u) : '–'}\n${t('Tagged')}: ${m.t.map(x => vm[x] ? vlabel(vm[x]) : '').join(', ') || '–'}`
       + (ui.mode === 'plan' && differs(p) ? `\n${t('Produktiv')}: ${memb(p.prod, vm)}` : '');
+    const pw = (st.warnings[ui.mode === 'plan' ? 'plan' : 'prod'] || []).filter(x => x.interface_id === p.id);
     return `<button type="button" class="vp-port ${ui.sel.has(p.id) ? 'sel' : ''} ${editable(sw) ? 'ed' : ''} ${ui.mode === 'plan' && differs(p) ? 'chg' : ''} ${m.t.length ? 'trunk' : ''}"
-        data-vp="${p.id}" data-sw="${sw.id}" title="${h(tip)}" style="${u ? `--vc:${u.color}` : ''}">
-      <span class="vp-no">${h(p.name)}</span><span class="vp-u">${u ? u.vid : '–'}</span><span class="vp-t">${stripes}</span>
+        data-vp="${p.id}" data-sw="${sw.id}" title="${h(tip + (pw.length ? '\n⚠ ' + pw.map(wtext).join('\n⚠ ') : ''))}" style="${u ? `--vc:${u.color}` : ''}">
+      <span class="vp-no">${h(p.name)}${pw.length ? '<span class="vp-warn">⚠</span>' : ''}</span><span class="vp-u">${u ? u.vid : '–'}</span><span class="vp-t">${stripes}</span>
       <span class="vp-peer">${h(peer)}</span>${outl && p.peers.length ? `<span class="vp-outlet">⌂ ${h(outl)}</span>` : ''}</button>`;
   }
 
@@ -45,16 +46,18 @@ async function tabVlans(ctx) {
     return `<div class="vp-legend">${st.vlans.filter(v => ui.mode === 'plan' || !v.planned).map(v => `<button type="button" class="vp-chip ${v.planned ? 'planned' : ''}" data-vl="${v.id}" style="--vc:${v.color}">
         <i></i><b class="mono">${v.vid}</b><span>${h(v.name || '')}</span>
         <small class="muted">${v.planned ? `<em>${t('geplant')}</em> · ` : ''}${v.subnets.length ? h(v.subnets.join(', ')) : `<span class="vp-nosub">${t('kein Subnetz – zuordnen')}</span>`} · ${count[v.id] ? `${count[v.id][0]} U / ${count[v.id][1]} T` : t('ungenutzt')}</small></button>`).join('')}
-      ${ctx.canEdit ? `<button type="button" class="sm" data-addvl>+ ${ui.mode === 'plan' ? t('VLAN (geplant)') : t('VLAN')}</button>` : ''}</div>`;
+      ${ctx.canEdit ? `<button type="button" class="sm" data-addvl>+ ${ui.mode === 'plan' ? t('VLAN (geplant)') : t('VLAN')}</button>` : ''}</div>
+      <div class="vp-key muted small"><span><b class="mono">30</b> ${t('große Zahl = untagged (PVID)')}</span><span><i class="vp-kstripe"></i> ${t('Farbstreifen = tagged')}</span>
+        <span>${t('nicht angezeigt = kein Mitglied (Forbidden)')}</span>${ui.mode === 'plan' ? `<span><b class="vp-kchg">✎</b> ${t('im Plan geändert')}</span>` : ''}
+        <span><b class="vp-kwarn">⚠</b> ${t('Hinweis zum Port')}</span><span>⌂ ${t('Netzwerkdose/Patchfeld aus der Verkabelung')}</span>
+        ${ctx.canEdit ? `<span>${t('Klick auf einen Port: bearbeiten · Strg/Shift-Klick: mehrere wählen')}</span>` : ''}</div>`;
   }
 
   function selBar(vm) {
     if (!ui.sel.size) return '';
-    const vl = st.vlans.filter(v => ui.mode === 'plan' || !v.planned);
     return `<div class="vp-selbar"><b>${ui.sel.size === 1 ? t('1 Port gewählt') : t('{n} Ports gewählt', { n: ui.sel.size })}</b>
-      <label>${t('Untagged')} <select id="vpu"><option value="keep">${t('unverändert')}</option><option value="">${t('kein VLAN')}</option>${vl.map(v => `<option value="${v.id}">${h(vlabel(v))}</option>`).join('')}</select></label>
-      <span class="vp-tg">${t('Tagged')}: ${vl.map(v => `<button type="button" class="vp-tri" data-tri="${v.id}" data-s="0" style="--vc:${v.color}" title="${h(t('Klick: hinzufügen → entfernen → unverändert'))}">${v.vid}</button>`).join('')}</span>
-      <span class="grow"></span><button type="button" class="pri sm" data-apply>${t('Zuweisen')}</button><button type="button" class="sm" data-clear>${t('Auswahl aufheben')}</button></div>`;
+      <span class="muted small">${t('Strg/Shift-Klick: weitere Ports wählen')}</span>
+      <span class="grow"></span><button type="button" class="pri sm" data-apply>${t('VLANs bearbeiten …')}</button><button type="button" class="sm" data-clear>${t('Auswahl aufheben')}</button></div>`;
   }
 
   function guestList() {
@@ -100,6 +103,46 @@ async function tabVlans(ctx) {
         ? `<li>${h(wtext(it))}</li>`
         : `<li class="${it.risk ? 'risk' : ''}">${it.risk ? '<span class="warnc" title="' + h(t('Liegt auf dem Weg zu díktyo bzw. zur Verwaltung eines Geräts – zuletzt umstellen')) + '">⚠</span> ' : ''}<b>${h(it.device)}</b> · ${t('Port')} <span class="mono">${h(it.port)}</span>
             ${it.peers || it.outlets ? `<span class="muted">→ ${h([it.peers, it.outlets ? '⌂ ' + it.outlets : ''].filter(Boolean).join(' · '))}</span>` : ''} <span class="mono small vp-chg">${h(it.change)}</span></li>`).join('')}</ul></li>`).join('')}</ol></div>`;
+  }
+
+  /* Port-Dialog: je VLAN „kein Mitglied (Forbidden)“ | „Untagged“ | „Tagged“ – bei mehreren Ports mit
+     unterschiedlichem Stand zusätzlich „unverändert“. Untagged (PVID) gibt es je Port nur einmal. */
+  async function portDialog(ids) {
+    const vm = vmap(), all = st.switches.flatMap(s => s.ports.map(p => ({ s, p })));
+    const sel = all.filter(x => ids.includes(x.p.id));
+    if (!sel.length) return;
+    const mem = x => x.p[key()] || { u: null, t: [] };
+    const state = (m, v) => m.u === v ? 'u' : m.t.includes(v) ? 't' : 'n';
+    const vl = st.vlans.filter(v => ui.mode === 'plan' || !v.planned);
+    const init = Object.fromEntries(vl.map(v => { const ss = new Set(sel.map(x => state(mem(x), v.id))); return [v.id, ss.size === 1 ? [...ss][0] : 'keep']; }));
+    const multi = sel.length > 1, mixed = Object.values(init).includes('keep');
+    const one = sel[0];
+    const head = multi
+      ? `<p class="muted small">${t('{n} Ports gewählt', { n: sel.length })}: ${h(sel.map(x => `${x.s.name} ${x.p.name}`).join(', ').slice(0, 300))}</p>`
+      : `<p class="muted small">${h(one.s.name)} · ${t('Port')} <b>${h(one.p.name)}</b>${one.p.peers.length ? ' → ' + h(one.p.peers.map(x => x.name).join(', ')) : ''}${(one.p.outlets || []).length ? ' · ⌂ ' + h(one.p.outlets.join(', ')) : ''}
+         ${ui.mode === 'plan' ? `<br>${t('Produktiv')}: <span class="mono">${memb(one.p.prod, vm)}</span>` : ''}</p>`;
+    const opt = (v, val, lab) => `<label class="vp-seg-o ${val}"><input type="radio" name="v${v.id}" value="${val}" ${init[v.id] === val ? 'checked' : ''}><span>${lab}</span></label>`;
+    const ok = await dialog(multi ? t('VLANs von {n} Ports', { n: sel.length }) : t('VLANs an Port {p}', { p: one.p.name }), `${head}
+      <table class="compact vp-pd"><thead><tr><th>VLAN</th><th>${t('Mitgliedschaft')}</th></tr></thead><tbody>
+      ${vl.map(v => `<tr><td><i class="vp-dot" style="--vc:${v.color}"></i> <b class="mono">${v.vid}</b> ${h(v.name || '')}${v.planned ? ' <span class="muted small">· ' + t('geplant') + '</span>' : ''}</td>
+        <td><div class="vp-seg">${mixed && multi ? opt(v, 'keep', t('unverändert')) : ''}${opt(v, 'n', t('kein Mitglied'))}${opt(v, 'u', 'Untagged')}${opt(v, 't', 'Tagged')}</div></td></tr>`).join('')}
+      </tbody></table>
+      <p class="muted small">${t('Untagged = Zugangs-VLAN (PVID) – nur eines je Port; Geräte ohne VLAN-Unterstützung landen hier. Tagged = VLAN wird mit Tag weitergereicht (Trunk zu Switch, Router, Access Point, Hypervisor). Kein Mitglied entspricht bei Zyxel & Co. „Forbidden“ bzw. „Normal“ ohne GVRP.')}</p>`, {
+      wide: true,
+      onOpen: f => $$('input[value=u]', f).forEach(r => r.onchange = () => {  // nur ein Untagged je Port
+        if (!r.checked) return;
+        $$('input[value=u]:checked', f).filter(x => x !== r).forEach(x => { const n = $(`input[name="${x.name}"][value=n]`, f); if (n) n.checked = true; });
+      }),
+      onOk: f => {
+        const val = id => ($(`input[name="v${id}"]:checked`, f) || {}).value || 'keep';
+        const uRow = vl.find(v => val(v.id) === 'u');
+        const curU = new Set(sel.map(x => mem(x).u).filter(Boolean));
+        const untagged = uRow ? uRow.id : ([...curU].every(id => !vl.some(v => v.id === id) || ['n', 't'].includes(val(id))) && curU.size ? null : 'keep');
+        const tagged = {};
+        vl.forEach(v => { const s = val(v.id); if (s === 't') tagged[v.id] = true; else if (s === 'n') tagged[v.id] = false; });
+        return api('PUT', `${P}/vlanplan/ports`, { mode: ui.mode, ports: sel.map(x => x.p.id), untagged, tagged });
+      } });
+    if (ok) { st = ok; ui.sel.clear(); toast(t('gespeichert')); draw(); }
   }
 
   function matrix(vm) {
@@ -205,6 +248,7 @@ async function tabVlans(ctx) {
     };
     $$('.vp-port.ed', el).forEach(b => b.onclick = ev => {
       const id = +b.dataset.vp;
+      if (!ev.shiftKey && !ev.ctrlKey && !ev.metaKey && !ui.sel.size) { tabVlans.last = { id, sw: b.dataset.sw }; return portDialog([id]); }
       if (ev.shiftKey && tabVlans.last && tabVlans.last.sw === b.dataset.sw) {  // Bereich wählen
         const all = $$(`.vp-port.ed[data-sw="${b.dataset.sw}"]`, el).map(x => +x.dataset.vp);
         const [a, z] = [all.indexOf(tabVlans.last.id), all.indexOf(id)].sort((x, y) => x - y);
@@ -218,19 +262,8 @@ async function tabVlans(ctx) {
       const allSel = ids.every(x => ui.sel.has(x));
       ids.forEach(x => allSel ? ui.sel.delete(x) : ui.sel.add(x)); draw();
     });
-    $$('[data-tri]', el).forEach(b => b.onclick = () => {
-      const s = (+b.dataset.s + 1) % 3; b.dataset.s = s;
-      b.classList.toggle('add', s === 1); b.classList.toggle('rem', s === 2);
-      b.textContent = (s === 1 ? '+' : s === 2 ? '−' : '') + st.vlans.find(v => v.id === +b.dataset.tri).vid;
-    });
     const ap = $('[data-apply]', el);
-    if (ap) ap.onclick = async () => {
-      const tagged = {};
-      $$('[data-tri]', el).forEach(b => { if (b.dataset.s === '1') tagged[b.dataset.tri] = true; if (b.dataset.s === '2') tagged[b.dataset.tri] = false; });
-      const u = $('#vpu', el).value;
-      if (u === 'keep' && !Object.keys(tagged).length) return toast(t('Nichts gewählt: Untagged-VLAN oder Tagged-VLANs angeben'), true);
-      if (await save('PUT', '/vlanplan/ports', { mode: ui.mode, ports: [...ui.sel], untagged: u === 'keep' ? 'keep' : (u ? +u : null), tagged }, t('zugewiesen'))) { ui.sel.clear(); draw(); }
-    };
+    if (ap) ap.onclick = () => portDialog([...ui.sel]);
     const cl = $('[data-clear]', el);
     if (cl) cl.onclick = () => { ui.sel.clear(); draw(); };
     $$('[data-adopt]', el).forEach(b => b.onclick = () => save('POST', `/vlanplan/plan/adopt/${b.dataset.adopt}`, null, t('übernommen')));

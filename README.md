@@ -578,7 +578,7 @@ colour and number, tagged VLANs as stripes, connected device below) or as a port
 current state – read (read-only) from SNMP switches (Q-BRIDGE-MIB), MikroTik (bridge VLAN table, PVID, VLAN
 interfaces), OPNsense (VLAN devices), UniFi (port profiles and port overrides) and Omada (networks per switch port),
 otherwise entered by hand. SNMP takes precedence over a controller.
-**Plan** is a separate copy for a migration: add planned VLANs, select ports (shift-click for ranges) and assign
+**Plan** is a separate copy for a migration: add planned VLANs, click a port to open the port dialog (per VLAN: not a member/forbidden, untagged or tagged; ctrl/shift-click to edit several ports) and assign
 untagged/tagged VLANs. díktyo lists every port to change (productive → plan), warns when a device's static address
 doesn't fit the new VLAN's subnet or an uplink doesn't carry a VLAN used on the other switch, and ticks ports off
 automatically once a device with an integration reports the new state. VMs and containers from the Proxmox integration appear under

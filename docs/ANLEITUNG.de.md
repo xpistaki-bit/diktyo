@@ -1356,7 +1356,7 @@ trotzdem als angeschlossen (Hinweis „laut Verkabelung“).
 
 **Beschreibung des Plans:** Über **✎ Beschreibung** in der Plan-Leiste änderst du jederzeit den Text, worum es im Plan
 geht (bis 2000 Zeichen) – auch wenn der Plan per API/MCP angelegt wurde. Du musst den Plan dafür **nicht** abschließen:
-Im Plan-Modus sind alle Ports per Klick änderbar (Auswahl-Leiste unten), *Plan abschließen* übernimmt erst am Ende alles
+Im Plan-Modus sind alle Ports per Klick änderbar (Port-Dialog), *Plan abschließen* übernimmt erst am Ende alles
 in den Ist-Stand.
 
 **Reihenfolge der Umstellung (nicht aussperren):** Im Plan-Modus schlägt díktyo eine Reihenfolge vor:
@@ -1400,9 +1400,12 @@ Ist-Stand selbst ein. VLANs, die ein Gerät meldet, legt díktyo automatisch an 
    produktiven Stands; der gelb gestreifte Balken zeigt, dass du im Plan arbeitest – am Netz ändert sich nichts.
 2. Neue VLANs mit **+ VLAN (geplant)** anlegen (ID, Name, Farbe). Subnetz und Gateway dazu unter *IPAM*, dann prüft
    der Plan auch die Adressen.
-3. Ports **anklicken** (mit Umschalt-Klick einen Bereich, *alle wählen* für ein ganzes Gerät), unten in der Leiste das
-   **Untagged**-VLAN wählen und **Tagged**-VLANs antippen (+ hinzufügen, − entfernen), *Zuweisen*.
-4. Geänderte Ports tragen ein **Δ**. Die **Umstellungsliste** nennt Port für Port, was am Switch umzustellen ist
+3. Einen Port **anklicken** – es öffnet sich der Port-Dialog: je VLAN **kein Mitglied** (entspricht bei Zyxel & Co.
+   *Forbidden*), **Untagged** (Zugangs-VLAN/PVID, nur eines je Port) oder **Tagged** (Trunk). Für mehrere Ports auf
+   einmal mit **Strg-Klick** einzelne bzw. **Umschalt-Klick** einen Bereich wählen (*alle wählen* für ein ganzes Gerät),
+   dann unten *VLANs bearbeiten …*; VLANs mit unterschiedlichem Stand stehen dort auf *unverändert*.
+4. Geänderte Ports tragen ein orangefarbenes **✎**, Ports mit einem Hinweis ein gelbes **⚠**; **⌂** vor einem Namen ist
+   die Netzwerkdose bzw. das Patchfeld aus der Verkabelung. Die Legende steht unter den VLANs. Die **Umstellungsliste** nennt Port für Port, was am Switch umzustellen ist
    (produktiv → Plan). **Hinweise** warnen z. B., wenn die statische Adresse eines Geräts nicht ins Subnetz seines
    neuen VLANs passt oder ein Uplink zu einem anderen Switch ein dort genutztes VLAN nicht weiterführt.
 5. Umstellen am Switch. Bei SNMP-Switches verschwindet ein Port von selbst aus der Liste, sobald der Switch den neuen
