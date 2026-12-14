@@ -630,7 +630,7 @@ VACUUM to shrink the file.
 
 ## Appearance (themes)
 
-*My account → Appearance* switches the look per user (saved on the account, follows you to other devices):
+*My account → Appearance* switches the look per user (saved on the account, follows you to other devices); the default is **NOC**:
 **HUD** – the original control-room look with glowing lines, grid and corner brackets – or **Graphit**, a calm
 charcoal theme without glow, with softer surfaces, sans-serif headings and an iris-blue accent (data such as IPs,
 ports and VLANs stays monospace) – or **NOC**, the same calm shapes on deep slate with strict meaning separation: green,

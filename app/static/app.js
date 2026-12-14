@@ -143,7 +143,7 @@ const pwHint = () => t('Mindestens {n} Zeichen', { n: STATE.min_pw });
 async function afterAuth(user) {
   STATE.user = user; STATE.first_run = false;
   if (user.lang && user.lang !== LANG) { LANG = user.lang; try { localStorage.setItem('dk_lang', LANG); } catch { } }
-  themeApply(user.theme || 'hud');  // Darstellung folgt dem Konto
+  themeApply(user.theme || THEME_DEFAULT);  // Darstellung folgt dem Konto
   try { const s = await (await fetch('/api/state')).json(); STATE.update = s.update; } catch { }  // z. B. Update-Hinweis für Admins
   const to = STATE.after || '#/'; STATE.after = null;
   if (location.hash === to) route(); else location.hash = to;
@@ -583,7 +583,7 @@ async function renderBackup(el) {
 (async () => {
   await Promise.all([(async () => { try { STATE = { ...STATE, ...await (await fetch('/api/state')).json() }; } catch { } })(), loadMessages()]);
   if (STATE.user?.lang && STATE.user.lang !== LANG) { LANG = STATE.user.lang; try { localStorage.setItem('dk_lang', LANG); } catch { } }
-  if (STATE.user) themeApply(STATE.user.theme || 'hud');
+  if (STATE.user) themeApply(STATE.user.theme || THEME_DEFAULT);
   const oidcErr = new URLSearchParams(location.search).get('oidc_error');
   if (oidcErr) history.replaceState(null, '', '/' + location.hash);
   await route();

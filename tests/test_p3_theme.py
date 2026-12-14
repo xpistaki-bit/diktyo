@@ -14,11 +14,12 @@ def test_theme_per_user():
     assert cl.get("/api/state").json()["user"]["theme"] == "graphit"
     r = cl.put("/api/auth/me", json={"theme": "neon"}, headers={**H, "X-Lang": "en"})
     assert r.status_code == 400 and r.json()["error"] == "Unknown theme"
-    assert cl.put("/api/auth/me", json={"theme": "hud"}, headers=H).json()["user"]["theme"] == ""
+    assert cl.put("/api/auth/me", json={"theme": "hud"}, headers=H).json()["user"]["theme"] == "hud"
+    assert cl.put("/api/auth/me", json={"theme": "noc"}, headers=H).json()["user"]["theme"] == ""  # leer = Standard (NOC)
     # Sprache allein ändert das Theme nicht
     cl.put("/api/auth/me", json={"theme": "graphit"}, headers=H)
     assert cl.put("/api/auth/me", json={"lang": "en"}, headers=H).json()["user"]["theme"] == "graphit"
-    assert cl.put("/api/auth/me", json={"theme": "noc"}, headers=H).json()["user"]["theme"] == "noc"
+    assert cl.put("/api/auth/me", json={"theme": "graphit"}, headers=H).json()["user"]["theme"] == "graphit"
 
 
 def test_theme_assets():
