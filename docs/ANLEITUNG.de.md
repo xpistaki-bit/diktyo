@@ -65,8 +65,12 @@ díktyo dann beim DNS des Subnetzes ab (Gateway bzw. DNS-Angabe im IPAM), die MA
   deine Rolle und, als Besitzer, Mitglieder einladen, Rollen ändern, entfernen (früher Reiter *Freigabe*).
 - **Einstellungen** gliedert sich in **Profil-Einstellungen** (oben das Profil wählen: *Benachrichtigungen* und
   *Quarantäne für neue Geräte*, früher im Reiter *Integrationen*) und **System** (nur Administratoren: Updates, Konten,
-  E-Mail-Versand, OIDC, Erkennung, KI-Recherche, Sicherung). Jede Kachel hat oben einen Kopf mit ihrem Namen.
-- Im Profil führen die Knöpfe *Teilen* (bzw. *Mitglieder*) und *Profil-Einstellungen* direkt dorthin.
+  E-Mail-Versand, OIDC, Erkennung, KI-Recherche, Sicherung). Jede Kachel hat oben einen Kopf mit ihrem Namen. Bei den
+  Benachrichtigungen stehen die Ereignisse (*Melden bei*) rechts neben den Kanälen; unter *System* stehen *Erkennung* und
+  *KI-Recherche* gleich groß nebeneinander, die *Sicherung* darunter neben der OIDC-Anmeldung.
+- **Profil teilen, einstellen, umbenennen, löschen:** auf der Seite **Profile** hat jede Profilkarte die Knöpfe *Teilen*
+  (bzw. *Mitglieder*), *Einstellungen*, *Bearbeiten* (Name, Beschreibung) und *Löschen* (nur Besitzer). Im geöffneten
+  Profil steht oben nur noch Name und Beschreibung.
 
 ### Konto absichern: zweiter Faktor und Sitzungen
 
@@ -275,6 +279,8 @@ Spalten ein, einfache eine.
     Name/Hostname enthält, MAC beginnt mit (z. B. `24:0A:C4`), IP im Netz (z. B. `192.168.20.0/24`), erkannt als
     (Geräteart), Betriebssystem aus der DHCP-Erkennung, zufällige oder feste MAC. Der Dialog zeigt sofort, welche Geräte im
     Posteingang die Bedingung treffen würden.
+  - **Ignorierte Geräte** stehen im Posteingang in einer eigenen, zuklappbaren Kachel: *Zurück in den Posteingang* oder
+    *Löschen*. Sie bleibt offen, solange du im Posteingang arbeitest, und ist beim nächsten Öffnen des Tabs wieder zu.
   - **Dann:** Art setzen, Standort, Tags ergänzen, Topologie-Gruppe, *gleich übernehmen* oder *ignorieren (ohne
     Meldung)*, Quarantäne *nie* (z. B. für Smart-Home-Geräte, die sofort ins Internet müssen) oder *immer* (auch bei
     zufälliger MAC, wenn diese sonst ausgenommen ist), auf die Wachliste setzen.

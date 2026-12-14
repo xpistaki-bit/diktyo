@@ -1,6 +1,6 @@
 # díktyo – Plan, Erweiterungen und Verbesserungen
 
-Stand: Version 0.66.1 (Dezember 2026). Ideen aus NetworkOptimizer, NetAlertX, homelable, reconYa, netronome,
+Stand: Version 0.67.0 (Dezember 2026). Ideen aus NetworkOptimizer, NetAlertX, homelable, reconYa, netronome,
 ZeroTier und ntop sind in Abschnitt 4 eingeordnet (nur Ideen, kein übernommener Code). Die ausführliche Bedienung steht in [ANLEITUNG.de.md](ANLEITUNG.de.md),
 der technische Aufbau in [architecture.md](architecture.md).
 
@@ -89,6 +89,7 @@ der technische Aufbau in [architecture.md](architecture.md).
 | Auffälligkeiten | lernt je Messreihe Mittelwert und Streuung je Tages- und Wochenstunde (Datenraten logarithmisch, rückwirkend aus gespeicherten Messwerten), prüft alle 15 min die letzte halbe Stunde (zwei Treffer hintereinander, nur nach oben, Mindestabstand); Anwesenheitsprofil je Gerät aus dem Online-Verlauf (ungewohnte Zeit, ungewohnt abwesend); neue offene Ports; anderer DHCP-Fingerabdruck zu bekannter MAC; „ist normal“ lernt mit, „nicht mehr melden“ schließt aus, Empfindlichkeit; Tafel im Verlauf, Übersicht, Benachrichtigung „Auffälligkeit“; Datenrate je Gerät wird dafür als Messreihe gespeichert | 0.65 |
 | Link Aggregation | Anschluss mit mehreren Leitungen (LACP/802.3ad oder statisch, bis 8, nur LAN) je mit Port an beiden Enden; Ports belegt und als „LAG“ markiert; Topologie mit Doppellinie „LAG 2×1G“ und Summe des Durchsatzes (auch bei umgedrehter Richtung am Gateway); Abschaltsperre schützt jede Leitung; Sicherung, Export; ASUS-Karte zeigt, ob Link Aggregation an ist (nvram `lacp_enabled`) | 0.66 |
 | Veraltete Port-Belegung | Port einer automatisch erkannten Verbindung wird frei, wenn dort ein anderes Gerät gemeldet wird (nach 30 min ohne Bestätigung) oder 7 Tage keine Quelle sie meldet; ignorierte Geräte verlieren erkannte Verbindungen; FRITZ!Box trägt ihren LAN-Port zum übergeordneten Switch nach | 0.66.1 |
+| Aufgeräumte Oberfläche | Leiste über den Profil-Tabs entfernt (Teilen, Einstellungen, Bearbeiten, Löschen jetzt auf der Profilkarte); „Ignorierte Geräte“ als zuklappbare Kachel, bleibt beim Arbeiten offen; Einstellungen neu geordnet (Updates so breit wie Quarantäne, „Melden bei“ neben den Kanälen, Erkennung und KI-Recherche gleich groß, Sicherung neben OIDC) | 0.67 |
 | MikroTik und Sprache | MikroTik über die RouterOS-API (Port 8728/8729, RouterOS 6 und 7) als Standard, REST weiter wählbar, kein SSH-Backup mehr (RouterOS hat eigene Backups); alle Server-Meldungen, Aktionen, Diagnosen und gespeicherten Fehler auf Englisch, wenn Englisch gewählt ist (auch in Benachrichtigungen), Test gegen fehlende Übersetzungen; automatisch erzeugte Gerätenamen auf Englisch | 0.33.1 |
 | Netzplan-Export | Topologie als SVG, PNG (doppelte Auflösung), draw.io (Geräte mit IP/MAC/Typ/Modell/Standort als Eigenschaften) und Poster-PDF A4–A0 mit Schriftfeld, wahlweise auf A4 gekachelt mit Überlappung und Blattnummern; Gruppen aufklappbar; in Topologie und Ausgabe | 0.33 |
 

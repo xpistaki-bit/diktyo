@@ -108,6 +108,11 @@ with db() as c:
     runner.merge(c, pid, jid, hosts, record=False)
     c.execute("UPDATE devices SET status='confirmed', online=1, last_seen=? WHERE profile_id=? AND status<>'discovered'", (now(), pid))
     c.execute("UPDATE devices SET online=0 WHERE id=?", (wl[6]["id"],))
+    for i, (ip, mac, name) in enumerate((("192.0.2.160", "02:00:5E:00:02:10", "Besuch-Handy"), ("192.0.2.161", "02:00:5E:00:02:11", "Leihlaptop"))):
+        did = c.execute("INSERT INTO devices(profile_id, name, type, status, created, updated) VALUES(?,?,?,?,?,?)",  # ignorierte Geräte
+                        (pid, N(name), "phone" if i == 0 else "laptop", "ignored", now(), now())).lastrowid
+        c.execute("INSERT INTO interfaces(device_id, role, name, mac) VALUES(?, 'nic', '', ?)", (did, mac))
+        c.execute("INSERT INTO ip_addresses(profile_id, device_id, address, kind) VALUES(?,?,?, 'dhcp')", (pid, did, ip))
     ids = {r["id"] for r in c.execute("SELECT id FROM devices WHERE profile_id=? AND status='confirmed'", (pid,))}
 
     t = time.time()

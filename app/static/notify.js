@@ -17,6 +17,7 @@ async function notifySettings(ctx, el) {
   el.innerHTML = `<form class="panel" id="notifyform"><h3>${t('Benachrichtigungen')}</h3>
     <p class="muted small" style="margin-top:0">${t('Meldet Ereignisse dieses Profils per E-Mail, ntfy (Push aufs Handy) oder Webhook – zusätzlich zu Home Assistant. Mehrere Ereignisse werden höchstens einmal pro Minute zu einer Nachricht gebündelt.')}</p>
     ${r.last_error ? `<p class="errtxt small">${t('Letzter Versand')}: ${h(ts(r.last_error))}</p>` : r.last_sent ? `<p class="muted small">${t('Zuletzt verschickt {d}', { d: h(fmtDate(new Date(r.last_sent * 1000).toISOString())) })}</p>` : ''}
+    <div class="nt-cols"><div class="nt-main">
     <div class="grid2">
       <div><label class="chk"><input type="checkbox" name="email" ${s.email ? 'checked' : ''} ${dis}> <b>${t('E-Mail')}</b></label>
         <label>${t('Empfänger (leer = Besitzer des Profils)')}</label><input name="email_to" value="${h(s.email_to)}" placeholder="ich@example.com, du@example.com" ${dis}>
@@ -32,10 +33,12 @@ async function notifySettings(ctx, el) {
       <div class="grid2"><div><label>${t('Adresse')}</label><input name="webhook_url" value="${h(s.webhook_url)}" placeholder="http://homeassistant.local:8123/api/webhook/diktyo" ${dis}></div>
         <div><label>${t('Geheimnis für die Signatur (optional)')}</label><input name="webhook_secret" type="password" autocomplete="off" value="${h(s.webhook_secret)}" ${dis}></div></div>
       <small class="muted">${t('díktyo schickt die Meldungen als JSON per POST – z. B. an Home Assistant (Automation mit Webhook-Auslöser), n8n oder Node-RED. Mit Geheimnis trägt jede Nachricht die Kopfzeile X-Diktyo-Signature (HMAC-SHA256 des Inhalts).')}</small></div>
+    </div><div class="nt-side">
     <label>${t('Melden bei')}</label>
     <div class="kinds">${r.kinds.map(k => `<label class="chk"><input type="checkbox" name="k_${k}" ${s.kinds.includes(k) ? 'checked' : ''} ${dis}> ${t(NOTIFY_KIND[k] || k)}</label>`).join('')}</div>
     <label class="chk"><input type="checkbox" name="only_infra_offline" ${s.only_infra_offline ? 'checked' : ''} ${dis}> ${t('offline/online nur für Infrastruktur (Router, Switches, Access Points, Server, NAS)')}</label>
     <div class="grid2"><div><label>${t('Sprache der Nachrichten')}</label><select name="lang" ${dis}><option value="de" ${s.lang === 'de' ? 'selected' : ''}>Deutsch</option><option value="en" ${s.lang === 'en' ? 'selected' : ''}>English</option></select></div></div>
+    </div></div>
     ${ctx.canEdit ? `<div class="row" style="margin-top:14px"><button class="pri">${t('Speichern')}</button><button type="button" data-ntest>${t('Testnachricht senden')}</button><span class="small" id="ntestres"></span></div>` : ''}
   </form>`;
   const f = $('#notifyform', el);

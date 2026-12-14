@@ -1637,6 +1637,7 @@ Object.assign(window.I18N_EN, {
   "Wichtig: Das Bündel erst an beiden Enden einrichten (Router und Switch, gleiche Ports, gleiches Verfahren), dann die zweite Leitung stecken – sonst entsteht eine Schleife, die das Netz lahmlegen kann. díktyo dokumentiert das Bündel, es stellt an den Geräten nichts um.": "Important: set up the bundle on both ends first (router and switch, same ports, same method), then plug in the second cable – otherwise a loop can bring the network down. díktyo documents the bundle, it does not change anything on the devices.",
   "Link Aggregation (statisch)": "Link aggregation (static)",
   "Link Aggregation (LACP)": "Link aggregation (LACP)",
+  "Werden bei späteren Scans und von Integrationen wiedererkannt und nicht erneut gemeldet. „Löschen“ entfernt sie ganz – taucht das Gerät wieder auf, landet es erneut im Posteingang.": "Recognised in later scans and by integrations and not reported again. “Delete” removes them completely – if the device shows up again, it lands in the inbox again.",
   'Kabel-Etiketten': 'Cable labels', 'Kabel suchen …': 'Search cables …', 'Kein Kabel passt.': 'No cable matches.',
   'je Kabelende ein Etikett (nennt die Gegenstelle)': 'one label per cable end (names the far end)',
   'Noch keine Kabelnummern. Trage sie im Reiter Verkabelung bei den Kabelwegen ein (Patchkabel, Verlegekabel, Anschlusskabel).': 'No cable numbers yet. Enter them for the cable runs in the Cabling tab (patch cable, installation cable, device cable).',

@@ -84,6 +84,7 @@ label.chk{display:flex;gap:8px;align-items:center;font:14px/1.4 system-ui,sans-s
 .card small{color:var(--dim);font-family:var(--mono);font-size:11.5px}
 .card.new{border-style:dashed;color:var(--mute);display:flex;align-items:center;justify-content:center;min-height:110px;font-weight:600}
 .card .dot{position:absolute;top:16px;right:16px}
+.card .card-acts{margin-top:12px;gap:6px;flex-wrap:wrap}
 
 table{width:100%;border-collapse:collapse;background:var(--panel);border:1px solid var(--line);border-radius:6px;overflow:hidden}
 th,td{padding:9px 12px;text-align:left;border-bottom:1px solid rgba(0,229,255,.08);vertical-align:middle}
@@ -218,6 +219,12 @@ td.dotcol,th.dotcol{width:22px;padding-right:0}
 .empty-box{text-align:center;color:var(--mute);padding:28px}
 .empty-box::before,.empty-box::after{display:none}
 details.ignored{margin-top:22px}
+details.ignored>summary{list-style:none;display:flex;align-items:center;gap:8px}
+details.ignored:not([open])>summary{margin-bottom:-18px;border-bottom:0;border-radius:6px}
+details.ignored>summary::-webkit-details-marker{display:none}
+details.ignored>summary::before{content:"▸";color:var(--cyan);transition:transform .15s}
+details.ignored[open]>summary::before{transform:rotate(90deg)}
+details.ignored>summary h3{margin:0;color:var(--ink)}
 details summary{cursor:pointer;color:var(--mute);font-size:13px;margin:8px 0}
 .warnbox{border-color:rgba(255,176,32,.55);color:var(--warn);margin-bottom:16px}
 label.chk.mode{align-items:flex-start;margin:6px 0}
@@ -665,10 +672,10 @@ button .pin-ic{margin-right:2px} .pinbtn .pin-ic{margin:0}
 .auth .panel{background:rgba(4,14,30,.78);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
 @media (max-width:700px){.auth{background-position:70% center}}
 /* Kopfband auch für Kacheln mit schlichter Überschrift (Integrationen, Einstellungen, Profile …) */
-.panel>h3:first-child,.panel>.row.between:first-child:has(>h3){margin:-18px -18px 14px;padding:11px 18px;
+.panel>h3:first-child,.panel>.row.between:first-child:has(>h3),details.panel>summary{margin:-18px -18px 14px;padding:11px 18px;
   background:linear-gradient(180deg,rgba(60,140,190,.26),rgba(40,110,160,.14));border-bottom:1px solid rgba(0,229,255,.28);
   border-radius:6px 6px 0 0;box-shadow:inset 0 1px 0 rgba(160,240,255,.12)}
-.panel>h3:first-child,.panel>.row.between:first-child>h3{font-size:17px;letter-spacing:.04em;text-shadow:0 0 10px rgba(0,229,255,.25)}
+.panel>h3:first-child,.panel>.row.between:first-child>h3,details.panel>summary h3{font-size:17px;letter-spacing:.04em;text-shadow:0 0 10px rgba(0,229,255,.25)}
 .panel>.row.between:first-child>h3{margin:0}
 .kpi>.k-lab{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;letter-spacing:.1em}
 
@@ -949,3 +956,29 @@ label.chk.tg-dev{margin:0;padding:6px 0;border-bottom:1px solid rgba(0,229,255,.
 .topo-fbar{padding:6px 10px;margin:0 0 6px;border:1px solid var(--line,#1e3a5a);border-radius:6px;background:rgba(0,229,255,.06)}
 .tn.ctx{opacity:.42}
 .tn.hit .tn-box,.tg.hit .tg-box{stroke:#FFB020 !important;stroke-width:3}
+
+/* Einstellungen (0.67): Profil-Reihe = Benachrichtigungen breit + Quarantäne schmal; Updates so breit wie Quarantäne;
+   System: SSO links über zwei Reihen, Erkennung und KI-Recherche gleich groß, Sicherung darunter */
+.settings{--side-w:440px}
+.settings #updbox{max-width:var(--side-w)}
+.settings #updbox .panel{margin-top:16px}
+.settings .set-grid.set-wide.set-prof{grid-template-columns:minmax(0,1fr) var(--side-w)}
+.settings .set-grid.set-wide.set-prof>.set-combo-wrap.two{grid-column:auto}
+.set-prof .set-combo-in{grid-template-columns:minmax(0,2fr) minmax(0,1fr)}
+#notifybox{container-type:inline-size}
+.nt-side .kinds{grid-template-columns:repeat(auto-fill,minmax(210px,1fr))}
+@container (min-width:720px){
+  .nt-cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(230px,280px);gap:0 22px;align-items:start}
+  .nt-side{border-left:1px solid var(--line);padding-left:18px}
+  .nt-side>label:first-child{margin-top:0}
+  .nt-side .kinds{grid-template-columns:1fr}
+}
+.sys-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:auto 1fr;grid-template-areas:"oidc det ai" "oidc bak bak";gap:16px;margin-top:16px;align-items:stretch}
+.sys-grid>#oidcbox{grid-area:oidc;align-self:start}.sys-grid>#detection{grid-area:det}.sys-grid>#aibox{grid-area:ai}.sys-grid>#backup{grid-area:bak;align-self:start}
+.sys-grid>div>.panel,.sys-grid>div>form.panel{margin:0!important}
+.sys-grid>#detection>.panel,.sys-grid>#aibox>.panel{height:100%;box-sizing:border-box}
+@media (max-width:1500px){.settings .set-grid.set-wide.set-prof{grid-template-columns:minmax(0,1fr) 380px}.set-prof .set-combo-in{grid-template-columns:1fr}
+  .set-prof .set-half{padding:0}.set-prof .set-half+.set-half{border-left:0;border-top:1px solid var(--line);margin-top:18px;padding-top:16px}}
+@media (max-width:1300px){.sys-grid{grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:auto;grid-template-areas:"det ai" "oidc oidc" "bak bak"}}
+@media (max-width:1100px){.settings .set-grid.set-wide.set-prof{grid-template-columns:1fr}.settings #updbox{max-width:none}}
+@media (max-width:720px){.sys-grid{grid-template-columns:1fr;grid-template-areas:"det" "ai" "oidc" "bak"}}

@@ -248,13 +248,30 @@ async function viewProfiles() {
   const { profiles } = await api('GET', '/api/profiles');
   app.innerHTML = `<div class="page"><h1>${t('Profile')}</h1>
     <p class="sub">${t('Ein Profil ist ein Netz bzw. Standort, zum Beispiel Zuhause, Eltern oder Ferienhaus. Profile lassen sich mit anderen Konten teilen.')}</p>
-    <div class="cards">${profiles.map(p => `<button class="card" data-id="${p.id}">
+    <div class="cards">${profiles.map(p => `<div class="card" data-id="${p.id}" role="link" tabindex="0">
         <b>${h(p.name)}</b>${p.description ? `<p>${h(p.description)}</p>` : ''}
         <span class="row"><span class="badge ${p.role}">${t(ROLE[p.role])}</span>${!p.member ? `<span class="badge admin">${t('Admin-Zugriff')}</span>` : ''}
         <small>${p.members === 2 ? t('geteilt mit 1 Konto') : p.members > 2 ? t('geteilt mit {n} Konten', { n: p.members - 1 }) : t('nicht geteilt')}</small></span>
-      </button>`).join('')}
+        <span class="row card-acts"><a class="btn sm" href="#/konto/${p.id}" data-stop>${t(p.role === 'owner' ? 'Teilen' : 'Mitglieder')}</a>
+          <a class="btn sm" href="#/einstellungen/${p.id}" data-stop>${t('Einstellungen')}</a>
+          ${p.role !== 'view' ? `<button type="button" class="sm" data-pedit data-stop>${t('Bearbeiten')}</button>` : ''}
+          ${p.role === 'owner' ? `<button type="button" class="sm danger" data-pdel data-stop>${t('Löschen')}</button>` : ''}</span>
+      </div>`).join('')}
       <button class="card new" data-new>${t('+ Neues Profil')}</button></div></div>`;
-  $$('[data-id]', app).forEach(b => b.onclick = () => location.hash = `#/p/${b.dataset.id}`);
+  $$('[data-id]', app).forEach(b => {
+    b.onclick = e => { if (!e.target.closest('[data-stop]')) location.hash = `#/p/${b.dataset.id}`; };
+    b.onkeydown = e => { if (e.key === 'Enter' && e.target === b) location.hash = `#/p/${b.dataset.id}`; };
+  });
+  const byId = id => profiles.find(x => x.id === +id);
+  $$('[data-pedit]', app).forEach(b => b.onclick = async () => {  // Profil bearbeiten/löschen (früher in der Leiste über den Tabs)
+    const p = byId(b.closest('[data-id]').dataset.id);
+    if (await profileDialog(t('Profil bearbeiten'), p, t('Speichern'), v => api('PUT', `/api/profiles/${p.id}`, v))) viewProfiles();
+  });
+  $$('[data-pdel]', app).forEach(b => b.onclick = async () => {
+    const p = byId(b.closest('[data-id]').dataset.id);
+    if (!await confirmDlg(t('Profil löschen'), t('Profil „{n}“ mit allen Daten endgültig löschen?', { n: h(p.name) }), t('Löschen'))) return;
+    try { await api('DELETE', `/api/profiles/${p.id}`); toast(t('Profil gelöscht')); viewProfiles(); } catch (e) { toast(e.message, true); }
+  });
   $('[data-new]', app).onclick = async () => {
     const r = await profileDialog(t('Neues Profil'), {}, t('Anlegen'), v => api('POST', '/api/profiles', v));
     if (r) location.hash = `#/p/${r.profile.id}`;
@@ -283,25 +300,13 @@ async function viewProfile(pid, tab, sub, keep = null) {
   app.innerHTML = `<div class="page full">
     <div class="row between top">
       <div><h1>${h(p.name)}</h1>${p.description ? `<p class="sub">${h(p.description)}</p>` : ''}</div>
-      <div class="row"><span class="badge ${p.role}">${t(ROLE[p.role])}</span>
-        <a class="btn sm" href="#/konto/${pid}" title="${h(t('Mitglieder und Rollen unter „Mein Konto“'))}">${t(isOwner ? 'Teilen' : 'Mitglieder')}</a>
-        <a class="btn sm" href="#/einstellungen/${pid}" title="${h(t('Benachrichtigungen und Quarantäne dieses Profils'))}">${t('Profil-Einstellungen')}</a>
-        ${canEdit ? `<button class="sm" data-edit>${t('Bearbeiten')}</button>` : ''}
-        ${isOwner ? `<button class="sm danger" data-del>${t('Löschen')}</button>` : ''}</div>
     </div>
     <nav class="tabs">${TABS.map(([k, n]) => `<a href="#/p/${pid}/${k}" class="${k === tab ? 'on' : ''}">${t(n)}${k === 'posteingang' && r.inbox ? ` <span class="count">${r.inbox}</span>` : ''}</a>`).join('')}</nav>
     <div id="tab"></div></div>`;
-  const ed = $('[data-edit]', app);
-  if (ed) ed.onclick = async () => { if (await profileDialog(t('Profil bearbeiten'), p, t('Speichern'), v => api('PUT', `/api/profiles/${pid}`, v))) viewProfile(pid, tab); };
-  const del = $('[data-del]', app);
-  if (del) del.onclick = async () => {
-    if (!await confirmDlg(t('Profil löschen'), t('Profil „{n}“ mit allen Daten endgültig löschen?', { n: h(p.name) }), t('Löschen'))) return;
-    await api('DELETE', `/api/profiles/${pid}`); toast(t('Profil gelöscht')); location.hash = '#/';
-  };
   // Neu laden (nach dem Speichern, automatische Aktualisierung) ohne Sprung nach oben: Höhe halten, bis Diagramme da sind
   const scroller = () => document.querySelector('main') || document.scrollingElement;  // gescrollt wird <main>, nicht das Fenster
   const reload = () => viewProfile(pid, tab, sub, { y: scroller().scrollTop, h: ($('#tab') || {}).offsetHeight || 0 });
-  const ctx = { pid, p, members: r.members, canEdit, isOwner, sub, el: $('#tab'), reload };
+  const ctx = { pid, p, members: r.members, canEdit, isOwner, sub, el: $('#tab'), reload, reloaded: !!keep };
   if (keep) { ctx.el.style.minHeight = keep.h + 'px'; scroller().scrollTop = keep.y; }
   if (Object.hasOwn(window.INV, tab) && TABS.some(x => x[0] === tab)) await window.INV[tab](ctx);
   if (keep) {
@@ -368,7 +373,7 @@ async function viewSettings(pidWant = 0) {
     ${u.is_admin ? `<div id="updbox"></div>` : ''}
     <div class="row between set-group"><h2>${t('Profil-Einstellungen')}</h2>
       ${profiles.length ? `<label class="row" style="margin:0;gap:8px">${t('Profil')} <select id="setprof" style="width:auto">${profiles.map(p => `<option value="${p.id}" ${p.id === pid ? 'selected' : ''}>${h(p.name)}</option>`).join('')}</select></label>` : ''}</div>
-    <div class="set-grid set-wide">
+    <div class="set-grid set-wide set-prof">
       ${profiles.length || u.is_admin ? `<div class="set-combo-wrap ${u.is_admin && profiles.length ? 'two' : ''}"><div class="panel set-combo"><h3>${u.is_admin ? t('Benachrichtigungen und E-Mail-Versand') : t('Benachrichtigungen')}</h3>
         <div class="set-combo-in">
           ${profiles.length ? `<div class="set-half"><div class="set-scope">${t('Profil')}: <b>${h(pname)}</b></div><div id="notifybox"></div></div>` : ''}
@@ -390,10 +395,12 @@ async function viewSettings(pidWant = 0) {
     <div class="row" style="margin-top:12px"><button class="pri" data-adduser>${t('+ Konto anlegen')}</button>
       <label class="chk" style="margin:0"><input type="checkbox" id="regopen" ${st.registration_open ? 'checked' : ''}> ${t('Selbstregistrierung erlauben')}</label></div></div></div>
 
-    <div id="oidcbox"></div>
-    <div id="detection"></div>
-    <div id="aibox"></div>
-    <div class="set-span" id="backup"></div>
+    </div>
+    <div class="sys-grid">
+      <div id="oidcbox"></div>
+      <div id="detection"></div>
+      <div id="aibox"></div>
+      <div id="backup"></div>
     </div>` : ''}
   </div>`;
 

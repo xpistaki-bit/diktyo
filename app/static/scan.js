@@ -31,6 +31,7 @@ const onlineDot = d => d.online == null ? `<span class="dot" title="${t('noch ni
   : `<span class="dot ${d.online ? 'on' : 'off'}" title="${d.online ? t('online') : t('offline')}${d.last_seen ? ' · ' + t('zuletzt gesehen') + ' ' + h(fmtDate(d.last_seen)) : ''}"></span>`;
 
 /* ---------------------------------------------------------------- Posteingang */
+const IGN_OPEN = new Set();  // Profile, in denen „Ignorierte Geräte“ gerade aufgeklappt ist
 async function tabInbox(ctx) {
   await meta(ctx.pid);
   const P = `/api/profiles/${ctx.pid}`;
@@ -56,10 +57,15 @@ async function tabInbox(ctx) {
           <button class="sm link" data-act="rule" title="${t('Regel für ähnliche neue Geräte anlegen (Hersteller, Art)')}">${t('Regel daraus …')}</button></div>` : ''}
       </div>`).join('') : `<div class="panel empty-box">${t('Keine neuen Geräte.')} <a href="#/p/${ctx.pid}/netzscan">${t('Netzscan starten')}</a></div>`}</div>
     <div id="devrulebox" style="margin-top:16px"></div>
-    ${ignored.length ? `<details class="ignored"><summary>${t('Ignorierte Geräte')} (${ignored.length})</summary>
+    ${ignored.length ? `<details class="panel ignored" id="ignbox" ${ctx.reloaded && IGN_OPEN.has(ctx.pid) ? 'open' : ''}><summary><h3>${t('Ignorierte Geräte')} <small class="muted">(${ignored.length})</small></h3></summary>
+      <p class="muted small" style="margin-top:4px">${t('Werden bei späteren Scans und von Integrationen wiedererkannt und nicht erneut gemeldet. „Löschen“ entfernt sie ganz – taucht das Gerät wieder auf, landet es erneut im Posteingang.')}</p>
       <div class="table-wrap"><table class="compact"><tbody>${ignored.map(d => `<tr data-id="${d.id}"><td>${h(d.name)}</td><td class="mono">${d.ips.map(i => h(i.address)).join(', ')}</td><td class="mono">${h(d.mac)}</td><td>${h(identLabel(d.ident))}</td>
         <td class="act">${ctx.canEdit ? `<button class="sm" data-act="restore">${t('Zurück in den Posteingang')}</button><button class="sm danger" data-act="delete">${t('Löschen')}</button>` : ''}</td></tr>`).join('')}</tbody></table></div></details>` : ''}`;
   devRulePanel(ctx, $('#devrulebox', ctx.el));
+  // aufgeklappt bleiben, solange man im Posteingang arbeitet (Neuladen nach Löschen/Zurückholen); beim Verlassen des Tabs zu
+  const ib = $('#ignbox', ctx.el);
+  if (ib) ib.ontoggle = () => { if (ib.open) IGN_OPEN.add(ctx.pid); else IGN_OPEN.delete(ctx.pid); };
+  if (!ctx.reloaded) IGN_OPEN.delete(ctx.pid);
   const act = async (action, ids) => {
     try { await api('POST', `${P}/inbox`, { action, ids }); toast(t('gespeichert')); ctx.reload(); } catch (e) { toast(e.message, true); }
   };
