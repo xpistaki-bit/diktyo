@@ -796,3 +796,4 @@ ERR_EN.update({
 })
 ERR_EN.update({"Auffälligkeit nicht gefunden": "Anomaly not found"})
 ERR_EN.update({"Link Aggregation geht nur bei Kabelverbindungen (LAN)": "Link aggregation only works with cable connections (LAN)", "Für Link Aggregation zuerst den Port an der Gegenstelle wählen": "For link aggregation, first choose the port on the other side", "Link Aggregation: höchstens 8 Leitungen": "Link aggregation: at most 8 links", "Link Aggregation: jede weitere Leitung braucht einen Port an der Gegenstelle": "Link aggregation: every additional link needs a port on the other side"})
+ERR_EN.update({"Mindestens ein VLAN wählen (oder „ohne Tag“)": "Choose at least one VLAN (or “no tag”)", "Höchstens 16 VLANs je VM bzw. Container": "At most 16 VLANs per VM or container"})

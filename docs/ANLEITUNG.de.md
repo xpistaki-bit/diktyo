@@ -1345,6 +1345,40 @@ und sobald die Proxmox-Integration das neue Tag meldet, verschwindet der Eintrag
 den Gast auf den Ist-Stand zurück. Beim *Plan abschließen* fallen noch nicht umgestellte Gäste aus dem Plan heraus (der
 Hinweis nennt ihre Zahl); die PDF-Ausgabe enthält sie in der Umstellungsliste.
 
+**Mehrere VLANs je VM/Container:** Im Gast-Dialog lassen sich mehrere VLANs ankreuzen (z. B. Home Assistant „ohne Tag“
+im Heimnetz und dazu VLAN 30 für IoT). In Proxmox heißt das: je VLAN eine eigene Netzwerkkarte (net0, net1 …) mit dem
+passenden Tag. díktyo liest alle Netzwerkkarten eines Gasts; die Kachel zeigt z. B. „–+30“.
+
+**Dosen aus der Verkabelung:** Ist im Reiter *Verkabelung* ein Kabelweg vom Switch-Port zu einer Netzwerkdose (oder
+einem Patchfeld) eingetragen, steht die Dose an der Port-Kachel („⌂ Dose Büro · 2“), in der Matrix, der
+Umstellungsliste und im Prompt. Ist am Kabelweg ein Gerät eingetragen, das im Netz noch nicht verbunden ist, zählt es
+trotzdem als angeschlossen (Hinweis „laut Verkabelung“).
+
+**Beschreibung des Plans:** Über **✎ Beschreibung** in der Plan-Leiste änderst du jederzeit den Text, worum es im Plan
+geht (bis 2000 Zeichen) – auch wenn der Plan per API/MCP angelegt wurde. Du musst den Plan dafür **nicht** abschließen:
+Im Plan-Modus sind alle Ports per Klick änderbar (Auswahl-Leiste unten), *Plan abschließen* übernimmt erst am Ende alles
+in den Ist-Stand.
+
+**Reihenfolge der Umstellung (nicht aussperren):** Im Plan-Modus schlägt díktyo eine Reihenfolge vor:
+1. *Vorbereiten* – Konfigurationen sichern, Notzugang offen halten, neue VLANs zuerst überall anlegen (Router mit Netz,
+   DHCP und Firewall-Regeln, Switches, Access Points) – noch ohne einen Port umzustellen;
+2. Verbindungen zwischen Netzwerkgeräten, die nur neue VLANs **tagged dazubekommen** (gefahrlos);
+3. Ports zu Endgeräten und Dosen;
+4. VMs und Container in Proxmox;
+5. Verbindungen zwischen Netzwerkgeräten mit **neuem untagged VLAN oder entfernten VLANs** – vom entferntesten Gerät zu
+   dir hin. Ports auf dem Weg zu díktyo oder zur Verwaltung eines Geräts sind mit ⚠ markiert und stehen zuletzt;
+6. Aufräumen – VLANs, die nicht mehr genutzt werden.
+
+Zusätzlich warnt der Plan, wenn ein Switch, Router oder Access Point nach der Umstellung über seine Verbindung nicht
+mehr erreichbar wäre (das VLAN seiner Verwaltungsadresse fehlt im Plan auf seinem Uplink).
+
+**Prompt für KI-Prüfung:** Der Knopf rechts oben erzeugt einen Text (in der eingestellten Sprache) mit allen VLANs,
+Netzen, Ports (Ist → Plan), Dosen, VMs/Containern, Hinweisen und der Reihenfolge, dazu die Bitte, den Plan auf
+Aussperr-Risiken, fehlende Trunks, Adressen und Firewall-Regeln zu prüfen. Kopieren und in eine KI deiner Wahl
+einfügen. díktyo ruft dafür keine KI auf; der Text enthält aber Gerätenamen und IP-Adressen deines Netzes.
+
+Die **Hinweise** erzeugt díktyo selbst aus dem Plan – sie erscheinen in der eingestellten Sprache (Deutsch/Englisch).
+
 **Produktiv** ist der Ist-Stand. Bei Geräten mit passender Integration liest díktyo ihn bei jeder Abfrage (nur
 lesend) – dort lässt er sich nicht von Hand ändern. Das Kennzeichen am Gerät nennt die Quelle:
 

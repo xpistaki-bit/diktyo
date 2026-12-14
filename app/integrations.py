@@ -733,7 +733,8 @@ def apply_proxmox(c, row, res):
         mac = net.get("mac", "")
         typ = "vm" if g["kind"] == "qemu" else "container"
         meta = dict(proxmox=dict(vmid=g["vmid"], node=g["node"], kind=g["kind"], bridge=net.get("bridge", ""), tag=net.get("tag", ""),
-                                 running=g["running"]))
+                                 running=g["running"],  # alle Netzwerkkarten (VLAN-Plan: ein Gast kann in mehreren VLANs sein)
+                                 nets=[dict(key=n.get("key", ""), bridge=n.get("bridge", ""), tag=n.get("tag", "")) for n in g["nets"] or []][:16]))
         did = _find_device(c, pid, mac, (g["ips"] or [""])[0])
         if not did:
             did = _new_device(c, pid, g["name"], typ, mac, g["ips"], "proxmox", data=meta)

@@ -121,7 +121,7 @@ def poll(conf, state):
             except PermissionError:
                 cfg = {}
                 warn = "Keine Berechtigung für die VM-Konfiguration (Rolle mit VM.Audit nötig)"
-            nets = [parse_net(v) for k, v in sorted(cfg.items()) if NET_RE.match(k)]
+            nets = [dict(parse_net(v), key=k) for k, v in sorted(cfg.items()) if NET_RE.match(k)]
             ips = [n["ip"] for n in nets if n["ip"]]
             if g.get("status") == "running":
                 try:

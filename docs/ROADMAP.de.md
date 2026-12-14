@@ -1,6 +1,6 @@
 # díktyo – Plan, Erweiterungen und Verbesserungen
 
-Stand: Version 0.67.1 (Dezember 2026). Ideen aus NetworkOptimizer, NetAlertX, homelable, reconYa, netronome,
+Stand: Version 0.68.0 (Dezember 2026). Ideen aus NetworkOptimizer, NetAlertX, homelable, reconYa, netronome,
 ZeroTier und ntop sind in Abschnitt 4 eingeordnet (nur Ideen, kein übernommener Code). Die ausführliche Bedienung steht in [ANLEITUNG.de.md](ANLEITUNG.de.md),
 der technische Aufbau in [architecture.md](architecture.md).
 
@@ -91,6 +91,7 @@ der technische Aufbau in [architecture.md](architecture.md).
 | Veraltete Port-Belegung | Port einer automatisch erkannten Verbindung wird frei, wenn dort ein anderes Gerät gemeldet wird (nach 30 min ohne Bestätigung) oder 7 Tage keine Quelle sie meldet; ignorierte Geräte verlieren erkannte Verbindungen; FRITZ!Box trägt ihren LAN-Port zum übergeordneten Switch nach | 0.66.1 |
 | Aufgeräumte Oberfläche | Leiste über den Profil-Tabs entfernt (Teilen, Einstellungen, Bearbeiten, Löschen jetzt auf der Profilkarte); „Ignorierte Geräte“ als zuklappbare Kachel, bleibt beim Arbeiten offen; Einstellungen neu geordnet (Updates so breit wie Quarantäne, „Melden bei“ neben den Kanälen, Erkennung und KI-Recherche gleich groß, Sicherung neben OIDC) | 0.67 |
 | FRITZ!Box-Port zum Switch | erkennt den eigenen LAN-Port der FRITZ!Box zum übergeordneten Switch auch, wenn sie nur die Geräte dahinter an diesem Port meldet (Mehrheit der Geräte hinter dem Switch); diese Geräte werden nicht mehr an die FRITZ!Box umgehängt | 0.67.1 |
+| VLAN-Plan: Logik und Prüfung | Dosen/Patchfelder aus der Verkabelung an den Ports; VMs/Container in mehreren VLANs (alle Netzwerkkarten aus Proxmox); Reihenfolge der Umstellung gegen Aussperren mit Warnung bei verlorenem Verwaltungs-VLAN; Prompt zum Prüfen durch eine KI (ohne KI-Aufruf); Plan-Beschreibung bearbeitbar; Hinweise zweisprachig | 0.68.0 |
 | MikroTik und Sprache | MikroTik über die RouterOS-API (Port 8728/8729, RouterOS 6 und 7) als Standard, REST weiter wählbar, kein SSH-Backup mehr (RouterOS hat eigene Backups); alle Server-Meldungen, Aktionen, Diagnosen und gespeicherten Fehler auf Englisch, wenn Englisch gewählt ist (auch in Benachrichtigungen), Test gegen fehlende Übersetzungen; automatisch erzeugte Gerätenamen auf Englisch | 0.33.1 |
 | Netzplan-Export | Topologie als SVG, PNG (doppelte Auflösung), draw.io (Geräte mit IP/MAC/Typ/Modell/Standort als Eigenschaften) und Poster-PDF A4–A0 mit Schriftfeld, wahlweise auf A4 gekachelt mit Überlappung und Blattnummern; Gruppen aufklappbar; in Topologie und Ausgabe | 0.33 |
 

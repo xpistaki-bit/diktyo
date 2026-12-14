@@ -43,6 +43,19 @@ def plan_start(pid: int, body: dict = Body(default={}), user=Depends(require_use
     return _edit(pid, user, lambda c: vlanplan.plan_start(c, pid, body.get("note", "")), "vlanplan.start")
 
 
+@router.put("/plan")
+def plan_note(pid: int, body: dict = Body(...), user=Depends(require_user)):
+    return _edit(pid, user, lambda c: vlanplan.plan_note(c, pid, body.get("note", "")))
+
+
+@router.get("/prompt")
+def plan_prompt(pid: int, lang: str = "de", user=Depends(require_user)):
+    """Text zum Prüfen des Plans durch eine KI – díktyo schickt ihn nirgendwohin, man kopiert ihn selbst."""
+    with db() as c:
+        profile_access(c, user, pid)
+        return dict(prompt=vlanplan.prompt(c, pid, "en" if lang == "en" else "de"))
+
+
 @router.delete("/plan")
 def plan_discard(pid: int, user=Depends(require_user)):
     return _edit(pid, user, lambda c: vlanplan.plan_discard(c, pid), "vlanplan.discard")
@@ -55,8 +68,8 @@ def plan_finish(pid: int, user=Depends(require_user)):
 
 @router.put("/plan/guests")
 def plan_guests(pid: int, body: dict = Body(...), user=Depends(require_user)):
-    vid = body.get("vid")
-    return _edit(pid, user, lambda c: vlanplan.set_guest_plan(c, pid, body.get("guests") or [], None if vid in (None, "", 0) else vid))
+    vids = body["vids"] if isinstance(body.get("vids"), list) else [body.get("vid")]  # mehrere VLANs je Gast; „vid“ für ältere Aufrufer
+    return _edit(pid, user, lambda c: vlanplan.set_guest_plan(c, pid, body.get("guests") or [], vids))
 
 
 @router.post("/plan/adopt/{iid}")

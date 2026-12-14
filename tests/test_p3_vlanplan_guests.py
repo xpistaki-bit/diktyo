@@ -54,7 +54,8 @@ def test_guest_plan_flow():
     g = {x["name"]: x for x in host["guests"]}
     assert (g["homeassistant"]["vid"], g["homeassistant"]["plan_vid"], g["homeassistant"]["changed"]) == (None, 20, True)
     assert g["pihole"]["changed"] is False and g["homeassistant"]["plan_vlan_id"]
-    assert st["guest_diff"] == [dict(device_id=ha, name="homeassistant", kind="qemu", vmid=100 + ha, host_id=pve, host="pve1", prod_vid=None, plan_vid=20)]
+    assert st["guest_diff"] == [dict(device_id=ha, name="homeassistant", kind="qemu", vmid=100 + ha, host_id=pve, host="pve1", prod_vid=None, plan_vid=20,
+                                     prod_vids=[None], plan_vids=[20])]
     # Prüfung im Plan: Port 3 zum Host führt VLAN 20 nicht; im Ist-Stand keine Warnung
     assert [w for w in st["warnings"]["plan"] if w["code"] == "guest_vlan" and "homeassistant" in w["text"]]
     assert not [w for w in st["warnings"]["prod"] if w["code"] == "guest_vlan"]

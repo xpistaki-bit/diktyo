@@ -192,4 +192,22 @@ with db() as c:
         c.execute("""INSERT INTO anomalies(profile_id, kind, key, device_id, first_ts, last_ts, closed_ts, value, expected, upper, unit, detail, status, hits)
                      VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,2)""", (pid, kind_, key_, did_x, t - age_, t - 60, t - age_ + 600 if st_ != "open" else None,
                                                              val_, exp_, up_, unit_, json.dumps(det_, ensure_ascii=False), st_))
+# VLAN-Plan: Dose aus der Verkabelung, VLAN 1 produktiv, IoT geplant, Home Assistant in zwei VLANs
+with db() as c:
+    for i, (vm, vmid) in enumerate(((vms[0], 100), (vms[1], 101), (vms[2], 102))):
+        c.execute("UPDATE devices SET data=json_set(COALESCE(data,'{}'), '$.proxmox', json(?)) WHERE id=?",
+                  (json.dumps(dict(vmid=vmid, node="pve", kind="qemu" if i == 0 else "lxc", bridge="vmbr0", tag="",
+                                   nets=[dict(key="net0", bridge="vmbr0", tag="")])), vm["id"]))
+dose = [x for x in cl.post(f"{P}/cabling/panels", json={"kind": "outlet", "name": N("Dose Wohnzimmer")}, headers=H).json()["panels"] if x["kind"] == "outlet"][0]
+cl.post(f"{P}/cabling/runs", json=dict(switch_id=sw["id"], switch_port=9, outlet_id=dose["id"], outlet_port=1), headers=H)
+subs = cl.get(f"{P}/subnets", headers=H).json()["subnets"]
+v1 = cl.post(f"{P}/vlans", json={"vid": 1, "name": N("Heimnetz")}, headers=H).json()["vlans"][0]["id"]
+cl.put(f"{P}/vlans/{v1}", json={"vid": 1, "name": N("Heimnetz"), "subnets": [x["id"] for x in subs]}, headers=H)
+swports = [p["id"] for p in cl.get(f"{P}/devices/{sw['id']}/ports").json()["ports"]][:12]
+cl.put(f"{P}/vlanplan/ports", json={"mode": "prod", "ports": swports, "untagged": v1}, headers=H)
+cl.post(f"{P}/vlanplan/plan", json={"note": N("IoT und Fernseher vom Heimnetz trennen")}, headers=H)
+v30 = next(v["id"] for v in cl.post(f"{P}/vlans", json={"vid": 30, "name": "IoT", "planned": True}, headers=H).json()["vlans"] if v["vid"] == 30)
+cl.put(f"{P}/vlanplan/ports", json={"mode": "plan", "ports": [swports[8]], "untagged": v30}, headers=H)
+cl.put(f"{P}/vlanplan/ports", json={"mode": "plan", "ports": [swports[0], swports[4]], "tagged": {str(v30): True}}, headers=H)
+cl.put(f"{P}/vlanplan/plan/guests", json={"guests": [vms[0]["id"]], "vids": [None, 30]}, headers=H)
 print(json.dumps(dict(pid=pid, switch=sw["id"], fritz=fb["id"])))

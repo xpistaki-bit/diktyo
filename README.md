@@ -584,8 +584,15 @@ doesn't fit the new VLAN's subnet or an uplink doesn't carry a VLAN used on the 
 automatically once a device with an integration reports the new state. VMs and containers from the Proxmox integration appear under
 their host with the VLAN tag of their network card, and the plan checks that the switch port to the host carries
 those VLANs tagged. In plan mode a VM or container can get a planned VLAN tag; it then appears in the change list
-("change in Proxmox") and is ticked off once Proxmox reports the new tag. díktyo never writes to the switches or to
-Proxmox.
+("change in Proxmox") and is ticked off once Proxmox reports the new tag. A VM or container can be in **several VLANs**
+(one network card per VLAN; díktyo reads all of them). Wall outlets and patch panels from **Cabling** appear on the
+port tiles, in the matrix and the change list. In plan mode díktyo suggests an **order of the changes** so you don't
+lock yourself out (prepare and create VLANs first, add tagged VLANs to trunks, then access ports, then guests, and
+native/removal changes on links between network devices last – from the farthest device towards you, ports on the
+management path marked ⚠) and warns when a switch or access point would lose its management VLAN. The plan
+**description** can be edited at any time, and **Prompt for AI review** builds a text (DE/EN) to paste into an AI of
+your choice to validate the plan – díktyo itself calls no AI. Notes are generated in both languages.
+díktyo never writes to the switches or to Proxmox.
 
 ## Cabling (cables and patch panels)
 
