@@ -26,8 +26,8 @@ function speedChart(points, height = 120) {
   const pts = points.map(p => [Date.parse(p[0]) / 1000, p[1], p[2]]).filter(p => !isNaN(p[0]));
   if (pts.length < 2) return '';
   const since = Math.max(86400, Date.now() / 1000 - pts[0][0] + 3600);
-  return chartSvg([{ name: t('Download'), color: '#00E5FF', points: pts.map(p => [p[0], p[1]]) },
-    { name: t('Upload'), color: '#19F5C8', points: pts.map(p => [p[0], p[2]]) }], since, { height });
+  return chartSvg([{ name: t('Download'), color: cssv('--c1'), points: pts.map(p => [p[0], p[1]]) },
+    { name: t('Upload'), color: cssv('--c2'), points: pts.map(p => [p[0], p[2]]) }], since, { height });
 }
 
 /* Übersicht: letzte Messung, Verlauf, „Jetzt messen“ */

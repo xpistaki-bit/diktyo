@@ -71,6 +71,11 @@ díktyo dann beim DNS des Subnetzes ab (Gateway bzw. DNS-Angabe im IPAM), die MA
 - **Profil teilen, einstellen, umbenennen, löschen:** auf der Seite **Profile** hat jede Profilkarte die Knöpfe *Teilen*
   (bzw. *Mitglieder*), *Einstellungen*, *Bearbeiten* (Name, Beschreibung) und *Löschen* (nur Besitzer). Im geöffneten
   Profil steht oben nur noch Name und Beschreibung.
+- **Darstellung (Theme):** ganz oben unter *Mein Konto*. **HUD** ist das Original (Leuchtlinien, Raster,
+  Eckwinkel). **Graphit** ist ruhiger: warmes Anthrazit, kein Leuchten, größere Rundungen, Überschriften in normaler
+  Schrift und ein Akzent in Iris-Blau; IP-Adressen, Ports und VLAN-Nummern bleiben in Monospace. Die Wahl gilt sofort,
+  wird am Konto gespeichert und folgt dir auf andere Geräte. Topologie-Linien und Diagramme übernehmen die Farben des
+  Themes; PDF-Ausgaben bleiben hell.
 
 ### Konto absichern: zweiter Faktor und Sitzungen
 

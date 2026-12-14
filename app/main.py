@@ -335,6 +335,10 @@ def update_me(body: dict = Body(...), user=Depends(require_user)):
     with db() as c:
         if body.get("lang") in ("de", "en"):
             c.execute("UPDATE users SET lang=? WHERE id=?", (body["lang"], user["id"]))
+        if "theme" in body:
+            if body["theme"] not in users.THEMES:
+                raise HTTPException(400, "Unbekanntes Theme")
+            c.execute("UPDATE users SET theme=? WHERE id=?", ("" if body["theme"] == "hud" else body["theme"], user["id"]))
         return dict(user=users.public(c.execute("SELECT * FROM users WHERE id=?", (user["id"],)).fetchone()))
 
 

@@ -681,6 +681,10 @@ MIGRATIONS = [
     """
     UPDATE links SET confirmed=CAST(strftime('%s','now') AS REAL) WHERE COALESCE(confirmed, 0)=0 AND source<>'manual';
     """,
+    # Darstellung je Benutzer ('' = Standard „HUD“)
+    """
+    ALTER TABLE users ADD COLUMN theme TEXT NOT NULL DEFAULT '';
+    """,
 ]
 
 

@@ -180,7 +180,7 @@ function chartSvg(series, since, { height = 150, fmt = fmtBps } = {}) {
 
 async function drawChart(el, pid, keys, names, since, opts = {}) {
   const r = await api('GET', `/api/profiles/${pid}/metrics?keys=${keys.join(',')}&since=${since}`);
-  const colors = ['#00E5FF', '#19F5C8', '#2D7BFF', '#FFB020'];
+  const colors = chartColors().slice(0, 4);
   el.innerHTML = chartSvg(keys.map((k, i) => ({ name: names[i], color: colors[i % colors.length], points: r.series[k] || [] })), since, opts);
 }
 const fmtBpsShort = v => {
@@ -1146,13 +1146,14 @@ async function checksPanel(ctx, el) {
 }
 
 /* ---------------------------------------------------------------- Verbindungsqualität: Latenz, Jitter, Verlust; Traceroute */
-const NQ_COLORS = ['#00E5FF', '#19F5C8', '#FFB020', '#B388FF', '#FF6B9A', '#7FA6C4', '#2D7BFF', '#C6FF00'];
+const nqColors = () => ['--c1', '--c2', '--c4', '--c6', '--c5', '--mute', '--c3', '--c7'].map(n => cssv(n));
 const fmtLoss = v => v == null ? '–' : `${(+v).toLocaleString(LANG === 'en' ? 'en-GB' : 'de-DE', { maximumFractionDigits: 1 })} %`;
 async function netqPanel(ctx, el, hours) {
   hours = hours || netqPanel.hours || 24; netqPanel.hours = hours;
   let r;
   try { r = await api('GET', `/api/profiles/${ctx.pid}/netq?hours=${hours}`); } catch { el.innerHTML = ''; return; }
   const s = r.settings, ch = r.chart.series;
+  const NQ_COLORS = nqColors();
   const series = what => r.targets.map((x, i) => ({ name: x.label, color: NQ_COLORS[i % NQ_COLORS.length], points: ch[`q:${x.host}:${what}`] || [] }));
   el.innerHTML = `<div class="panel"><div class="row between"><h3 style="margin:0">${t('Verbindungsqualität')}</h3>
       <span class="row" style="gap:6px;flex-wrap:nowrap"><select class="sm" data-nqh style="width:auto;margin:0">${[[6, '6 h'], [24, '24 h'], [48, '48 h'], [168, t('7 Tage')]].map(([v, l]) => `<option value="${v}"${v === hours ? ' selected' : ''}>${l}</option>`).join('')}</select>
@@ -1222,11 +1223,11 @@ function wifiChart(band, use) {
   const W = Math.max(260, chs.length * 34), H = 90, bw = W / chs.length;
   const bars = chs.map((c, i) => { const u = use[c] || { n: 0, strong: 0, own: 0 }, x = i * bw;
     const hn = (u.n / max) * (H - 40), hs = (u.strong / max) * (H - 40);
-    return `<g><rect x="${x + bw * 0.18}" y="${H - 18 - hn}" width="${bw * 0.64}" height="${hn}" fill="#2D7BFF" opacity=".45"/>
-      <rect x="${x + bw * 0.18}" y="${H - 18 - hs}" width="${bw * 0.64}" height="${hs}" fill="#2D7BFF"/>
-      ${u.own ? `<rect x="${x + bw * 0.1}" y="4" width="${bw * 0.8}" height="${H - 22}" fill="none" stroke="#19F5C8" stroke-width="1.5" rx="3"/>` : ''}
-      ${u.n ? `<text x="${x + bw / 2}" y="${H - 21 - hn}" text-anchor="middle" font-size="10" fill="#9FB4C8">${u.n}</text>` : ''}
-      <text x="${x + bw / 2}" y="${H - 5}" text-anchor="middle" font-size="10" fill="#9FB4C8">${c}</text></g>`; }).join('');
+    return `<g><rect x="${x + bw * 0.18}" y="${H - 18 - hn}" width="${bw * 0.64}" height="${hn}" fill="${cssv('--c3')}" opacity=".45"/>
+      <rect x="${x + bw * 0.18}" y="${H - 18 - hs}" width="${bw * 0.64}" height="${hs}" fill="${cssv('--c3')}"/>
+      ${u.own ? `<rect x="${x + bw * 0.1}" y="4" width="${bw * 0.8}" height="${H - 22}" fill="none" stroke="${cssv('--c2')}" stroke-width="1.5" rx="3"/>` : ''}
+      ${u.n ? `<text x="${x + bw / 2}" y="${H - 21 - hn}" text-anchor="middle" font-size="10" fill="${cssv('--mute')}">${u.n}</text>` : ''}
+      <text x="${x + bw / 2}" y="${H - 5}" text-anchor="middle" font-size="10" fill="${cssv('--mute')}">${c}</text></g>`; }).join('');
   return `<svg viewBox="0 0 ${W} ${H}" style="width:100%;max-width:${W * 1.4}px;height:auto">${bars}</svg>`;
 }
 async function wifiPanel(ctx, el) {

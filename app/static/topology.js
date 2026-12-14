@@ -1,6 +1,9 @@
 'use strict';
 /* Topologie: Gesamtbaum und Detailansicht (Frontplatte mit Ports). Nutzt die Hilfen aus app.js, inventory.js, scan.js, integrations.js. */
-const MSTYLE = { lan: ['#00E5FF', ''], wlan: ['#19F5C8', '7 6'], mesh: ['#2D7BFF', '2 5'], powerline: ['#FFB020', '10 3 2 3'], virtual: ['#7FA6C4', '1 4'], radio: ['#C792EA', '3 3'], vpn: ['#FF9E64', '12 4'] };
+/* Linienfarbe je Verbindungsart – aus dem aktiven Theme (style.css: --m-…), Strichmuster fest */
+const MDASH = { lan: '', wlan: '7 6', mesh: '2 5', powerline: '10 3 2 3', virtual: '1 4', radio: '3 3', vpn: '12 4' };
+let MSTYLE = {};
+function mstyleNow() { MSTYLE = Object.fromEntries(Object.entries(MDASH).map(([k, d]) => [k, [cssv('--m-' + k, '#00E5FF'), d]])); return MSTYLE; }
 const ICON = {  // 24×24, Linien
   router: 'M3 14h18v6H3zM7 14V9M17 14V9M6 17h.01M10 17h.01M5 6a6 6 0 0 1 4-3M19 6a6 6 0 0 0-4-3',
   modem: 'M3 14h18v6H3zM6 17h.01M10 17h.01M12 14V6',
@@ -104,6 +107,7 @@ function panZoom(svg, vp, state, fit) {
 
 /* ---------------------------------------------------------------- Gesamtbaum */
 async function tabTopology(ctx) {
+  mstyleNow();  // Linienfarben aus dem aktiven Theme
   if (ctx.sub) return topoDetail(ctx, +ctx.sub);
   await meta(ctx.pid);  // Typnamen für Geräte ohne IP (z. B. Funkgeräte, Koordinator)
   const P = `/api/profiles/${ctx.pid}`;
@@ -135,7 +139,7 @@ async function tabTopology(ctx) {
       ${ctx.canEdit && data.pinned && !data.filter ? `<button class="sm" id="relayout" title="${t('Alle von Hand verschobenen Geräte wieder automatisch anordnen')}">${t('Anordnung zurücksetzen')}</button>` : ''}
       <span class="grow"></span>
 
-      <span class="legend topo-legend">${Object.entries(MSTYLE).map(([k, [c, d]]) => `<span><svg width="26" height="8"><line x1="0" y1="4" x2="26" y2="4" stroke="${c}" stroke-width="2" stroke-dasharray="${d}"/></svg>${t(MEDIUM_SHORT[k])}</span>`).join('')}</span>
+      <span class="legend topo-legend">${Object.entries(mstyleNow()).map(([k, [c, d]]) => `<span><svg width="26" height="8"><line x1="0" y1="4" x2="26" y2="4" stroke="${c}" stroke-width="2" stroke-dasharray="${d}"/></svg>${t(MEDIUM_SHORT[k])}</span>`).join('')}</span>
       <button class="sm" id="zout" title="${t('Verkleinern')}">−</button><button class="sm" id="zfit">${t('Einpassen')}</button><button class="sm" id="zin" title="${t('Vergrößern')}">+</button>
       <span class="muted small" id="stamp"></span><button class="sm" id="npexp">${t('Exportieren')}</button><button class="sm" id="fs">${t('Vollbild')}</button></div>
     ${data.filter ? `<div class="topo-fbar small"><b>${h(topoFilterLabel(data.filters, data.filter))}</b> · ${t('{n} von {m} Geräten', { n: data.filter.matched, m: data.filter.total })}

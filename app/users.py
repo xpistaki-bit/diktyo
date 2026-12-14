@@ -31,12 +31,15 @@ def check_new_pw(pw):
     return pw
 
 
+THEMES = ("hud", "graphit")  # Darstellung; die Farben stehen in style.css unter :root[data-theme=…]
+
+
 def public(r):
     if r is None:
         return None
     keys = r.keys()
     return dict(id=r["id"], email=r["email"], is_admin=bool(r["is_admin"]), lang=r["lang"], created=r["created"], last_login=r["last_login"],
-                totp=bool(r["totp_secret"]) if "totp_secret" in keys else False)
+                totp=bool(r["totp_secret"]) if "totp_secret" in keys else False, theme=r["theme"] if "theme" in keys else "")
 
 
 def by_email(c, email):

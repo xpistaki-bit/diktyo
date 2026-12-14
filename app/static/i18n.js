@@ -1671,6 +1671,8 @@ Object.assign(window.I18N_EN, {
   "Mitgliedschaft": "Membership",
   "kein Mitglied": "not a member",
   "Untagged = Zugangs-VLAN (PVID) – nur eines je Port; Geräte ohne VLAN-Unterstützung landen hier. Tagged = VLAN wird mit Tag weitergereicht (Trunk zu Switch, Router, Access Point, Hypervisor). Kein Mitglied entspricht bei Zyxel & Co. „Forbidden“ bzw. „Normal“ ohne GVRP.": "Untagged = access VLAN (PVID) – only one per port; devices without VLAN support end up here. Tagged = the VLAN is passed on with a tag (trunk to switch, router, access point, hypervisor). Not a member corresponds to “Forbidden” (or “Normal” without GVRP) on Zyxel and similar switches.",
+  "Gilt für dein Konto auf allen Geräten. PDF-Ausgaben bleiben hell.": "Applies to your account on all devices. PDF output stays light.",
+  "Darstellung gespeichert": "Appearance saved",
   'Kabel-Etiketten': 'Cable labels', 'Kabel suchen …': 'Search cables …', 'Kein Kabel passt.': 'No cable matches.',
   'je Kabelende ein Etikett (nennt die Gegenstelle)': 'one label per cable end (names the far end)',
   'Noch keine Kabelnummern. Trage sie im Reiter Verkabelung bei den Kabelwegen ein (Patchkabel, Verlegekabel, Anschlusskabel).': 'No cable numbers yet. Enter them for the cable runs in the Cabling tab (patch cable, installation cable, device cable).',

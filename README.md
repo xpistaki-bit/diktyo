@@ -612,6 +612,14 @@ shows progress and reloads into the new version. The web app never runs anything
 branch live in `/opt/diktyo/update.conf`. Existing installations get the update service with their next update via
 `update-proxmox.sh`. Docker: rebuild with `git pull && docker compose up -d --build`.
 
+## Appearance (themes)
+
+*My account → Appearance* switches the look per user (saved on the account, follows you to other devices):
+**HUD** – the original control-room look with glowing lines, grid and corner brackets – or **Graphit**, a calm
+charcoal theme without glow, with softer surfaces, sans-serif headings and an iris-blue accent (data such as IPs,
+ports and VLANs stays monospace). Topology lines and charts take their colours from the active theme; PDF output stays
+light. Themes are plain CSS custom properties under `:root[data-theme=…]` in `style.css`, registered in `theme.js`.
+
 ## Languages
 
 The interface is available in German and English. With English selected, messages from the server (errors, results

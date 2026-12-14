@@ -66,7 +66,7 @@ function hudBars(series, since, { height = 220, fmt = fmtBps, mirror = false, st
 
 async function drawBars(el, pid, keys, names, since, opts = {}) {
   const r = await api('GET', `/api/profiles/${pid}/metrics?keys=${keys.join(',')}&since=${since}&points=${opts.points || 96}`);
-  const colors = opts.colors || ['#00E5FF', '#19F5C8', '#2D7BFF', '#FFB020'];
+  const colors = opts.colors || chartColors().slice(0, 4);
   el.innerHTML = hudBars(keys.map((k, i) => ({ name: names[i], color: colors[i % colors.length], points: r.series[k] || [] })), since, { step: r.step, ...opts });
 }
 

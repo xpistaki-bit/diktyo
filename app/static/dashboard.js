@@ -99,7 +99,7 @@ function speedHud(sp, canEdit, pid) {
         ${l.detail?.bloat_grade ? `<div class="hstat" title="${h(t('Antwortzeit unter Last: Download {d}, Upload {u} (+{i})', { d: fmtMs(l.detail.latency_down), u: fmtMs(l.detail.latency_up), i: fmtMs(l.detail.bloat_ms) }))}"><span>${t('Bufferbloat')}</span><b class="${bloatCls(l.detail.bloat_grade)}">${h(l.detail.bloat_grade)}</b><i>+${nf(l.detail.bloat_ms, 0)} ms</i></div>` : ''}</div>
     </div>
     <p class="muted small" style="margin:4px 0 0">${h(fmtDate(l.ts))} · ${h(l.server)}${l.scheduled ? ' · ' + t('geplant') : ''}</p>
-    ${pts.length > 1 ? hudBars([{ name: t('Download'), color: '#00E5FF', points: pts.map(p => [p[0], p[1]]) }, { name: t('Upload'), color: '#19F5C8', points: pts.map(p => [p[0], p[2]]) }],
+    ${pts.length > 1 ? hudBars([{ name: t('Download'), color: cssv('--c1'), points: pts.map(p => [p[0], p[1]]) }, { name: t('Upload'), color: cssv('--c2'), points: pts.map(p => [p[0], p[2]]) }],
       since, { height: 120, mirror: true, fmt: v => fmtMbit(v).replace(' Mbit/s', ''), step: since / Math.max(pts.length, 12), t1 }) : ''}
     <p class="small" style="margin:6px 0 0"><a href="#/p/${pid}/integrationen">${t('Einstellungen und Verlauf')} →</a></p></div>`;
 }
@@ -177,7 +177,7 @@ const PIN_FMT = {
 const PIN_SPLIT = { bps: splitBps, ms: v => [v == null ? '–' : nf(v, v < 10 ? 1 : 0), 'ms'], W: v => { const s = fmtW(v).split(' '); return [s[0], s[1] || '']; },
   count: v => [v == null ? '–' : fmtInt(Math.round(v)), ''], pct: v => [v == null ? '–' : nf(v, 1), '%'],
   dB: v => [v == null ? '–' : nf(v, 1), 'dB'] };
-const PIN_COLORS = ['#00E5FF', '#19F5C8', '#2D7BFF', '#FFB020'];
+
 
 function pinPanel(it) {
   const p = it.pin;
@@ -187,7 +187,7 @@ function pinPanel(it) {
 async function drawPin(el, pid, p, since) {
   const box = $('[data-pin]', el), now = $('[data-now]', el);
   const r = await api('GET', `/api/profiles/${pid}/metrics?keys=${p.keys.join(',')}&since=${since}&points=${p.style === 'bars' ? 96 : 200}`);
-  const series = p.keys.map((k, i) => ({ name: t(p.names[i] || ''), color: PIN_COLORS[i % 4], points: r.series[k] || [] }));
+  const series = p.keys.map((k, i) => ({ name: t(p.names[i] || ''), color: chartColors()[i % 4], points: r.series[k] || [] }));
   const fmt = PIN_FMT[p.unit] || fmtBps;
   box.innerHTML = p.style === 'line' ? chartSvg(series, since, { height: 200, fmt }) : hudBars(series, since, { height: 200, fmt, mirror: p.mirror, step: r.step });
   now.innerHTML = series.map(s => { const last = s.points.length ? s.points[s.points.length - 1][1] : null;
@@ -332,7 +332,7 @@ async function tabOverview(ctx) {
       const s = since();
       return Promise.allSettled([
         elWan && drawBars(elWan, ctx.pid, r.wan.keys, [t('Download'), t('Upload')], s, { height: 300, mirror: true }),
-        elDns && drawBars(elDns, ctx.pid, r.dns.keys, [t('Anfragen/min'), t('blockiert/min')], s, { fmt: v => fmtInt(Math.round(v)), height: 120, colors: ['#00E5FF', '#FFB020'] }),
+        elDns && drawBars(elDns, ctx.pid, r.dns.keys, [t('Anfragen/min'), t('blockiert/min')], s, { fmt: v => fmtInt(Math.round(v)), height: 120, colors: [cssv('--c1'), cssv('--c4')] }),
         ...pins.map(([el, p]) => drawPin(el, ctx.pid, p, s)),
       ]);
     };

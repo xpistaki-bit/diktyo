@@ -143,6 +143,7 @@ const pwHint = () => t('Mindestens {n} Zeichen', { n: STATE.min_pw });
 async function afterAuth(user) {
   STATE.user = user; STATE.first_run = false;
   if (user.lang && user.lang !== LANG) { LANG = user.lang; try { localStorage.setItem('dk_lang', LANG); } catch { } }
+  themeApply(user.theme || 'hud');  // Darstellung folgt dem Konto
   try { const s = await (await fetch('/api/state')).json(); STATE.update = s.update; } catch { }  // z. B. Update-Hinweis für Admins
   const to = STATE.after || '#/'; STATE.after = null;
   if (location.hash === to) route(); else location.hash = to;
@@ -580,6 +581,7 @@ async function renderBackup(el) {
 (async () => {
   await Promise.all([(async () => { try { STATE = { ...STATE, ...await (await fetch('/api/state')).json() }; } catch { } })(), loadMessages()]);
   if (STATE.user?.lang && STATE.user.lang !== LANG) { LANG = STATE.user.lang; try { localStorage.setItem('dk_lang', LANG); } catch { } }
+  if (STATE.user) themeApply(STATE.user.theme || 'hud');
   const oidcErr = new URLSearchParams(location.search).get('oidc_error');
   if (oidcErr) history.replaceState(null, '', '/' + location.hash);
   await route();
@@ -620,6 +622,11 @@ async function viewAccount(pidWant = 0) {
   const profiles = (await api('GET', '/api/profiles')).profiles || [];
   const pid = profiles.some(p => p.id === pidWant) ? pidWant : 0;
   app.innerHTML = `<div class="page settings"><h1>${t('Mein Konto')}</h1><p class="sub">${h(u.email)}${u.is_admin ? ` · <span class="badge admin">${t('Administrator')}</span>` : ''}</p>
+    <div class="panel" id="themes"><h3>${t('Darstellung')}</h3>
+      <div class="theme-grid">${THEMES.map(th => `<button type="button" class="theme-card ${themeGet() === th.id ? 'on' : ''}" data-theme-id="${th.id}" aria-pressed="${themeGet() === th.id}">
+        <span class="theme-prev" style="--p0:${th.sw[0]};--p1:${th.sw[1]};--p2:${th.sw[2]};--p3:${th.sw[3]};--p4:${th.sw[4]}"><i></i><i></i><i></i><b></b><b></b></span>
+        <span class="theme-txt"><b>${h(th.name)}</b><small>${h(LANG === 'en' ? th.en : th.de)}</small></span></button>`).join('')}</div>
+      <p class="muted small">${t('Gilt für dein Konto auf allen Geräten. PDF-Ausgaben bleiben hell.')}</p></div>
     <form class="panel" id="pw"><h3>${t('Passwort')}</h3><div class="grid2">
       <div><label>${t('Aktuelles Passwort')}</label><input name="current" type="password" autocomplete="current-password" required></div>
       <div><label>${t('Neues Passwort')}</label><input name="password" type="password" autocomplete="new-password" minlength="${STATE.min_pw}" required placeholder="${h(pwHint())}"></div>
@@ -635,6 +642,11 @@ async function viewAccount(pidWant = 0) {
       : `<p class="muted">${t('Noch kein Profil.')}</p>`}
       <div id="sharebox"></div></div>
   </div>`;
+  $$('[data-theme-id]', app).forEach(b => b.onclick = async () => {
+    themeApply(b.dataset.themeId);
+    $$('[data-theme-id]', app).forEach(x => { x.classList.toggle('on', x === b); x.setAttribute('aria-pressed', x === b); });
+    try { const r = await api('PUT', '/api/auth/me', { theme: b.dataset.themeId }); STATE.user = r.user; toast(t('Darstellung gespeichert')); } catch (e) { toast(e.message, true); }
+  });
   accountSecurity($('#acctsec', app));
   oidcAccount($('#acctoidc', app));
   apiTokens($('#accttok', app), profiles);
