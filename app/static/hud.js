@@ -21,6 +21,32 @@ function niceMax(v) {
   const e = 10 ** Math.floor(Math.log10(v)), m = v / e;
   return (m <= 1 ? 1 : m <= 2 ? 2 : m <= 2.5 ? 2.5 : m <= 5 ? 5 : 10) * e;
 }
+/* Eine Einheit für einen ganzen Block (Achse, Kopfwerte, Zeilen): nach dem größten Wert gewählt, damit nicht
+   kbit/s und Mbit/s gemischt im selben Feld stehen. fixBps(sc)(v) -> [Zahl, Einheit] wie splitBps. */
+function bpsScale(max) {
+  // Gbit/s erst ab 10 Gbit/s: eine 1-Gbit-Leitung liest sich als „1.000 Mbit/s“ besser als „1 Gbit/s“ neben „0,04 Gbit/s“
+  const u = [[1e9, 'Gbit/s', 1e10], [1e6, 'Mbit/s', 1e6], [1e3, 'kbit/s', 0]].find(([, , m]) => (max || 0) >= m);
+  return { f: u[0], u: u[1] };
+}
+function fixBps(sc) {
+  return v => {
+    if (v == null || isNaN(v)) return ['–', ''];
+    const x = v / sc.f;
+    return [nf(x, x === 0 ? 0 : x < 1 ? 2 : x < 10 ? 1 : 0), sc.u];
+  };
+}
+/* dasselbe für Datenmengen (Top-Verbraucher): GB/MB nicht gemischt */
+function fixBytes(max) {
+  const u = [[1e12, 'TB'], [1e9, 'GB'], [1e6, 'MB'], [1e3, 'kB']].find(([f]) => (max || 0) >= f) || [1, 'B'];
+  return fixBps({ f: u[0], u: u[1] });
+}
+/* runde Achsenschritte: 0, 250, 500, 750, 1.000 – passend zum größten Wert im Zeitraum */
+function niceTicks(max, n = 4) {
+  if (!(max > 0)) return { top: 1, step: .25 };
+  const raw = max / n, e = 10 ** Math.floor(Math.log10(raw)), m = raw / e;
+  const step = (m <= 1 ? 1 : m <= 2 ? 2 : m <= 2.5 ? 2.5 : m <= 5 ? 5 : 10) * e;
+  return { top: step * Math.ceil(max / step - 1e-9), step };
+}
 const bigVal = ([num, unit], cls = '') => `<span class="hval ${cls}"><b>${num}</b>${unit ? `<i>${unit}</i>` : ''}</span>`;
 const timeLabel = (ts, since) => new Date(ts * 1000).toLocaleString(LANG === 'en' ? 'en-GB' : 'de-DE',
   since >= 86400 ? { weekday: 'short', hour: '2-digit', minute: '2-digit' } : { hour: '2-digit', minute: '2-digit' });
@@ -32,7 +58,10 @@ function hudBars(series, since, { height = 220, fmt = fmtBps, mirror = false, st
   const st = step || since / Math.max(n, 24);
   const bw = Math.max(1.5, Math.min(14, st / since * W * .55));
   const x = ts => Math.min(W - bw, Math.max(0, (ts - t0) / since * W - bw / 2));
-  const mx = series.map(s => niceMax(Math.max(0, ...s.points.map(p => p[1]))));
+  const peak = Math.max(0, ...series.flatMap(s => s.points.map(p => p[1])));
+  const nt = niceTicks(peak);
+  const mx = series.map(() => nt.top);  // eine Skala für alle Reihen, auch gespiegelt
+  if (fmt === fmtBps) { const sc = bpsScale(nt.top), f = fixBps(sc); fmt = v => f(v).join(' '); }
   const tip = (s, p) => `<title>${h(timeLabel(p[0], 86400))} · ${h(s.name)}: ${h(fmt(p[1]))}</title>`;
   const two = mirror && series.length === 2;
   const mid = two ? 62 : H;  // Nulllinie
@@ -41,16 +70,17 @@ function hudBars(series, since, { height = 220, fmt = fmtBps, mirror = false, st
     const [a, b] = series;
     rects += a.points.map(p => { const hh = p[1] / mx[0] * (mid - 1); return `<rect x="${x(p[0]).toFixed(1)}" y="${(mid - hh).toFixed(2)}" width="${bw.toFixed(1)}" height="${hh.toFixed(2)}" fill="${a.color}">${tip(a, p)}</rect>`; }).join('');
     rects += b.points.map(p => { const hh = p[1] / mx[1] * (H - mid - 1); return `<rect x="${x(p[0]).toFixed(1)}" y="${mid + .6}" width="${bw.toFixed(1)}" height="${hh.toFixed(2)}" fill="${b.color}" opacity=".85">${tip(b, p)}</rect>`; }).join('');
-    labels = [[0, fmt(mx[0])], [mid / 2, fmt(mx[0] / 2)], [mid, '0'], [(mid + H) / 2, fmt(mx[1] / 2)], [H, fmt(mx[1])]];
+    labels = [[0, '↓ ' + fmt(mx[0])], [mid / 2, fmt(mx[0] / 2)], [mid, '0'], [(mid + H) / 2, fmt(mx[1] / 2)], [H, '↑ ' + fmt(mx[1])]];
     grid = [0, mid / 2, (mid + H) / 2, H];
   } else {
-    const m = Math.max(...mx);
+    const m = nt.top;
     series.forEach((s, i) => {
       const w = i ? bw * .5 : bw, off = i ? bw * .25 : 0;
       rects += s.points.map(p => { const hh = p[1] / m * (H - 1); return `<rect x="${(x(p[0]) + off).toFixed(1)}" y="${(H - hh).toFixed(2)}" width="${w.toFixed(1)}" height="${hh.toFixed(2)}" fill="${s.color}" ${i ? '' : 'opacity=".9"'}>${tip(s, p)}</rect>`; }).join('');
     });
-    labels = [[0, fmt(m)], [H / 4, fmt(m * .75)], [H / 2, fmt(m / 2)], [H * .75, fmt(m / 4)], [H, '0']];
-    grid = [0, H / 4, H / 2, H * .75];
+    const k = Math.round(m / nt.step);
+    labels = Array.from({ length: k + 1 }, (_, i) => [H - i / k * H, i ? fmt(i * nt.step) : '0']);
+    grid = labels.slice(1).map(l => l[0]);
   }
   const empty = series.every(s => !s.points.length);
   return `<div class="hbc" style="--h:${height}px">
@@ -117,4 +147,64 @@ function hudSpark(vals, { max, cls = '' } = {}) {
   const pts = vals.map((v, i) => `${(i / n * 100).toFixed(2)},${(30 - v / m * 28).toFixed(2)}`).join(' ');
   return `<div class="spark ${cls}"><svg viewBox="0 0 100 30" preserveAspectRatio="none" aria-hidden="true">
     <polygon points="0,30 ${pts} 100,30" class="sp-area"/><polyline points="${pts}" class="sp-line"/></svg></div>`;
+}
+
+/* Flächen-/Liniendiagramm über die Zeit: eine lineare Achse und eine Einheit für alle Reihen (z. B. WAN Download/Upload).
+   Erste Reihe als Fläche, weitere als Linie mit leichter Fläche. Fährt man darüber, stehen alle Werte zu diesem Zeitpunkt da. */
+function hudArea(series, since, { height = 260, step, t1, scale } = {}) {
+  const W = 1000, H = 100, now = t1 || Date.now() / 1000, t0 = now - since;
+  const peak = Math.max(0, ...series.flatMap(s => s.points.map(p => p[1])));
+  const nt = niceTicks(peak), sc = scale || bpsScale(nt.top), f = fixBps(sc);
+  const x = ts => Math.max(0, Math.min(W, (ts - t0) / since * W)), y = v => H - v / nt.top * H;
+  const k = Math.round(nt.top / nt.step);
+  const ticks = Array.from({ length: k + 1 }, (_, i) => i * nt.step);
+  const st = step || since / 96;
+  const path = pts => {
+    let d = '', prev = null;  // Lücken (fehlende Messungen) nicht überbrücken
+    for (const p of pts) { d += `${prev != null && p[0] - prev > st * 2.5 ? 'M' : d ? 'L' : 'M'}${x(p[0]).toFixed(1)},${y(p[1]).toFixed(2)}`; prev = p[0]; }
+    return d;
+  };
+  const area = pts => pts.length < 2 ? '' : `M${x(pts[0][0]).toFixed(1)},${H} ${path(pts).replace(/^M/, 'L').replace(/M/g, 'L')} L${x(pts[pts.length - 1][0]).toFixed(1)},${H}Z`;
+  const body = series.map((s, i) => `<path d="${area(s.points)}" class="ha-fill" style="fill:${s.color};opacity:${i ? .12 : .22}"/>
+      <path d="${path(s.points)}" class="ha-line" style="stroke:${s.color}"/>`).join('');
+  // Hover: je Zeitschritt ein unsichtbarer Streifen mit allen Werten
+  const base = series[0]?.points || [];
+  const hit = base.map((p, j) => {
+    const x0 = j ? (x(base[j - 1][0]) + x(p[0])) / 2 : 0, x1 = j < base.length - 1 ? (x(p[0]) + x(base[j + 1][0])) / 2 : W;
+    const vals = series.map(s => { const q = s.points.find(z => Math.abs(z[0] - p[0]) < st / 2); return `${s.name}: ${q ? f(q[1]).join(' ') : '–'}`; }).join(' · ');
+    return `<rect x="${x0.toFixed(1)}" y="0" width="${Math.max(.5, x1 - x0).toFixed(1)}" height="${H}" class="ha-hit"><title>${h(timeLabel(p[0], 86400))} · ${h(vals)}</title></rect>`;
+  }).join('');
+  const empty = series.every(s => !s.points.length);
+  return `<div class="hbc area" style="--h:${height}px">
+      <div class="hb-y">${ticks.map(v => `<span style="top:${y(v)}%">${v ? h(nf(v / sc.f, 2)) : '0'}</span>`).join('')}<em>${h(sc.u)}</em></div>
+      <div class="hb-plot"><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true">
+        ${ticks.slice(1).map(v => `<line x1="0" x2="${W}" y1="${y(v)}" y2="${y(v)}" class="hb-grid"/>`).join('')}
+        <line x1="0" x2="${W}" y1="${H}" y2="${H}" class="hb-zero"/>${body}${hit}</svg>
+        ${empty ? `<div class="hb-empty">${t('Noch keine Messwerte – sie entstehen mit jeder Abfrage.')}</div>` : ''}</div>
+      <div></div><div class="hb-x"><span>${h(timeLabel(t0, since))}</span><span>${h(timeLabel(t0 + since / 2, since))}</span><span>${h(timeLabel(now, since))}</span></div>
+    </div>`;
+}
+
+/* Aktuell, Ø und Spitze einer Messreihe */
+function seriesStats(points) {
+  const v = (points || []).map(p => p[1]).filter(x => x != null);
+  if (!v.length) return null;
+  return { now: v[v.length - 1], avg: v.reduce((a, b) => a + b, 0) / v.length, peak: Math.max(...v) };
+}
+
+/* Gestapelte Statusleiste: [{n, cls, label}] – z. B. online / offline / unbekannt */
+function hudStack(parts, { attrs = '' } = {}) {
+  const total = parts.reduce((a, p) => a + p.n, 0) || 1;
+  return `<div class="dstack" ${attrs} title="${h(parts.filter(p => p.n).map(p => `${p.n} ${p.label}`).join(' · '))}">${parts.filter(p => p.n)
+    .map(p => `<i class="${p.cls}" style="width:${(p.n / total * 100).toFixed(2)}%"></i>`).join('')}</div>`;
+}
+
+/* Auslastungsbalken: Wert im Verhältnis zur Leitung, mit Prozent rechts */
+function hudMeter({ label, value, max, fmt, cls = '', known = true }) {
+  const pct = max ? Math.max(0, Math.min(100, value / max * 100)) : 0;
+  const [vn, vu] = fmt(value), [mn] = fmt(max);
+  return `<div class="hmeter ${cls}"><div class="hm-top"><span class="hm-lab">${label}</span>
+      <span class="hm-val"><b>${vn}</b>${known ? ` <span>/ ${mn}</span>` : ''} <i>${vu}</i></span>
+      ${known ? `<span class="hm-pct">${nf(pct, 0)} %</span>` : ''}</div>
+    <div class="hm-bar"><i style="width:${pct.toFixed(1)}%"></i></div></div>`;
 }

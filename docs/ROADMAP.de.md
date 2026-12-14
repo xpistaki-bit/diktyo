@@ -1,6 +1,6 @@
 # díktyo – Plan, Erweiterungen und Verbesserungen
 
-Stand: Version 0.69.1 (Dezember 2026). Ideen aus NetworkOptimizer, NetAlertX, homelable, reconYa, netronome,
+Stand: Version 0.70.0 (Dezember 2026). Ideen aus NetworkOptimizer, NetAlertX, homelable, reconYa, netronome,
 ZeroTier und ntop sind in Abschnitt 4 eingeordnet (nur Ideen, kein übernommener Code). Die ausführliche Bedienung steht in [ANLEITUNG.de.md](ANLEITUNG.de.md),
 der technische Aufbau in [architecture.md](architecture.md).
 
@@ -95,6 +95,7 @@ der technische Aufbau in [architecture.md](architecture.md).
 | VLAN-Plan: Port-Dialog | Klick auf einen Port öffnet einen Dialog mit „kein Mitglied (Forbidden) / Untagged / Tagged“ je VLAN (Tags lassen sich wieder entfernen), Strg/Umschalt-Klick für mehrere Ports; Legende; ✎ für geänderte und ⚠ für Ports mit Hinweis | 0.68.1 |
 | Themes | Darstellung je Benutzer unter *Mein Konto*: **HUD** (Original) und **Graphit** (ruhiges Anthrazit, kein Leuchten, Akzent Iris-Blau); Farben als CSS-Variablen, Topologie und Diagramme folgen dem Theme | 0.69.0 |
 | Verlauf löschen verständlich, Datenbank-Übersicht | der letzte Online/Offline-Stand je Gerät bleibt nach dem Löschen unsichtbar (nicht mehr als scheinbar nicht gelöschter Eintrag); Dialog nennt vorher und nachher, was bleibt; 90-Tage-Aufräumung mit richtigem Zeitformat und ohne den letzten Stand zu verlieren; *System → Datenbank* mit Größe, Tabellen, Aufbewahrung und „Platz freigeben“ | 0.69.1 |
+| Übersicht klarer (alle Themes) | eine Einheit je Feld; WAN als Flächendiagramm mit linearer Achse und Aktuell/Ø/Spitze; Speedtest als Auslastungsbalken zur Leitung mit Ping-/Jitter-Verlauf und Bufferbloat-Note statt Tachos; Geräte online als Statusleiste mit Offline-Liste (IP, zuletzt gesehen); Chips mit Zählern bei „Braucht Aufmerksamkeit“; „Gerade aktiv“ als Raster; größere Beschriftungen | 0.70.0 |
 | MikroTik und Sprache | MikroTik über die RouterOS-API (Port 8728/8729, RouterOS 6 und 7) als Standard, REST weiter wählbar, kein SSH-Backup mehr (RouterOS hat eigene Backups); alle Server-Meldungen, Aktionen, Diagnosen und gespeicherten Fehler auf Englisch, wenn Englisch gewählt ist (auch in Benachrichtigungen), Test gegen fehlende Übersetzungen; automatisch erzeugte Gerätenamen auf Englisch | 0.33.1 |
 | Netzplan-Export | Topologie als SVG, PNG (doppelte Auflösung), draw.io (Geräte mit IP/MAC/Typ/Modell/Standort als Eigenschaften) und Poster-PDF A4–A0 mit Schriftfeld, wahlweise auf A4 gekachelt mit Überlappung und Blattnummern; Gruppen aufklappbar; in Topologie und Ausgabe | 0.33 |
 

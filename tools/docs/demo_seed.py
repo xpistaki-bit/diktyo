@@ -174,6 +174,14 @@ with db() as c:
         for d_, base in ((fb, 1.2), (sw, 0.8), (mesh, 2.4), (mesh2, 6.5), (pve, 0.6), (nas, 0.9)):
             vals[f"d{d_['id']}:rtt"] = base * (0.7 + 0.6 * random.random()) + (8 if random.random() < 0.01 else 0)
         metrics.put(c, pid, vals, ts=ts)
+    # Speedtests der letzten 10 Tage (Demo-Werte, keine echte Messung)
+    for k in range(20):
+        ts_ = t - (19 - k) * 12 * 3600 - 1800
+        ping = 11 + 4 * random.random()
+        c.execute("""INSERT INTO speedtests(profile_id, kind, ts, down_bps, up_bps, ping_ms, jitter_ms, server, detail, scheduled)
+                     VALUES(?, 'internet', ?, ?, ?, ?, ?, 'speed.cloudflare.com', ?, 1)""",
+                  (pid, time.strftime("%Y-%m-%dT%H:%M:%S%z", time.localtime(ts_)), (780 + 160 * random.random()) * 1e6, (40 + 8 * random.random()) * 1e6,
+                   ping, 1.5 + 2 * random.random(), json.dumps(dict(bloat_grade="A", bloat_ms=6 + 4 * random.random(), latency_down=ping + 8, latency_up=ping + 5))))
     # Auffälligkeiten: gelernte Normalwerte (für die Anzeige „gelernt“ etwas älter gemacht) und drei Funde
     from app import anomaly
     anomaly.learn_metrics(c, pid, t)

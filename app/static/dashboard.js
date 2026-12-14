@@ -13,18 +13,22 @@ function kpi({ label, main, sub = '', cls = '', href = '', vis = '', side = '' }
 
 function kpiTiles(r, pid) {
   const c = r.counts, w = r.wan, sm = r.summary;
+  const unk = c.unknown || 0;
+  const stack = hudStack([{ n: c.online, cls: 'on', label: t('online') }, { n: c.offline, cls: 'off', label: t('offline') }, { n: unk, cls: 'unk', label: t('unbekannt') }],
+    { attrs: c.offline || unk ? `data-devbar role="button" tabindex="0" aria-label="${h(t('Offline-Geräte anzeigen'))}"` : '' });
   const tiles = [kpi({
-    label: t('Geräte online'), main: `<b>${c.online}</b><i>/ ${c.devices}</i>`, href: `#/p/${pid}/geraete`,
-    cls: c.offline ? 'warn' : 'ok', vis: hudSegs(c.online, c.devices), sub: c.offline ? t('{n} offline', { n: c.offline }) : t('alle erreichbar'),
+    label: t('Geräte online'), main: `<b>${c.online}</b><i>/ ${c.devices}</i>`,
+    cls: c.offline ? 'warn' : 'ok', vis: stack,
+    sub: `<span class="k-legend"><span class="on">● ${c.online} ${t('online')}</span>${c.offline ? `<button type="button" class="lnk off" data-devbar>● ${t('{n} offline', { n: c.offline })}</button>` : ''}${unk ? `<span class="unk">● ${unk} ${t('unbekannt')}</span>` : ''}</span>`,
   })];
   if (w) {
-    const [dn, du] = splitBps(w.rx_bps), [un, uu] = splitBps(w.tx_bps);
+    const fx = fixBps(bpsScale(w.max_down || w.rx_bps)), [dn, du] = fx(w.rx_bps), [un, uu] = fx(w.tx_bps);
     const md = w.max_down || niceMax(w.rx_bps || 1), mu = w.max_up || niceMax(w.tx_bps || 1);
     tiles.push(w.connected === false ? kpi({ label: t('Internet'), main: `<b>${t('getrennt')}</b>`, cls: 'bad fill' }) : kpi({
       label: t('Internet') + ' · ' + h(w.name), main: w.rx_bps != null ? `<span class="ar">↓</span><b>${dn}</b><i>${du}</i>` : `<b>${t('verbunden')}</b>`, cls: 'ok',
       vis: w.rx_bps != null ? `<div class="k-mini"><span>↓</span><div class="fl-bar dn"><i style="width:${Math.min(100, (w.rx_bps || 0) / md * 100).toFixed(1)}%"></i></div>
         <span>↑</span><div class="fl-bar up"><i style="width:${Math.min(100, (w.tx_bps || 0) / mu * 100).toFixed(1)}%"></i></div></div>` : '',
-      sub: w.tx_bps != null ? `↑ <b class="mono">${un} ${uu}</b>${w.max_down ? ` · ${t('Leitung')} ${fmtMbit(w.max_down)}` : ''}` : '',
+      sub: w.tx_bps != null ? `↑ <b class="mono">${un} ${uu}</b>${w.max_down ? ` · ${t('Leitung')} ${fx(w.max_down)[0]} / ${fx(w.max_up)[0]} ${du}` : ''}` : '',
     }));
   }
   const av = c.availability;
@@ -65,43 +69,71 @@ function issuesPanel(r, pid) {
     ...(c.portfw_new ? [`<li class="warn"><span class="ic">⇄</span><a href="#/p/${pid}/portfreigaben">${c.portfw_new === 1 ? t('1 neue Portfreigabe') : t('{n} neue Portfreigaben', { n: c.portfw_new })}</a></li>`] : []),
     ...(c.quarantine ? [`<li class="warn"><span class="ic">⛔</span><a href="#/einstellungen/${pid}">${t('{n} in Quarantäne', { n: c.quarantine })}</a></li>`] : []),
   ];
+  const chip = (n, label, cls, href) => n ? `<${href ? `a href="${href}"` : 'span'} class="chip ${cls}"><b>${n}</b>${label}</${href ? 'a' : 'span'}>` : '';
+  const chips = [
+    chip(c.offline, t('offline'), 'bad', `#/p/${pid}/geraete`),
+    chip(c.inbox, c.inbox === 1 ? t('neues Gerät') : t('neue Geräte'), 'info', `#/p/${pid}/posteingang`),
+    chip(c.firmware, t('Firmware'), 'warn', ''),
+    chip((r.anomalies || []).length, t('Auffälligkeiten'), 'warn', `#/p/${pid}/verlauf`),
+    chip(c.security?.high || 0, t('Sicherheit'), 'bad', `#/p/${pid}/sicherheit`),
+    chip(r.broken.length + r.failed.length, t('Fehler'), 'bad', `#/p/${pid}/integrationen`),
+    chip(c.portfw_new || 0, t('Portfreigaben'), 'warn', `#/p/${pid}/portfreigaben`),
+  ].join('');
+  const N = 6;
   return `<div class="panel s3"><div class="hud-h"><h3>${t('Braucht Aufmerksamkeit')}</h3>${issues.length ? `<span class="hint">${issues.length}</span>` : ''}</div>
-    ${issues.length ? `<ul class="ov-issues">${issues.slice(0, 14).join('')}</ul>` : `<div class="allok"><b>✓</b>${t('Alles in Ordnung.')}</div>`}</div>`;
+    ${chips ? `<div class="chips">${chips}</div>` : ''}
+    ${issues.length ? `<ul class="ov-issues">${issues.slice(0, N).join('')}</ul>${issues.length > N ? `<details class="more"><summary>${t('{n} weitere anzeigen', { n: issues.length - N })}</summary>
+      <ul class="ov-issues">${issues.slice(N, 40).join('')}</ul></details>` : ''}` : `<div class="allok"><b>✓</b>${t('Alles in Ordnung.')}</div>`}</div>`;
 }
 
 function wanPanel(w, since) {
   if (!w) return `<div class="panel s5"><div class="hud-h"><h3>${t('WAN-Traffic')}</h3></div>
     <p class="muted">${t('Kommt aus der FRITZ!Box-, ASUS-, UniFi-, MikroTik-, OPNsense- oder OpenWrt-Integration.')}</p></div>`;
   return `<div class="panel s5"><div class="hud-h"><h3>${t('WAN-Traffic')}<em>${h(w.name)}</em></h3>${rangeButtons(since)}</div>
-    <div class="wan-wrap"><div class="wan-now">
-        <div class="hstat"><span>↓ ${t('Download')} · ${t('jetzt')}</span>${bigVal(splitBps(w.rx_bps))}</div>
-        <div class="hstat" style="border-left-color:var(--teal)"><span>↑ ${t('Upload')} · ${t('jetzt')}</span>${bigVal(splitBps(w.tx_bps))}</div>
-        ${w.max_down ? `<div class="hstat" style="border-left-color:var(--dim)"><span>${t('Leitung')}</span><b>${nf(w.max_down / 1e6)}</b><i>/ ${nf((w.max_up || 0) / 1e6)} Mbit/s</i></div>` : ''}
-      </div><div data-ch="wan"></div></div></div>`;
+    <div class="wan-wrap"><div class="wan-now" data-wanstats></div><div data-ch="wan"></div></div></div>`;
+}
+
+/* Kopfwerte WAN: aktuell groß, darunter Ø und Spitze im gewählten Zeitraum – alles in einer Einheit */
+function wanStats(w, series) {
+  const sd = seriesStats(series[0]?.points), su = seriesStats(series[1]?.points);
+  const sc = bpsScale(Math.max(sd?.peak || 0, w.rx_bps || 0)), f = fixBps(sc), n = v => f(v)[0];
+  const blk = (cls, label, now, st) => `<div class="wstat ${cls}"><span>${label}</span>
+      <div class="ws-now"><b>${n(now)}</b><i>${sc.u}</i></div>
+      <div class="ws-sub">Ø <b>${st ? n(st.avg) : '–'}</b> · ${t('Spitze')} <b>${st ? n(st.peak) : '–'}</b></div></div>`;
+  return blk('dn', '↓ ' + t('Download'), w.rx_bps ?? sd?.now, sd) + blk('up', '↑ ' + t('Upload'), w.tx_bps ?? su?.now, su)
+    + (w.max_down ? `<div class="wstat line"><span>${t('Leitung')}</span><div class="ws-sub"><b>${n(w.max_down)}</b> / <b>${n(w.max_up || 0)}</b> ${sc.u}</div></div>` : '');
+}
+
+async function drawWan(el, stats, pid, w, since) {
+  const r = await api('GET', `/api/profiles/${pid}/metrics?keys=${w.keys.join(',')}&since=${since}&points=160`);
+  const series = [{ name: t('Download'), color: cssv('--c1'), points: r.series[w.keys[0]] || [] }, { name: t('Upload'), color: cssv('--c2'), points: r.series[w.keys[1]] || [] }];
+  el.innerHTML = hudArea(series, since, { height: 280, step: r.step }) + `<div class="legend">${series.map(s => `<span><i style="background:${s.color}"></i>${h(s.name)}</span>`).join('')}</div>`;
+  if (stats) stats.innerHTML = wanStats(w, series);
 }
 
 function speedHud(sp, canEdit, pid) {
   const l = sp?.last;
   const head = `<div class="hud-h"><h3>${t('Internet-Geschwindigkeit')}</h3>${canEdit ? `<button class="sm" data-speedrun>${t('Jetzt messen')}</button>` : ''}</div><div data-speedjob></div>`;
   if (!l) return `<div class="panel s4" id="speedpanel">${head}<p class="muted">${t('Noch keine Messung. „Jetzt messen“ prüft Ping, Download und Upload des díktyo-Rechners gegen speed.cloudflare.com (einige hundert MB Datenverkehr). Automatische Messungen: Integrationen → Speedtest.')}</p></div>`;
-  const pts = sp.points.map(p => [Date.parse(p[0]) / 1000, p[1], p[2]]).filter(p => !isNaN(p[0]));
+  const pts = sp.points.map(p => [Date.parse(p[0]) / 1000, p[1], p[2], p[3], p[4]]).filter(p => !isNaN(p[0]));
   const maxD = sp.line_down || niceMax(Math.max(...pts.map(p => p[1] || 0), l.down_bps || 0));
   const maxU = sp.line_up || niceMax(Math.max(...pts.map(p => p[2] || 0), l.up_bps || 0));
   const q = (v, m) => !sp.line_down ? '' : v >= .8 * m ? '' : v >= .5 * m ? 'warn' : 'bad';
-  const since = pts.length > 1 ? Math.max(3600, pts[pts.length - 1][0] - pts[0][0]) * 1.04 : 86400;
-  const t1 = pts.length ? pts[pts.length - 1][0] + since * .02 : undefined;
+  const fd = fixBps(bpsScale(maxD)), fu = fixBps(bpsScale(maxU));
+  const spark = i => hudSpark(pts.map(p => p[i]).filter(v => v != null).slice(-30));
+  const g = l.detail?.bloat_grade;
+  const tile = (label, val, extra = '', title = '') => `<div class="sq"${title ? ` title="${h(title)}"` : ''}><span class="sq-lab">${label}</span><div class="sq-val">${val}</div>${extra}</div>`;
   return `<div class="panel s4" id="speedpanel">${head}
-    <div class="sp-top">
-      ${hudGauge(l.down_bps, maxD, { label: '↓ ' + t('Download'), cls: q(l.down_bps, maxD), sub: sp.line_down ? `${t('von')} ${fmtMbit(maxD)}` : '' })}
-      ${hudGauge(l.up_bps, maxU, { label: '↑ ' + t('Upload'), cls: 'up ' + q(l.up_bps, maxU), sub: sp.line_up ? `${t('von')} ${fmtMbit(maxU)}` : '' })}
-      <div class="hstats"><div class="hstat"><span>${t('Ping')}</span><b>${l.ping_ms != null ? nf(l.ping_ms, l.ping_ms < 10 ? 1 : 0) : '–'}</b><i>ms</i></div>
-        ${l.jitter_ms != null ? `<div class="hstat"><span>${t('Jitter')}</span><b>${nf(l.jitter_ms, 1)}</b><i>ms</i></div>` : ''}
-        ${l.detail?.bloat_grade ? `<div class="hstat" title="${h(t('Antwortzeit unter Last: Download {d}, Upload {u} (+{i})', { d: fmtMs(l.detail.latency_down), u: fmtMs(l.detail.latency_up), i: fmtMs(l.detail.bloat_ms) }))}"><span>${t('Bufferbloat')}</span><b class="${bloatCls(l.detail.bloat_grade)}">${h(l.detail.bloat_grade)}</b><i>+${nf(l.detail.bloat_ms, 0)} ms</i></div>` : ''}</div>
+    ${hudMeter({ label: '↓ ' + t('Download'), value: l.down_bps, max: maxD, fmt: fd, cls: 'dn ' + q(l.down_bps, maxD), known: !!sp.line_down })}
+    ${hudMeter({ label: '↑ ' + t('Upload'), value: l.up_bps, max: maxU, fmt: fu, cls: 'up ' + q(l.up_bps, maxU), known: !!sp.line_up })}
+    ${pts.length > 1 ? `<div class="sp-hist"><span>${t('Download der letzten {n} Messungen', { n: Math.min(30, pts.length) })}</span>${spark(1)}</div>` : ''}
+    <div class="sq-row">
+      ${tile(t('Ping'), `<b>${l.ping_ms != null ? nf(l.ping_ms, l.ping_ms < 10 ? 1 : 0) : '–'}</b><i>ms</i>`, pts.length > 1 ? spark(3) : '')}
+      ${tile(t('Jitter'), l.jitter_ms != null ? `<b>${nf(l.jitter_ms, 1)}</b><i>ms</i>` : '<b>–</b>', pts.length > 1 ? spark(4) : '')}
+      ${tile(t('Bufferbloat'), g ? `<span class="grade ${bloatCls(g)}">${h(g)}</span><i>+${nf(l.detail.bloat_ms, 0)} ms</i>` : '<b>–</b>', '',
+        g ? t('Antwortzeit unter Last: Download {d}, Upload {u} (+{i})', { d: fmtMs(l.detail.latency_down), u: fmtMs(l.detail.latency_up), i: fmtMs(l.detail.bloat_ms) }) : '')}
     </div>
-    <p class="muted small" style="margin:4px 0 0">${h(fmtDate(l.ts))} · ${h(l.server)}${l.scheduled ? ' · ' + t('geplant') : ''}</p>
-    ${pts.length > 1 ? hudBars([{ name: t('Download'), color: cssv('--c1'), points: pts.map(p => [p[0], p[1]]) }, { name: t('Upload'), color: cssv('--c2'), points: pts.map(p => [p[0], p[2]]) }],
-      since, { height: 120, mirror: true, fmt: v => fmtMbit(v).replace(' Mbit/s', ''), step: since / Math.max(pts.length, 12), t1 }) : ''}
-    <p class="small" style="margin:6px 0 0"><a href="#/p/${pid}/integrationen">${t('Einstellungen und Verlauf')} →</a></p></div>`;
+    <p class="muted small sp-foot">${h(fmtDate(l.ts))} · ${h(l.server)}${l.scheduled ? ' · ' + t('geplant') : ''} · <a href="#/p/${pid}/integrationen">${t('Einstellungen und Verlauf')}&nbsp;→</a></p></div>`;
 }
 
 function rttPanel(rtt) {
@@ -119,12 +151,13 @@ function portsPanel(ports) {
     <p class="muted">${t('Kommt aus Switch-, MikroTik- oder OPNsense-Integrationen.')}</p></div>`;
   const groups = [...new Set(ports.map(p => p.device))];
   const max = Math.max(...ports.map(p => Math.max(p.in_bps || 0, p.out_bps || 0)));
+  const fmt = fixBps(bpsScale(max));
   const one = groups.length === 1;
   const row = p => {
     const peers = p.peers || [];
     const who = peers.length ? peers.slice(0, 2).map(x => devLink(x.id, x.name)).join(', ') + (peers.length > 2 ? ` +${peers.length - 2}` : '') : `<span class="muted">${t('unbekannt')}</span>`;
     const extra = [!/^port\s*\d+$/i.test(p.name) && p.name !== String(p.port_no) ? p.name : '', p.speed ? fmtLink(p.speed) : ''].filter(Boolean).join(' · ');
-    return hudFlow({ label: `<span class="pbadge">${h(String(p.port_no))}</span>${who}`, sub: h(extra), down: p.out_bps, up: p.in_bps, max });
+    return hudFlow({ label: `<span class="pbadge">${h(String(p.port_no))}</span>${who}`, sub: h(extra), down: p.out_bps, up: p.in_bps, max, fmt });
   };
   return `<div class="panel s4"><div class="hud-h"><h3>${t('Aktivste Ports')}${one ? `<em>${devLink(ports[0].device_id, groups[0])}</em>` : ''}</h3><span class="hint">${t('↓ zum Gerät · ↑ vom Gerät')}</span></div>
     ${one ? ports.map(row).join('') : groups.map(g => `<div class="grp">${h(g)}</div>${ports.filter(p => p.device === g).map(row).join('')}`).join('')}</div>`;
@@ -134,15 +167,18 @@ function livePanel(rows) {
   if (!rows?.length) return '';
   const srcs = [...new Set(rows.map(x => x.source))];
   const max = Math.max(...rows.map(x => Math.max(x.down, x.up)));
-  return `<div class="panel s4"><div class="hud-h"><h3>${t('Gerade aktiv')}${srcs.length === 1 ? `<em>${t('über {s}', { s: h(srcs[0]) })}</em>` : ''}</h3></div>
-    ${rows.map(x => hudFlow({ label: devLink(x.device_id, x.name), sub: srcs.length > 1 ? h(x.source) : '', down: x.down, up: x.up, max })).join('')}</div>`;
+  const f = fixBps(bpsScale(max));
+  return `<div class="panel s4"><div class="hud-h"><h3>${t('Gerade aktiv')}${srcs.length === 1 ? `<em>${t('über {s}', { s: h(srcs[0]) })}</em>` : ''}</h3><span class="hint">${f(max)[1]}</span></div>
+    <div class="agrid">${rows.map(x => `<div class="acard"><div class="ac-name"><span class="dot on"></span>${devLink(x.device_id, x.name)}</div>
+      <div class="ac-val"><span class="dn">↓ <b>${f(x.down)[0]}</b></span><span class="up">↑ <b>${f(x.up)[0]}</b></span></div>
+      ${srcs.length > 1 ? `<small>${h(x.source)}</small>` : ''}</div>`).join('')}</div></div>`;
 }
 
 function todayPanel(rows) {
   if (!rows?.length) return '';
   const max = Math.max(...rows.map(x => Math.max(x.rx, x.tx)));
   return `<div class="panel s4"><div class="hud-h"><h3>${t('Top-Verbraucher (24 h)')}<em>ASUS Traffic Analyzer</em></h3></div>
-    ${rows.map(x => hudFlow({ label: devLink(x.device_id, x.name), down: x.rx, up: x.tx, max, fmt: splitBytes })).join('')}</div>`;
+    ${rows.map(x => hudFlow({ label: devLink(x.device_id, x.name), down: x.rx, up: x.tx, max, fmt: fixBytes(max) })).join('')}</div>`;
 }
 
 function infraPanel(infra, pid) {
@@ -269,6 +305,20 @@ async function watchBox(ctx, did, el) {
   if (ak) ak.onclick = async () => { try { await api('POST', `${P}/watch/ack`, { device_id: did }); watchBox(ctx, did, el); } catch (e) { toast(e.message, true); } };
 }
 
+/* Offline-Geräte mit IP und „zuletzt gesehen“ – aus der Statusleiste der Kachel „Geräte online“ */
+function offlineDialog(ctx, r) {
+  const c = r.counts, rows = r.offline;
+  const html = `${rows.length ? `<table class="offl-t"><thead><tr><th>${t('Name')}</th><th>${t('IP-Adresse')}</th><th>${t('zuletzt gesehen')}</th></tr></thead><tbody>
+      ${rows.map(x => `<tr><td><a href="#" data-odev="${x.id}">${h(x.name)}</a><small class="muted"> · ${h(typeName(x.type))}</small></td>
+        <td class="mono">${h(x.ip || '–')}</td><td>${x.last_seen ? h(ago(x.last_seen)) : '–'}</td></tr>`).join('')}</tbody></table>` : ''}
+    ${c.offline > rows.length ? `<p class="muted small">${t('… und {n} weitere', { n: c.offline - rows.length })}</p>` : ''}
+    ${c.unknown ? `<p class="muted small">${t('{n} Geräte ohne Online-Status: Sie werden nicht überwacht oder wurden noch nicht geprüft.', { n: c.unknown })}</p>` : ''}
+    <p class="small"><a href="#/p/${ctx.pid}/geraete">${t('Alle Geräte')} →</a></p>`;
+  dialog(t('{n} offline', { n: c.offline }), html, {
+    ok: '', onOpen: f => $$('[data-odev]', f).forEach(a => a.onclick = ev => { ev.preventDefault(); $('#dlg').close(); deviceDialog(ctx, +a.dataset.odev); }),
+  });
+}
+
 /* ---------- Übersicht ---------- */
 const BUILTIN_NAME = { wan: 'WAN-Traffic', speed: 'Internet-Geschwindigkeit', issues: 'Braucht Aufmerksamkeit', watch: 'Wachliste', ports: 'Aktivste Ports', live: 'Gerade aktiv',
   today: 'Top-Verbraucher (24 h)', rtt: 'Antwortzeiten Infrastruktur', infra: 'Infrastruktur', dns: 'DNS-Filter', recent: 'Letzte Änderungen' };
@@ -326,12 +376,12 @@ async function tabOverview(ctx) {
     $$('[data-dev]', box).forEach(a => a.onclick = ev => { ev.preventDefault(); if (!st.edit) deviceDialog(ctx, +a.dataset.dev); });
     $$('[data-hdev]', box).forEach(a => a.onclick = ev => { ev.preventDefault(); if (!st.edit) deviceDialog(ctx, +a.dataset.hdev); });
     // Diagramme: Elemente vor dem Umhängen merken
-    const elWan = $('[data-ch=wan]', box), elDns = $('[data-ch=dns]', box);
+    const elWan = $('[data-ch=wan]', box), elWanS = $('[data-wanstats]', box), elDns = $('[data-ch=dns]', box);
     const pins = items.filter(it => it.pin && (st.edit || !it.hidden)).map(it => [$(`[data-w="${it.id}"]`, box), it.pin]).filter(x => x[0]);
     const charts = () => {
       const s = since();
       return Promise.allSettled([
-        elWan && drawBars(elWan, ctx.pid, r.wan.keys, [t('Download'), t('Upload')], s, { height: 300, mirror: true }),
+        elWan && drawWan(elWan, elWanS, ctx.pid, r.wan, s),
         elDns && drawBars(elDns, ctx.pid, r.dns.keys, [t('Anfragen/min'), t('blockiert/min')], s, { fmt: v => fmtInt(Math.round(v)), height: 120, colors: [cssv('--c1'), cssv('--c4')] }),
         ...pins.map(([el, p]) => drawPin(el, ctx.pid, p, s)),
       ]);
@@ -340,6 +390,10 @@ async function tabOverview(ctx) {
       try { await api('POST', `${P}/watch/ack`, +b.dataset.wack ? { device_id: +b.dataset.wack } : {}); toast(t('quittiert')); render(); } catch (e) { toast(e.message, true); }
     });
     bindSpeedRun(ctx, box, () => render());
+    $$('[data-devbar]', box).forEach(b => {
+      b.onclick = ev => { ev.preventDefault(); offlineDialog(ctx, r); };
+      b.onkeydown = ev => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); offlineDialog(ctx, r); } };
+    });
     $$('[data-range]', box).forEach(b => b.onclick = () => { tabOverview.since = +b.dataset.range; $$('[data-range]', ctx.el).forEach(x => x.classList.toggle('on', x === b)); charts(); });
     bindEdit(box);
     await charts();

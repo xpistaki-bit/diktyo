@@ -57,3 +57,22 @@ def test_dashboard(monkeypatch):
     assert [[x["name"] for x in p["peers"]] for p in r["ports"]] == [["FRITZ!Box"], ["Fernseher"]]
     assert {p["device"] for p in r["ports"]} == {"Switch"} and r["ports"][0]["device_id"] == d["sw"]
     assert {x["name"] for x in r["infra"]} == {"FRITZ!Box", "Switch"} and next(x for x in r["infra"] if x["name"] == "FRITZ!Box")["fw_update"]
+
+
+def test_dashboard_offline_details(monkeypatch):
+    """Kachel „Geräte online“: Offline-Liste mit IP und „zuletzt gesehen“, Geräte ohne Status als unbekannt; Speedtest mit Jitter."""
+    monkeypatch.setattr(actions, "_own_addresses", lambda: (set(), set()))
+    cl = login()
+    pid, P, d = _setup(cl, "Übersicht Offline")
+    with db() as c:
+        c.execute("UPDATE devices SET online=1 WHERE profile_id=?", (pid,))
+        c.execute("UPDATE devices SET online=0, last_seen='2026-01-02T03:04:05+01:00' WHERE id=?", (d["tv"],))
+        c.execute("UPDATE devices SET online=NULL WHERE id=?", (d["sw"],))
+        c.execute("DELETE FROM ip_addresses WHERE device_id=?", (d["tv"],))
+        c.execute("INSERT INTO ip_addresses(profile_id, device_id, address, kind) VALUES(?,?,?, 'dhcp')", (pid, d["tv"], "192.0.2.77"))
+        c.execute("""INSERT INTO speedtests(profile_id, kind, ts, down_bps, up_bps, ping_ms, jitter_ms, server)
+                     VALUES(?, 'internet', ?, 9e8, 4e7, 12, 1.5, 'test')""", (pid, now()))
+    r = cl.get(f"{P}/dashboard").json()
+    assert r["counts"]["offline"] == 1 and r["counts"]["unknown"] == 1 and r["counts"]["online"] == 1
+    assert r["offline"] == [dict(id=d["tv"], name="Fernseher", type=r["offline"][0]["type"], ip="192.0.2.77", last_seen="2026-01-02T03:04:05+01:00")]
+    assert r["speed"]["points"][-1][1:] == [9e8, 4e7, 12, 1.5]

@@ -205,17 +205,25 @@ claude mcp add --transport http diktyo http://diktyo.local:8000/mcp --header "Au
 
 Beim Öffnen eines Profils erscheint die **Übersicht** im HUD-Stil über die ganze Bildschirmbreite:
 
-- **Kennzahlen oben:** Geräte online (Segmentbalken, rot = offline), Internet mit Download/Upload im Verhältnis zur
-  Leitung, Verfügbarkeit der Infrastruktur (Ring), Firmware-Updates, Posteingang, Änderungen seit gestern. Kacheln, die
-  etwas zu tun bedeuten, sind farbig hinterlegt.
-- **WAN-Traffic** als Balkendiagramm: Download nach oben, Upload nach unten (je eigene Skala), links die aktuellen Werte
-  und die Leitung; Zeitraum 2 h bis 7 Tage.
-- **Internet-Geschwindigkeit:** letzte Messung als zwei Tachos (gelb/rot, wenn deutlich unter der Leitung), Ping und
-  Jitter, darunter der Verlauf der Messungen.
-- **Braucht Aufmerksamkeit:** offline, Updates, Integrationen mit Fehlern, fehlgeschlagene Aktionen, Posteingang.
+- **Kennzahlen oben:** Geräte online als **Statusleiste** (grün online, rot offline, grau ohne Status), Internet mit
+  Download/Upload im Verhältnis zur Leitung, Verfügbarkeit der Infrastruktur (Ring), Firmware-Updates, Posteingang,
+  Änderungen seit gestern. Ein Klick auf die Statusleiste oder „offline“ zeigt die **Offline-Geräte mit IP-Adresse und
+  „zuletzt gesehen“**. Kacheln, die etwas zu tun bedeuten, sind farbig hinterlegt.
+- **Einheiten:** Jedes Feld nutzt **eine Einheit** für alle seine Werte (z. B. alles in Mbit/s – auch die Leitung als
+  „1.000 / 50 Mbit/s“, auch kleine Werte als „0,4 Mbit/s“). Gbit/s erst ab 10 Gbit/s.
+- **WAN-Traffic** als Flächendiagramm mit **einer linearen Achse** (0, 25, 50, 75, 100 Mbit/s – passend zur Spitze im
+  Zeitraum). Links je Richtung der **aktuelle Wert**, darunter **Ø** und **Spitze** im gewählten Zeitraum, dazu die
+  Leitung. Fährt man über das Diagramm, stehen Download und Upload zu diesem Zeitpunkt da. Zeitraum 2 h bis 7 Tage.
+- **Internet-Geschwindigkeit:** Download und Upload der letzten Messung als **Auslastungsbalken** im Verhältnis zur
+  Leitung (z. B. „825 / 1.000 Mbit/s · 83 %“, gelb/rot, wenn deutlich darunter), darunter der Download der letzten
+  Messungen als Verlaufslinie, Ping und Jitter mit Verlaufslinie und Bufferbloat als Note (A–F) mit Zuschlag in ms.
+- **Braucht Aufmerksamkeit:** oben **Chips mit Zählern** (offline, neue Geräte, Firmware, Auffälligkeiten,
+  Sicherheit, Fehler, Portfreigaben – ein Klick führt hin), darunter die ersten sechs Punkte, der Rest unter
+  „weitere anzeigen“.
 - **Aktivste Ports:** Switch einmal oben genannt, je Port das **Gerät dahinter** (aus den Verbindungen der Topologie)
-  mit Balken und Werten ↓ zum Gerät / ↑ vom Gerät.
-- **Gerade aktiv:** Geräte mit Live-Raten aus den Integrationen; die Quelle steht einmal im Titel.
+  mit Balken und Werten ↓ zum Gerät / ↑ vom Gerät – alle Ports in derselben Einheit und auf derselben Skala.
+- **Gerade aktiv:** Geräte mit Live-Raten aus den Integrationen als **Raster mit zwei Spalten** und Statuspunkt; die
+  Quelle steht einmal im Titel, die Einheit rechts oben.
 - **Antwortzeiten Infrastruktur:** je Gerät Mittelwert und Höchstwert der letzten 24 Stunden mit Verlaufslinie
   (gelb ab 15 ms, rot ab 50 ms oder offline).
 - **Infrastruktur:** Karten mit Typ, Name, Verfügbarkeit (Ring, 24 h), 7-Tage-Wert und Antwortzeit; ein Klick öffnet

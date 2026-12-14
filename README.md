@@ -184,11 +184,13 @@ without a connection are listed separately.
 
 ## Overview
 
-Each profile opens with an **overview** in HUD style that uses the full screen width: large key figures (devices
-online as a segment bar, internet with download/upload against the line rate, infrastructure availability as a ring,
-firmware updates, inbox, changes since yesterday); WAN traffic as a bar chart (download up, upload down); the last
-speed test as two gauges with ping and jitter plus its history; a "needs attention" list; the busiest switch ports with
-the **device behind each port**; devices moving data right now; response times per infrastructure device (24-hour
+Each profile opens with an **overview** that uses the full screen width: large key figures (devices online as a
+stacked status bar – click it for the offline devices with IP and last seen –, internet with download/upload against
+the line rate, infrastructure availability as a ring, firmware updates, inbox, changes since yesterday); WAN traffic as
+an area chart with one linear axis plus current, average and peak per direction; the last speed test as utilisation
+bars against the line rate, ping and jitter with sparklines and a bufferbloat grade; "needs attention" with counter
+chips; the busiest switch ports with the **device behind each port**; devices moving data right now as a two-column
+grid. Each panel uses a single unit for all its values (no kbit/s next to Mbit/s); response times per infrastructure device (24-hour
 average, maximum and sparkline); infrastructure cards with availability ring; Pi-hole/AdGuard and recent changes. Chart
 labels are HTML, so they stay readable at every width. It refreshes every 30 seconds without flicker.
 
