@@ -384,6 +384,14 @@ The tab **Integrations** connects devices that díktyo queries directly (read-on
 - **Netgear router / Orbi** (SOAP interface of the Netgear app): model, firmware with update hint, attached devices
   with Wi-Fi band, signal, SSID and access point, Orbi satellites as mesh nodes with backhaul. Admin user and password;
   port 5000, 80 or 443 is found automatically. Read-only. Managed Netgear switches use SNMP.
+- **Telekom Speedport** (Smart 3, Smart 4, Smart 4 Plus): model, firmware, DSL line rate, online status and the
+  attached devices (LAN/Wi-Fi with band and signal) – without any password. With the device password díktyo also reads
+  the WAN addresses; after a rejected login it pauses for 30 minutes so the Speedport does not lock further.
+- **Vodafone Station** (Sercomm and Technicolor firmware, detected automatically): model, firmware, serial number,
+  internet status and attached devices (LAN, Wi-Fi, guest Wi-Fi). The station allows only one session: if someone is
+  signed in, díktyo skips the query instead of signing them out, and it signs out after every query.
+- **TP-Link Deco / Archer**: Deco mesh nodes with backhaul, attached devices with band, guest network and the Deco they
+  use, WAN address and firmware; Archer routers with encrypted web login (most AX and newer AC models). Read-only.
 - **ASUS router with AiMesh** (for example ExpertWiFi EBM68): clients with name, IP, MAC, Wi-Fi band and the mesh
   node they are connected to, plus the mesh nodes with their backhaul (mesh or LAN). Sign in with the router's admin
   account (web interface, usually HTTPS port 8443). ASUS allows only one admin session at a time; díktyo keeps its

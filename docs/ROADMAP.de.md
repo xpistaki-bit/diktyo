@@ -1,6 +1,6 @@
 # díktyo – Plan, Erweiterungen und Verbesserungen
 
-Stand: Version 0.81.0 (Dezember 2026). Ideen aus NetworkOptimizer, NetAlertX, homelable, reconYa, netronome,
+Stand: Version 0.82.0 (Dezember 2026). Ideen aus NetworkOptimizer, NetAlertX, homelable, reconYa, netronome,
 ZeroTier und ntop sind in Abschnitt 4 eingeordnet (nur Ideen, kein übernommener Code). Die ausführliche Bedienung steht in [ANLEITUNG.de.md](ANLEITUNG.de.md),
 der technische Aufbau in [architecture.md](architecture.md).
 
@@ -111,6 +111,7 @@ der technische Aufbau in [architecture.md](architecture.md).
 | IPAM ohne Planung, ASUS-Leerantworten, Kopfzeile | IPAM zeigt nur den produktiven Stand (geplante VLANs und leere Plan-Subnetze erst nach „Plan abschließen“, Verwerfen löscht leere Plan-Subnetze mit); ASUS: leere Antwort einer verdrängten Sitzung führt zu neuer Anmeldung bzw. sichtbarem Fehler statt „0 Clients“ (WLAN-Geräte blieben sonst offline), Firmware „__“ behoben; Profilname und -bild über den Reitern entfernt | 0.80.0 |
 | TLS mindestens 1.2 | WebSocket-Client (Matter, TrueNAS) und E-Mail-Versand (SMTP) lehnen TLS 1.0/1.1 ab (CodeQL py/insecure-protocol) | 0.80.1 |
 | Cisco, generischer Switch, Rack halb, Verkabelungs-Schaubild | SNMP-Profil Cisco (MAC-Tabelle je VLAN, VTP-VLANs/Trunks, CDP, Temperatur/CPU, SNMPv3-Kontext), Einstiege „+ Cisco Switch“ und „+ Generischer Switch“; Rack-Einbauten in halber Breite; Verkabelung mit Switch oben, eingesteckten Kabeln, Ebenen ein-/ausblendbar, Auswahl mit Fluss-Animation; Patchfeld-Ports in einer oder zwei Reihen; Dosen gleich groß | 0.81.0 |
+| Telekom Speedport, Vodafone Station, TP-Link Deco/Archer | Drei neue Router-Integrationen (nur lesend): Speedport Smart 3/4 (Status und Geräteliste ohne Passwort, AES-CCM; mit Gerätepasswort WAN-Adressen, Pause nach Sperre), Vodafone Station mit Sercomm- oder Technicolor-Firmware (automatische Erkennung, wirft keine laufende Sitzung hinaus, meldet sich nach jeder Abfrage ab), TP-Link Deco (Mesh-Knoten) und Archer (verschlüsselte LuCI-Anmeldung). Clients, Mesh-Knoten, Firmware und WAN laufen über dieselbe Übernahme wie ASUS/Netgear; WAN-Kachel, Netzqualität und Portfreigaben-Liste kennen die neuen Router. Hersteller des Routers wird gesetzt, auch wenn das Modell nicht im Katalog steht. |
 | MikroTik und Sprache | MikroTik über die RouterOS-API (Port 8728/8729, RouterOS 6 und 7) als Standard, REST weiter wählbar, kein SSH-Backup mehr (RouterOS hat eigene Backups); alle Server-Meldungen, Aktionen, Diagnosen und gespeicherten Fehler auf Englisch, wenn Englisch gewählt ist (auch in Benachrichtigungen), Test gegen fehlende Übersetzungen; automatisch erzeugte Gerätenamen auf Englisch | 0.33.1 |
 | Netzplan-Export | Topologie als SVG, PNG (doppelte Auflösung), draw.io (Geräte mit IP/MAC/Typ/Modell/Standort als Eigenschaften) und Poster-PDF A4–A0 mit Schriftfeld, wahlweise auf A4 gekachelt mit Überlappung und Blattnummern; Gruppen aufklappbar; in Topologie und Ausgabe | 0.33 |
 

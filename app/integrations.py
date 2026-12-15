@@ -243,13 +243,19 @@ def _slim(driver, res):
     return out
 
 
+CONSUMER_ROUTERS = ("netgear", "speedport", "vodafone", "tplink")  # Router mit Client-Liste über die Weboberfläche (gemeinsame Karte und Übernahme)
+VENDORS = {"asuswrt": "ASUS", "netgear": "NETGEAR", "speedport": "Telekom", "vodafone": "Vodafone", "tplink": "TP-Link"}
+NODE_NAMES = {"asuswrt": "AiMesh-Knoten", "netgear": "Orbi-Satellit", "tplink": "Deco"}
+
+
 def _slim_view(driver, res):
-    if driver == "netgear":
+    if driver in CONSUMER_ROUTERS:
         cl = res.get("clients", [])
         return dict(info=res.get("info"), nodes=[{k: n[k] for k in ("name", "model", "ip", "online", "wired_backhaul", "firmware")} for n in res.get("nodes", [])],
                     clients=len(cl), online=sum(1 for x in cl if x["online"]), wlan=sum(1 for x in cl if x["online"] and x["medium"] == "wlan"),
                     bands={b: sum(1 for x in cl if x.get("band") == b) for b in ("2.4 GHz", "5 GHz", "6 GHz") if any(x.get("band") == b for x in cl)},
-                    blocked=sum(1 for x in cl if x.get("blocked")))
+                    blocked=sum(1 for x in cl if x.get("blocked")), guests=sum(1 for x in cl if x["online"] and x.get("guest")),
+                    wan=res.get("wan"), login_note=res.get("login_note", ""))
     if driver == "asuswrt":
         return dict(info=res.get("info"), traffic=res.get("traffic"), wan=res.get("wan"), analyzer=res.get("analyzer"),
                     nodes=[{k: n[k] for k in ("name", "model", "ip", "online", "wired_backhaul")} for n in res.get("nodes", [])],
@@ -327,7 +333,7 @@ def _own_device(c, row, name, model_text="", mac="", typ="other", vendor=""):
         if m:
             ports = json.loads(c.execute("SELECT data FROM device_models WHERE id=?", (m["id"],)).fetchone()["data"]).get("ports", [])
         did = inventory.save_device(c, pid, dict(
-            name=name, type=m["type"] if m else typ, model_id=m["id"] if m else None, manufacturer=m["manufacturer"] if m else "",
+            name=name, type=m["type"] if m else typ, model_id=m["id"] if m else None, manufacturer=m["manufacturer"] if m else vendor,
             model=m["model"] if m else model_text, mac=mac, status="discovered", ports=ports,
             ips=[dict(address=row["host"], kind="static", source=row["driver"])]))
     c.execute("UPDATE integrations SET device_id=? WHERE id=?", (did, row["id"]))
@@ -654,12 +660,13 @@ def _new_device(c, pid, name, typ, mac="", ips=(), source="auto", model_text="",
 
 
 def apply_asus(c, row, res):
-    """ASUS (AiMesh) und Netgear/Orbi: Hauptrouter, Mesh-Knoten bzw. Satelliten mit Uplink, Clients am Zugangspunkt."""
+    """ASUS (AiMesh), Netgear/Orbi, Speedport, Vodafone Station, TP-Link Deco/Archer: Hauptrouter, Mesh-Knoten bzw.
+    Satelliten mit Uplink, Clients am Zugangspunkt."""
     pid, info = row["profile_id"], res.get("info") or {}
-    src = row["driver"] if row["driver"] in ("asuswrt", "netgear") else "asuswrt"
-    vendor = "NETGEAR" if src == "netgear" else "ASUS"
+    src = row["driver"] if row["driver"] in VENDORS else "asuswrt"
+    vendor = info.get("vendor") or VENDORS[src]
     oui.ensure(lambda *a: None)
-    main = _own_device(c, row, info.get("model") or f"{vendor.title() if src == 'netgear' else vendor}-Router", info.get("model", ""), info.get("mac", ""),
+    main = _own_device(c, row, info.get("model") or f"{vendor}-Router", info.get("model", ""), info.get("mac", ""),
                        "mesh" if src == "asuswrt" or res.get("nodes") else "router", vendor)
     ap_owner, links, new_nodes = {}, 0, 0
     for mac in [info.get("mac", "")]:
@@ -672,7 +679,7 @@ def apply_asus(c, row, res):
         else:
             did = _find_device(c, pid, n["mac"], n["ip"])
             if not did:
-                did = _new_device(c, pid, n["name"] or n["model"] or ("Orbi-Satellit" if src == "netgear" else "AiMesh-Knoten"), "mesh", n["mac"],
+                did = _new_device(c, pid, n["name"] or n["model"] or NODE_NAMES.get(src, "Mesh-Knoten"), "mesh", n["mac"],
                                   [n["ip"]] if n["ip"] else [], src, n["model"], vendor)
                 new_nodes += 1
             runner._set_online(c, did, 1 if n["online"] else 0, now(), src)
@@ -1411,6 +1418,6 @@ def apply_devolo(c, row, res):
                 clients=sum(len(a.get("clients", [])) for a in adapters))
 
 
-APPLY = {"fritzbox": apply_fritz, "snmp": apply_snmp, "asuswrt": apply_asus, "netgear": apply_asus, "proxmox": apply_proxmox, "homeassistant": apply_ha,
+APPLY = {"fritzbox": apply_fritz, "snmp": apply_snmp, "asuswrt": apply_asus, "netgear": apply_asus, "speedport": apply_asus, "vodafone": apply_asus, "tplink": apply_asus, "proxmox": apply_proxmox, "homeassistant": apply_ha,
          "omada": apply_controller, "unifi": apply_controller, "mikrotik": apply_mikrotik, "opnsense": apply_mikrotik, "openwrt": apply_mikrotik, "pfsense": apply_mikrotik, "docker": apply_docker,
          "shelly": apply_shelly, "dnsfilter": apply_dnsfilter, "devolo": apply_devolo, "dhcpleases": apply_leases, "nas": apply_nas, "radio": apply_radio, "overlay": apply_overlay, "ntopng": apply_ntopng}

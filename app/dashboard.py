@@ -5,7 +5,7 @@ import json
 from . import changes, health, watch
 from .actions import INFRA
 
-WAN_DRIVERS = ("fritzbox", "unifi", "mikrotik", "opnsense", "asuswrt", "openwrt", "pfsense")
+WAN_DRIVERS = ("fritzbox", "unifi", "mikrotik", "opnsense", "asuswrt", "openwrt", "pfsense", "speedport", "vodafone", "tplink")
 PORT_DRIVERS = ("snmp", "mikrotik", "opnsense", "pfsense")
 
 

@@ -2,7 +2,7 @@
 
 díktyo dokumentiert dein Heimnetz: Geräte mit IP, MAC, Standort und Notizen, IP-Adressverwaltung mit Subnetzen und VLANs,
 eine grafische Topologie, Netzscan mit Geräteerkennung, Online-Überwachung und Integrationen für FRITZ!Box, Switches
-(SNMP, z. B. Zyxel und Netgear), devolo Powerline, ASUS-Router mit AiMesh, MikroTik, OpenWrt, TP-Link Omada, Ubiquiti UniFi, Proxmox VE und Home Assistant. Diese Anleitung führt durch Installation und Einrichtung.
+(SNMP, z. B. Zyxel und Netgear), devolo Powerline, ASUS-Router mit AiMesh, Telekom Speedport, Vodafone Station, TP-Link Deco/Archer, MikroTik, OpenWrt, TP-Link Omada, Ubiquiti UniFi, Proxmox VE und Home Assistant. Diese Anleitung führt durch Installation und Einrichtung.
 
 > **Neu hier?** Die bebilderte Kurzfassung [Erste Schritte](ERSTE-SCHRITTE.de.md) zeigt in 15 Minuten, wo du klickst:
 > installieren, scannen, Router verbinden, fertig.
@@ -540,6 +540,28 @@ Port leer lassen – díktyo probiert 5000, 80 und 443 (HTTPS, neuere Nighthawk-
 die Plus-Switches (GS1xxE/GS3xxEP) haben weder SNMP noch eine Schnittstelle und bleiben von Hand dokumentiert.
 Ältere Router ohne erweiterte Geräteliste liefern nur Name, IP, MAC und LAN/WLAN.
 
+### Telekom Speedport, Vodafone Station und TP-Link
+
+Drei weitere Router werden wie Netgear übernommen: Router als Gerät, verbundene Geräte in den Posteingang bzw. an den
+Router (LAN/WLAN mit Band), bei Mesh-Systemen die Knoten mit ihren Clients. Die Karte zeigt zusätzlich den
+Internet-Status, die Leitung und – wenn vorhanden – die WAN-Adresse; die WAN-Kachel der Übersicht nutzt diese Werte.
+Alle drei Integrationen lesen nur.
+
+- **+ Telekom Speedport** (Smart 3, Smart 4, Smart 4 Plus): Adresse `speedport.ip` oder `192.168.2.1`. Ohne Passwort
+  liest díktyo Modell, Firmware, DSL-Leitung, Online-Status und alle verbundenen Geräte. Das optionale
+  **Gerätepasswort** (Rückseite) bringt die WAN-Adressen dazu. Lehnt der Speedport das Passwort ab oder sperrt er die
+  Anmeldung, versucht díktyo es erst nach 30 Minuten wieder und zeigt den Grund auf der Karte. Speedport Pro / Pro Plus
+  haben eine andere Oberfläche und werden noch nicht unterstützt.
+- **+ Vodafone Station**: Adresse (meist `192.168.0.1`), Benutzer und Passwort der Weboberfläche. díktyo erkennt die
+  Firmware (**Sercomm** oder **Technicolor**) selbst. Die Station erlaubt nur **eine** Anmeldung: Ist jemand in der
+  Weboberfläche oder App angemeldet, überspringt díktyo die Abfrage mit einem Hinweis und wirft niemanden hinaus; nach
+  jeder Abfrage meldet sich díktyo ab. Intervall nicht unter 5 Minuten wählen.
+- **+ TP-Link Deco / Archer**: *Gerät* „Deco“ mit der Adresse des Haupt-Deco (meist `192.168.68.1`) und dem Passwort
+  der Deco-App bzw. dem lokalen Admin-Passwort; die Deco-Einheiten erscheinen als Mesh-Knoten, Clients hängen am Deco,
+  mit dem sie verbunden sind. *Gerät* „Archer“ mit Benutzer `admin` und Passwort der Weboberfläche; unterstützt sind
+  Archer mit verschlüsselter Anmeldung (die meisten AX- und neueren AC-Modelle). Nach mehreren falschen Passwörtern
+  sperrt TP-Link die Anmeldung einige Minuten.
+
 ### WLAN-Kanäle und Nachbarnetze (FRITZ!Box, ASUS)
 
 Im Reiter *Integrationen* erscheint unter den Karten die Tafel **WLAN-Kanäle**, sobald eine FRITZ!Box- oder
@@ -942,7 +964,7 @@ erlaubt – die `docker-compose.yml` dafür steht im Einrichtungsdialog (lesen: 
 erreichbar lassen. Container erscheinen als virtuelle Geräte am Docker-Host (Image als Modell, laufend = online);
 Starten, Stoppen und Neustarten über *Aktionen*. díktyo stoppt weder sich selbst noch den Socket-Proxy.
 
-**Hinweis:** OPNsense, OpenWrt, Docker, devolo und die Netgear-Zusatzwerte sind nach der Dokumentation gebaut und gegen
+**Hinweis:** OPNsense, OpenWrt, Docker, devolo, Speedport, Vodafone Station, TP-Link und die Netgear-Zusatzwerte sind nach der Dokumentation gebaut und gegen
 nachgebildete Geräte getestet, noch nicht an echter Hardware.
 
 ### Portfreigaben und UPnP

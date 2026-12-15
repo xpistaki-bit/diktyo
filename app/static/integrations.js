@@ -5,6 +5,9 @@ const DRIVER_HELP = {
   snmp: 'díktyo liest nur: Port-Status, Traffic, gelernte MAC-Adressen und LLDP-Nachbarn.',
 };
 Object.assign(DRIVER_HELP, {
+  speedport: 'díktyo liest Modell, Firmware, DSL-Leitung, Online-Status und die verbundenen Geräte (LAN/WLAN, Band, Signal) – dafür braucht der Speedport kein Passwort. Mit Gerätepasswort kommen die WAN-Adressen dazu. Nur lesend.',
+  vodafone: 'díktyo liest Modell, Firmware, Seriennummer, Internet-Status und die verbundenen Geräte (LAN, WLAN, Gast-WLAN). Nur lesend; nach der Abfrage meldet sich díktyo wieder ab.',
+  tplink: 'díktyo liest Modell, Firmware, Mesh-Knoten (Deco), WAN-Adresse und die verbundenen Geräte mit LAN/WLAN, Band und Gastnetz. Nur lesend; nach der Abfrage meldet sich díktyo wieder ab.',
   netgear: 'díktyo liest über die SOAP-Schnittstelle der Netgear-App Modell, Firmware mit Update-Hinweis, die verbundenen Geräte mit WLAN-Band, Signal und Zugangspunkt sowie bei Orbi die Satelliten. Nur lesend.',
   asuswrt: 'díktyo liest Clients mit Mesh-Knoten und WLAN-Band, die AiMesh-Knoten und die Gastnetze; schalten (Gastnetz, Neustart) nur über „Aktionen“ mit Bestätigung.',
   proxmox: 'Liest Knoten, VMs und LXCs mit MAC, Bridge, VLAN-Tag und IP (über den QEMU Guest Agent bzw. die LXC-Schnittstellen) und hängt sie virtuell an ihren Host.',
@@ -37,6 +40,22 @@ const DRIVER_STEPS = {
     'Unter <b>Service Access</b> muss SNMP erlaubt sein. Sind <b>Trusted Hosts</b> gesetzt, die Absenderadresse von díktyo erlauben – steht díktyo hinter einem Router, ist das dessen <b>WAN-Adresse</b>.',
     'Einstellungen am Switch mit <b>Save</b> dauerhaft speichern, dann hier Adresse, Version und Zugangsdaten eintragen.',
     'Für Konfigurations-Backups SSH einrichten (díktyo liest „show running-config“): mit <b>Benutzer und Passwort</b> oder ohne Passwort mit <b>Schlüssel</b> – „Schlüssel von díktyo“ zeigt einen öffentlichen Schlüssel, den du am Switch hinterlegst (Zyxel: <b>Maintenance → SSH Authorized Keys</b> → Import, dann Save).',
+  ],
+  speedport: [
+    'Adresse eintragen: <b>speedport.ip</b> oder <b>192.168.2.1</b>. Unterstützt sind Speedport <b>Smart 3, Smart 4 und Smart 4 Plus</b> (und ältere Modelle mit gleicher Weboberfläche).',
+    'Ohne Passwort liest díktyo bereits Modell, Firmware, DSL-Leitung und alle verbundenen Geräte.',
+    'Optional das <b>Gerätepasswort</b> (Rückseite des Speedport) für die WAN-Adressen. Nach mehreren Fehlversuchen sperrt der Speedport die Anmeldung – díktyo pausiert dann 30 Minuten.',
+    'Speedport Pro / Pro Plus haben eine andere Weboberfläche und werden noch nicht unterstützt.',
+  ],
+  vodafone: [
+    'Adresse der Station eintragen, meist <b>192.168.0.1</b>. díktyo erkennt die Firmware (<b>Sercomm</b> oder <b>Technicolor</b>) selbst.',
+    'Benutzer <b>admin</b> (Technicolor) bzw. den Benutzer der Weboberfläche und das <b>Passwort der Weboberfläche</b> eintragen.',
+    'Die Station erlaubt nur <b>eine Anmeldung</b>: Ist jemand in der Weboberfläche angemeldet, überspringt díktyo die Abfrage und wirft niemanden hinaus. Abfrageintervall nicht unter 5 Minuten wählen.',
+  ],
+  tplink: [
+    '<b>Deco</b>: Adresse des Haupt-Deco (meist <b>192.168.68.1</b>) und das <b>Passwort der Deco-App</b> (bei lokalem Konto das Admin-Passwort). Der Benutzer ist immer „admin“.',
+    '<b>Archer</b>: Adresse des Routers (meist <b>192.168.0.1</b> bzw. tplinkwifi.net), Benutzer <b>admin</b> und das Passwort der Weboberfläche. Unterstützt sind Archer mit verschlüsselter Anmeldung (die meisten AX- und neueren AC-Modelle).',
+    'TP-Link erlaubt nur eine Anmeldung zur Zeit; díktyo meldet sich nach jeder Abfrage ab.',
   ],
   snmp_cisco: [
     '<b>Catalyst (IOS/IOS-XE)</b>: im Konfigurationsmodus <pre>snmp-server community diktyo RO\nend\nwrite memory</pre> Für <b>SNMPv3</b>: <pre>snmp-server group DIKTYO v3 priv\nsnmp-server group DIKTYO v3 priv context vlan- match prefix\nsnmp-server user diktyo DIKTYO v3 auth sha … priv aes 128 …</pre> (die Zeile mit <b>context vlan-</b> erlaubt die MAC-Tabelle je VLAN)',
@@ -243,7 +262,7 @@ function rangeButtons(cur) {
 }
 
 /* Integrationen mit Diagrammen oder Port-/Gerätelisten bekommen im Raster doppelte Breite */
-const BIG_CARDS = ['fritzbox', 'snmp', 'devolo', 'asuswrt', 'netgear', 'proxmox', 'omada', 'unifi', 'mikrotik', 'opnsense', 'openwrt', 'pfsense'];
+const BIG_CARDS = ['fritzbox', 'snmp', 'devolo', 'asuswrt', 'netgear', 'speedport', 'vodafone', 'tplink', 'proxmox', 'omada', 'unifi', 'mikrotik', 'opnsense', 'openwrt', 'pfsense'];
 
 /* Kacheln ohne Lücken: jede Kachel belegt so viele 4-px-Zeilen, wie sie hoch ist; neu berechnet, sobald sich ihre Höhe ändert
    (Diagramme, aufgeklappte Kanaltabellen …). Die Reihenfolge bleibt zeilenweise von links nach rechts. */
@@ -280,7 +299,7 @@ async function tabIntegrations(ctx) {
       <div class="panel"><h3>${t('Integrationen')}</h3>
         <p class="muted small" style="margin-top:0">${t('Geräte, die díktyo direkt abfragt. Die FRITZ!Box liefert alle angeschlossenen Geräte mit MAC-Adresse (auch aus Netzen hinter einem Router) und den WAN-Traffic; ein Switch per SNMP liefert Port-Status, Traffic und welches Gerät an welchem Port hängt.')}</p>
         ${ctx.canEdit ? `<div class="row"><button class="pri" data-add="fritzbox">${t('+ FRITZ!Box')}</button><button class="pri" data-add="snmp">${t('+ Switch (SNMP)')}</button><button class="pri" data-add="snmp" data-variant="cisco">${t('+ Cisco Switch')}</button><button class="pri" data-add="snmp" data-variant="generic">${t('+ Generischer Switch')}</button>
-          <button class="pri" data-add="asuswrt">${t('+ ASUS (AiMesh)')}</button><button class="pri" data-add="netgear">${t('+ Netgear / Orbi')}</button><button class="pri" data-add="proxmox">${t('+ Proxmox')}</button><button class="pri" data-add="homeassistant">${t('+ Home Assistant')}</button>
+          <button class="pri" data-add="asuswrt">${t('+ ASUS (AiMesh)')}</button><button class="pri" data-add="netgear">${t('+ Netgear / Orbi')}</button><button class="pri" data-add="speedport">${t('+ Telekom Speedport')}</button><button class="pri" data-add="vodafone">${t('+ Vodafone Station')}</button><button class="pri" data-add="tplink">${t('+ TP-Link Deco / Archer')}</button><button class="pri" data-add="proxmox">${t('+ Proxmox')}</button><button class="pri" data-add="homeassistant">${t('+ Home Assistant')}</button>
           <button class="pri" data-add="omada">${t('+ Omada')}</button><button class="pri" data-add="unifi">${t('+ UniFi')}</button>
           <button class="pri" data-add="mikrotik">${t('+ MikroTik')}</button><button class="pri" data-add="opnsense">${t('+ OPNsense')}</button><button class="pri" data-add="pfsense">${t('+ pfSense')}</button><button class="pri" data-add="openwrt">${t('+ OpenWrt')}</button>
           <button class="pri" data-add="docker">${t('+ Docker')}</button><button class="pri" data-add="shelly">${t('+ Shelly / Tasmota')}</button><button class="pri" data-add="dnsfilter">${t('+ Pi-hole / AdGuard')}</button><button class="pri" data-add="devolo">${t('+ devolo Powerline')}</button></div>` : ''}</div>
@@ -299,7 +318,7 @@ async function tabIntegrations(ctx) {
         ${i.can_backup ? `<p class="small cfgline"><b>${t('Konfiguration')}:</b> ${i.cfg_ok ? t('zuletzt gesichert {d}', { d: h(ago(i.cfg_ok)) }) : t('noch nicht gesichert')}
           ${i.cfg_result?.status === 'error' ? ` · <span class="${i.cfg_result.second_factor ? 'warnc' : 'errtxt'}">${h(t(i.cfg_result.message))}</span>` : i.cfg_result?.status === 'unchanged' ? ` · <span class="muted">${t('unverändert')}</span>` : ''}
           ${ctx.canEdit ? `<button class="sm" data-cfg>${t('Konfiguration sichern')}</button>` : ''}</p>` : ''}
-        ${i.driver === 'fritzbox' ? fritzCard(i) : i.driver === 'snmp' ? snmpCard(i) : i.driver === 'asuswrt' ? asusCard(i) : i.driver === 'netgear' ? netgearCard(i) : i.driver === 'proxmox' ? pveCard(i) : ['omada', 'unifi'].includes(i.driver) ? ctrlCard(i) : ['mikrotik', 'opnsense', 'openwrt', 'pfsense'].includes(i.driver) ? mtCard(i) : i.driver === 'docker' ? dockerCard(i) : i.driver === 'shelly' ? shellyCard(i) : i.driver === 'dnsfilter' ? dnsCard(i) : i.driver === 'devolo' ? devoloCard(i) : i.driver === 'dhcpleases' ? leaseCard(i) : i.driver === 'nas' ? nasCard(i) : i.driver === 'radio' ? radioCard(i) : i.driver === 'overlay' ? vpnCard(i) : i.driver === 'ntopng' ? ntopCard(i) : haCard(i)}
+        ${i.driver === 'fritzbox' ? fritzCard(i) : i.driver === 'snmp' ? snmpCard(i) : i.driver === 'asuswrt' ? asusCard(i) : ['netgear', 'speedport', 'vodafone', 'tplink'].includes(i.driver) ? netgearCard(i) : i.driver === 'proxmox' ? pveCard(i) : ['omada', 'unifi'].includes(i.driver) ? ctrlCard(i) : ['mikrotik', 'opnsense', 'openwrt', 'pfsense'].includes(i.driver) ? mtCard(i) : i.driver === 'docker' ? dockerCard(i) : i.driver === 'shelly' ? shellyCard(i) : i.driver === 'dnsfilter' ? dnsCard(i) : i.driver === 'devolo' ? devoloCard(i) : i.driver === 'dhcpleases' ? leaseCard(i) : i.driver === 'nas' ? nasCard(i) : i.driver === 'radio' ? radioCard(i) : i.driver === 'overlay' ? vpnCard(i) : i.driver === 'ntopng' ? ntopCard(i) : haCard(i)}
       </div>`).join('') || `<div class="panel empty-box">${t('Noch keine Integration. Füge deine FRITZ!Box hinzu – das geht auch ohne Passwort.')}</div>`}</div>
     <h2>${t('Letzte Ereignisse')}</h2><div id="events"></div>`;
   api('GET', `${P}/events?limit=15`).then(({ events }) => {
@@ -490,7 +509,11 @@ function netgearCard(i) {
       ${info.mode ? `<span>${t('Betriebsart')}: <b>${h(info.mode)}</b></span>` : ''}
       ${r.clients != null ? `<span>${t('Clients')}: <b>${r.online} ${t('online')}</b> (${t('{n} per WLAN', { n: r.wlan })})</span>` : ''}
       ${Object.entries(r.bands || {}).map(([b, n]) => `<span class="muted small">${h(b)}: <b>${n}</b></span>`).join('')}
-      ${r.blocked ? `<span class="muted small">${t('gesperrt')}: <b>${r.blocked}</b></span>` : ''}</div>
+      ${r.blocked ? `<span class="muted small">${t('gesperrt')}: <b>${r.blocked}</b></span>` : ''}${r.guests ? `<span class="muted small">${t('Gastnetz')}: <b>${r.guests}</b></span>` : ''}
+      ${info.variant ? `<span class="muted small">${t('Firmware-Variante')}: <b>${h(info.variant)}</b></span>` : ''}</div>
+    ${r.wan && (r.wan.connected != null || r.wan.max_down || r.wan.ip) ? `<div class="kv">${r.wan.connected != null ? `<span><span class="dot ${r.wan.connected ? 'on' : 'off'}"></span> ${t('Internet')}: <b>${r.wan.connected ? t('verbunden') : t('getrennt')}</b></span>` : ''}
+      ${r.wan.max_down ? `<span>${t('Leitung')}: <b class="mono">${fmtBps(r.wan.max_down)} / ${fmtBps(r.wan.max_up || 0)}</b></span>` : ''}${r.wan.ip ? `<span>${t('WAN-Adresse')}: <b class="mono">${h(r.wan.ip)}</b></span>` : ''}</div>` : ''}
+    ${r.login_note ? `<p class="small" style="color:var(--warn)">${h(t(r.login_note))}</p>` : ''}
     ${r.nodes?.length ? `<div class="kv">${r.nodes.map(n => `<span><span class="dot ${n.online ? 'on' : 'off'}"></span> <b>${h(n.name)}</b> <span class="mono small">${h(n.ip)}</span>
       <small class="muted">${n.wired_backhaul ? t('LAN-Backhaul') : t('Funk-Backhaul')}${n.firmware ? ` · ${h(n.firmware)}` : ''}</small></span>`).join('')}</div>` : ''}
     ${s.links != null ? `<p class="muted small">${t('Letzte Abfrage: {n} neu im Posteingang, {l} Verbindungen gesetzt.', { n: s.new, l: s.links })}</p>` : ''}`;
@@ -1009,9 +1032,9 @@ async function integrationDialog(ctx, i, drv) {
   const steps = DRIVER_STEPS[drv.variant ? `snmp_${drv.variant}` : drv.key];
   const fields = drv.fields.map(f => `<div ${show(f)} ${f.wide ? 'style="grid-column:1/-1"' : ''}><label>${t(f.label)}</label>${f.type === 'select'
     ? `<select name="${f.key}">${f.options.map(([k, n]) => `<option value="${h(k)}" ${k === val(f) ? 'selected' : ''}>${h(t(n))}</option>`).join('')}</select>`
-    : f.type === 'textarea' ? `<textarea name="${f.key}" rows="5" class="mono small" autocomplete="off" spellcheck="false" ${f.placeholder ? `placeholder="${h(f.placeholder)}"` : ''}>${h(val(f))}</textarea>`
+    : f.type === 'textarea' ? `<textarea name="${f.key}" rows="5" class="mono small" autocomplete="off" spellcheck="false" ${f.placeholder ? `placeholder="${h(t(f.placeholder))}"` : ''}>${h(val(f))}</textarea>`
     : f.type === 'sshpub' ? `<div class="sshpub" data-sshpub><p class="muted small">${t('wird erzeugt …')}</p></div>`
-    : `<input name="${f.key}" type="${f.type === 'password' ? 'password' : f.type === 'number' ? 'number' : 'text'}" ${f.type === 'password' ? 'data-bwignore data-1p-ignore data-lpignore="true"' : ''} autocomplete="off" value="${h(val(f))}" ${f.placeholder ? `placeholder="${h(f.placeholder)}"` : ''} ${f.required ? 'required' : ''}>`}</div>`).join('');
+    : `<input name="${f.key}" type="${f.type === 'password' ? 'password' : f.type === 'number' ? 'number' : 'text'}" ${f.type === 'password' ? 'data-bwignore data-1p-ignore data-lpignore="true"' : ''} autocomplete="off" value="${h(val(f))}" ${f.placeholder ? `placeholder="${h(t(f.placeholder))}"` : ''} ${f.required ? 'required' : ''}>`}</div>`).join('');
   const res = await dialog(i.id ? i.name : t(drv.name), `
     ${steps ? `<ol class="steps">${steps.map(x => `<li>${t(x)}</li>`).join('')}</ol>` : ''}
     ${DRIVER_HELP[drv.key] ? `<p class="muted small" style="margin-top:0">${t(DRIVER_HELP[drv.key])}</p>` : ''}
@@ -1058,7 +1081,7 @@ async function integrationDialog(ctx, i, drv) {
           const r = await api('POST', `${P}/integrations/test`, { ...fd(f), driver: drv.key, id: i.id });
           const x = r.result;
           $('#testres', f).textContent = '✓ ' + (drv.key === 'fritzbox' ? `${x.model} · FRITZ!OS ${x.firmware} · ${t('{n} Geräte', { n: x.hosts })} · ${x.auth ? t('Anmeldung ok, Mesh-Topologie verfügbar') : t('ohne Anmeldung (Mesh-Topologie nicht verfügbar)')}`
-            : drv.key === 'snmp' ? `${x.name} · ${x.descr}` : drv.key === 'devolo' ? `${x.name} · ${x.product} · ${t('{n} Adapter im Powerline-Netz', { n: x.adapters })}` : drv.key === 'netgear' ? `${x.model} · Firmware ${x.firmware} · ${t('{n} Clients', { n: x.clients })}${x.nodes ? ` · ${t('{n} Satelliten', { n: x.nodes })}` : ''}`
+            : drv.key === 'snmp' ? `${x.name} · ${x.descr}` : drv.key === 'devolo' ? `${x.name} · ${x.product} · ${t('{n} Adapter im Powerline-Netz', { n: x.adapters })}` : ['netgear', 'speedport', 'vodafone', 'tplink'].includes(drv.key) ? `${x.model} · Firmware ${x.firmware} · ${t('{n} Clients', { n: x.clients })}${x.nodes ? ` · ${t(drv.key === 'tplink' ? '{n} Mesh-Knoten' : '{n} Satelliten', { n: x.nodes })}` : ''}`
             : drv.key === 'asuswrt' ? `${x.model} · Firmware ${x.firmware} · ${t('{n} Clients', { n: x.clients })} · ${t('{n} Mesh-Knoten', { n: x.nodes })}`
             : drv.key === 'proxmox' ? `Proxmox VE ${x.version} · ${t('{n} VMs und Container', { n: x.guests })}`
             : drv.key === 'openwrt' ? `${x.name || 'OpenWrt'} · ${h(x.model || '')} · OpenWrt ${h(x.version || '')} · ${t('{n} Ports', { n: x.ports })} · ${t('{n} Clients', { n: x.clients })}${x.wifi ? ' · ' + t('{n} WLAN', { n: x.wifi }) : ''}`
