@@ -274,7 +274,8 @@ def _slim_view(driver, res):
         return dict(info=res.get("info"), hosts=res.get("hosts") or [])
     if driver == "overlay":
         return dict(info=res.get("info"), nodes=[{k: n.get(k) for k in ("key", "name", "hostname", "ips", "os", "version", "online", "direct", "relay",
-                                                                        "endpoint", "key_expiry", "update", "user")} for n in res.get("nodes", [])][:500])
+                                                                        "endpoint", "key_expiry", "update", "user", "routes", "routes_pending",
+                                                                        "exit_node", "exit_pending")} for n in res.get("nodes", [])][:500])
     if driver == "radio":
         return dict(info=res.get("info"), nodes=[{k: n.get(k) for k in ("key", "name", "role", "type", "lqi", "online", "power", "parent", "rssi", "thread_role", "transport")}
                                                  for n in res.get("nodes", [])][:600])
@@ -1246,7 +1247,8 @@ def apply_overlay(c, row, res):
         matched += 0 if own else 1
         xd["overlay"] = dict(integration=row["id"], kind=src, key=n["key"], name=n["name"], ips=n["ips"], os=n["os"], version=n["version"],
                              online=n["online"], last_seen=n["last_seen"], direct=n["direct"], relay=n["relay"], endpoint=n["endpoint"],
-                             key_expiry=n["key_expiry"], update=n["update"], user=n["user"], tags=n["tags"], own=own, ts=now())
+                             key_expiry=n["key_expiry"], update=n["update"], user=n["user"], tags=n["tags"], own=own, ts=now(),
+                             routes=n.get("routes") or [], routes_pending=n.get("routes_pending") or [], exit_node=bool(n.get("exit_node")))
         c.execute("UPDATE devices SET data=? WHERE id=?", (json.dumps(xd, ensure_ascii=False), did))
         have = {a["address"] for a in c.execute("SELECT address FROM ip_addresses WHERE device_id=?", (did,))}
         nic = inventory.nic_of(c, did)

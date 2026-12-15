@@ -922,6 +922,32 @@ alle. Nur lesend.
   hängt; neue Verbindungsart **VPN** (orange gestrichelt). VPN-Adressen stehen in Listen hinter den Adressen im Heimnetz.
 - **Schlüssel:** Läuft der Schlüssel eines Teilnehmers in 14 Tagen ab (oder ist abgelaufen), steht das in der Übersicht;
   einmal je Ablaufdatum kommt die Benachrichtigung *VPN: Schlüssel eines Teilnehmers läuft ab*.
+- **Zugang ins Heimnetz:** Die Karte zeigt die **Subnetz-Router** mit ihren Netzen (z. B. „Subnetz-Router für
+  192.168.178.0/24“) und **Exit-Nodes**. Angebotene, aber in der Admin-Konsole noch nicht freigegebene Routen stehen
+  orange da („wartet auf Freigabe“). Ist ein Subnetz-Router offline, ist der Zugang ins Netz unterbrochen – dafür kommt
+  die normale Benachrichtigung *Gerät offline*. Gibt es keinen Subnetz-Router, sagt die Karte das: Dann sind über das VPN
+  nur die Teilnehmer selbst erreichbar.
+
+#### Zweiter Standort über Tailscale (z. B. Ferienwohnung mit TP-Link Deco)
+
+Geräte, die nur in einer App erscheinen (z. B. Deco im Ferienhaus), liest díktyo direkt über ihr lokales Netz. Dafür
+braucht díktyo einen Weg dorthin – Tailscale liefert ihn:
+
+1. Am entfernten Standort einen kleinen, dauerhaft laufenden Rechner ins Netz der Decos hängen (Raspberry Pi, alter
+   Mini-PC, ein NAS mit Tailscale-Paket). Darauf Tailscale installieren und als Subnetz-Router starten:
+   `sudo tailscale up --advertise-routes=192.168.68.0/22` (das Netz der Decos; in der Deco-App unter
+   *Mehr → Erweitert → DHCP-Server* nachsehen). IP-Weiterleitung einschalten, wie Tailscale es beim ersten Start anzeigt.
+2. In der Tailscale-Admin-Konsole beim Rechner unter *Edit route settings* die Route freigeben.
+3. Auf dem Rechner bzw. Container, in dem díktyo läuft, Tailscale mit `sudo tailscale up --accept-routes` starten. Ein
+   LXC unter Proxmox braucht dafür `/dev/net/tun` (in der Container-Konfiguration freigeben).
+4. **Beide Netze müssen verschiedene Adressbereiche haben.** Nutzt die Ferienwohnung denselben Bereich wie zu Hause,
+   in der Deco-App die LAN-Adresse ändern (*Mehr → Erweitert → LAN-IP*), z. B. auf 192.168.70.1.
+5. In díktyo ein eigenes **Profil** für die Ferienwohnung anlegen und dort *+ TP-Link Deco / Archer* mit der Adresse des
+   Haupt-Deco (z. B. 192.168.68.1) und dem Passwort der Deco-App einrichten. díktyo liest dann alle Decos, Clients und den
+   Internet-Status wie zu Hause.
+
+Der Zugriff auf díktyo selbst von unterwegs geht genauso: Ist Tailscale auf dem díktyo-Rechner installiert, ist díktyo
+unter dessen Tailscale-Adresse (100.x.y.z) bzw. dem MagicDNS-Namen erreichbar, ohne Portfreigabe am Router.
 
 ### Zigbee2MQTT / Z-Wave JS / Matter (Funknetze)
 
@@ -1332,6 +1358,13 @@ festen Zielen – je Runde 10 Pings im Abstand von 0,2 s, alle 60 Sekunden (eins
 
 ## 6. Topologie
 
+- **Internetanbieter:** Ein Klick auf den Internet-Knoten (ganz links bzw. oben) öffnet *Internetanschluss*: Land wählen,
+  dann den Anbieter (über 130 Anbieter aus 25 europäischen Ländern, dazu Starlink und *Anderer Anbieter* mit eigenem
+  Namen), Anschlussart, die **gebuchte Bandbreite** (Download/Upload laut Vertrag), Tarif und Vertragsende. Der Knoten
+  zeigt dann den Anbieter und z. B. „1.000/200 Mbit/s“; der Tooltip vergleicht die Leitung (laut Router) mit dem Vertrag
+  in Prozent. Logos der Anbieter liefert díktyo nicht mit (Markenrecht) – stattdessen ein Kürzel in der Markenfarbe. Wer
+  das echte Logo möchte, lädt es mit *Eigenes Logo hochladen …* hoch (PNG, JPEG, WebP oder SVG, bis 150 KB); es bleibt in
+  der eigenen Datenbank. Die Angaben gelten je Profil – für einen zweiten Standort also im Profil dort.
 - Gesamtbaum von links nach rechts mit Port-Namen an den Linien; WLAN-Geräte und VMs sind zu aufklappbaren Gruppen
   zusammengefasst.
 - **Gruppieren** (Auswahl in der Werkzeugleiste) legt fest, welche Boxen unter einem Access Point oder Switch entstehen:

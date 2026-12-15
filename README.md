@@ -394,6 +394,9 @@ The tab **Integrations** connects devices that díktyo queries directly (read-on
 - **Ubiquiti EdgeRouter** (EdgeOS 1.10/2.x): model, host name, interfaces, DHCP leases and static mappings as clients,
   firmware with update hint. **Synology Router** (SRM: RT2600ac, RT6600ax, WRX560): router and mesh points, clients
   with band, signal, guest network and mesh point, internet status. Both read-only.
+- **Internet provider on the topology:** pick the provider from a catalogue of 130+ European ISPs (by country, shown as
+  a coloured abbreviation – no trademarked logos shipped; upload your own logo if you like), plus connection type,
+  booked bandwidth, plan and contract end. The tooltip compares the line rate with the contract.
 - **UPS via NUT** (Network UPS Tools, port 3493 – Raspberry Pi, Proxmox, Home Assistant add-on, Synology/QNAP/
   TrueNAS/Unraid): every UPS of the server with status, charge, runtime, load, power, voltage and model; power
   failure, low battery, power back and "replace battery" as notifications. Read-only.

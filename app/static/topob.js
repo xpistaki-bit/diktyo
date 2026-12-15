@@ -123,9 +123,9 @@ function tbHtml(roots, size, q) {
   const box = (t, inner, cls, attrs) => `<div class="${cls}" ${attrs} style="left:${t.x}px;top:${t.y}px;width:${t.w}px;height:${t.h}px">${inner}</div>`;
   const nodes = all.map(t => {
     if (t.kind === 'inet') {
-      const n = t.n, stx = n.online === 1 ? t_('verbunden') : n.online === 0 ? t_('getrennt') : t_('Status unbekannt');
-      return box(t, `${tbIcon('globe', 24)}<div class="tb-txt"><b>${t_('Internet')}</b><small>${h(stx)}${n.max_down ? ` · ${h(fmtBps(n.max_down))}` : ''}</small></div>${tbDot(n.online)}`,
-        `tb-node inet ${statusCls(n.online)}`, `title="${h(n.source ? t_('Quelle: {n}', { n: n.source }) : t_('Kein WAN-Status – FRITZ!Box-Integration einrichten'))}"`);
+      const n = t.n;
+      return box(t, `${n.isp ? ispBadgeHtml(n.isp, 26) : tbIcon('globe', 24)}<div class="tb-txt"><b>${h(n.isp ? n.isp.name : t_('Internet'))}</b><small>${h(ispSub(n))}</small></div>${tbDot(n.online)}`,
+        `tb-node inet ${statusCls(n.online)}`, `data-inet title="${h(ispTooltip(n))}"`);
     }
     if (t.kind === 'dev') {
       const n = t.n, ports = n.ports_total ? `<span class="tb-ports">${n.ports_used}/${n.ports_total}</span>` : tbSig(n);
@@ -271,6 +271,7 @@ async function tabTopoB(ctx) {
     roots = tbModel(data, S.open); size = tbLayout(roots); all = tbAll(roots);
     stage.style.width = `${size.W}px`; stage.style.height = `${size.H}px`;
     stage.innerHTML = tbHtml(roots, size, (S.q || '').toLowerCase());
+    $$('.tb-node[data-inet]', stage).forEach(el => el.onclick = () => { if (!moved) ispDialog(ctx, roots.map(r => r.n).find(n => n?.kind === 'internet')); });
     $$('.tb-node[data-dev]', stage).forEach(el => {
       el.onclick = () => { if (!moved) select(el.dataset.node); };
       el.ondblclick = () => { const n = find(el.dataset.node); if (n && (n.n.ports_total || n.kids.length)) location.hash = `#/p/${ctx.pid}/topologie/${n.n.device_id}`; };

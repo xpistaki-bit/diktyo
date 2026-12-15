@@ -1027,6 +1027,16 @@ function ntopCard(i) {
         <td class="mono small">${x.flows || 0}</td><td class="mono small ${x.alerts ? 'warnc' : ''}">${x.alerts || 0}</td></tr>`; }).join('')}</tbody></table></div></details>` : ''}`;
 }
 
+// Zugang ins Heimnetz: Subnetz-Router und Exit-Nodes, dazu angebotene, aber noch nicht freigegebene Routen
+function vpnRoutes(ns) {
+  const sr = ns.filter(x => (x.routes || []).length || (x.routes_pending || []).length || x.exit_node || x.exit_pending);
+  if (!sr.length) return ns.length ? `<p class="muted small">${t('Kein Subnetz-Router: Über das VPN sind nur die Teilnehmer selbst erreichbar, nicht die übrigen Geräte im Heimnetz.')}</p>` : '';
+  return `<div class="kv" style="flex-direction:column;align-items:flex-start;gap:4px">${sr.map(x => `<span class="small"><span class="dot ${x.online ? 'on' : x.online === false ? 'off' : ''}"></span>
+      <b>${h(x.hostname || x.name)}</b>${(x.routes || []).length ? ` ${t('Subnetz-Router für')} <b class="mono">${h(x.routes.join(', '))}</b>` : ''}${x.exit_node ? ` · ${t('Exit-Node')}` : ''}
+      ${(x.routes_pending || []).length || x.exit_pending ? ` <span class="warnc">${t('wartet auf Freigabe in der Admin-Konsole')}: ${h([...(x.routes_pending || []), ...(x.exit_pending ? [t('Exit-Node')] : [])].join(', '))}</span>` : ''}
+      ${x.online === false ? ` <span class="errtxt">${t('offline – Zugang ins Netz unterbrochen')}</span>` : ''}</span>`).join('')}</div>`;
+}
+
 function vpnCard(i) {
   const r = i.result || {}, inf = r.info || {}, ns = r.nodes || [], s = i.summary || {};
   const name = { tailscale: 'Tailscale', tailscale_ssh: 'Tailscale', headscale: 'Headscale', zerotier: 'ZeroTier' }[inf.kind] || 'VPN';
@@ -1037,6 +1047,7 @@ function vpnCard(i) {
       <span>${t('Teilnehmer')}: <b>${inf.members ?? ns.length}</b> (${inf.online ?? 0} ${t('online')})</span>
       ${inf.direct || inf.relayed ? `<span>${t('direkt')}: <b>${inf.direct}</b> · ${t('über Relay')}: <b>${inf.relayed}</b></span>` : ''}
       ${s.matched ? `<span class="muted">${t('{n} bekannten Geräten zugeordnet', { n: s.matched })}</span>` : ''}</div>
+    ${vpnRoutes(ns)}
     ${ns.length ? `<details><summary class="small">${t('Teilnehmer anzeigen')} (${ns.length})</summary><div class="table-wrap"><table class="compact"><thead><tr><th>${t('Name')}</th><th>${t('VPN-Adresse')}</th><th>${t('System')}</th><th>${t('Verbindung')}</th><th>${t('Schlüssel')}</th></tr></thead><tbody>
       ${ns.slice().sort((a, b) => (b.online === true) - (a.online === true) || a.name.localeCompare(b.name)).map(x => `<tr><td><span class="dot ${x.online ? 'on' : x.online === false ? 'off' : ''}"></span> ${h(x.hostname || x.name)}${x.update ? ` <span class="badge">${t('Update')}</span>` : ''}</td>
         <td class="mono small">${h((x.ips || []).filter(a => !a.includes(':'))[0] || (x.ips || [])[0] || '')}</td><td class="small">${h([x.os, x.version].filter(Boolean).join(' '))}</td>

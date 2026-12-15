@@ -226,7 +226,7 @@ def build(c, pid, expanded=(), status="confirmed", traffic=False, filt=None):
         y = (min(n["y"] for n in wan_nodes) + max(n["y"] for n in wan_nodes)) / 2 if wan_nodes else 0
         nodes.insert(0, dict(id="internet", kind="internet", name="Internet", x=0, y=y, depth=0, online=internet["connected"],
                              rx_bps=internet["rx_bps"], tx_bps=internet["tx_bps"], max_down=internet["max_down"], max_up=internet["max_up"],
-                             source=internet["source"], uptime=internet["uptime"], updated=internet["updated"]))
+                             source=internet["source"], uptime=internet["uptime"], updated=internet["updated"], isp=_isp(c, pid)))
         for n in wan_nodes:
             edges.insert(0, dict(source="internet", target=n["id"], medium="wan", label="", connected=internet["connected"],
                                  rx_bps=internet["rx_bps"], tx_bps=internet["tx_bps"], child_label=_wan_port(c, n["device_id"])))
@@ -399,6 +399,11 @@ def _root_at_gateway(devs, gw):
                                 local_port_name=m.get("port_name") or "") for m in u.get("lag") or []])
     for k, v in new.items():
         devs[k] = dict(devs[k], uplink=v)
+
+
+def _isp(c, pid):
+    from . import isp
+    return isp.view(isp.get(c, pid))
 
 
 def _internet(c, pid, devs, root_routers):

@@ -196,13 +196,13 @@ async function tabTopology(ctx) {
     const nodes = data.nodes.map(n => {
       const x = n.x + PAD, y = n.y + PAD - NH / 2;
       if (n.kind === 'internet') {
-        const st = n.online === 1 ? t('verbunden') : n.online === 0 ? t('getrennt') : t('Status unbekannt');
-        return `<g class="tn inet ${statusCls(n.online)}" data-id="internet" transform="translate(${x},${y})">
-          <rect width="${NW}" height="${NH}" rx="24" class="tn-box"/>${icon('globe', 12, 12, 24)}
-          <text x="46" y="21" class="tn-name">${t('Internet')}</text>
-          <text x="46" y="37" class="tn-sub">${esc(st)}${n.max_down ? ` · ${fmtBps(n.max_down)}` : ''}</text>
+        const nm = n.isp ? n.isp.name : t('Internet');
+        return `<g class="tn inet ${statusCls(n.online)}" data-id="internet" transform="translate(${x},${y})" style="cursor:pointer">
+          <rect width="${NW}" height="${NH}" rx="24" class="tn-box"/>${n.isp ? ispBadgeSvg(n.isp, 12, 12, 24) : icon('globe', 12, 12, 24)}
+          <text x="46" y="21" class="tn-name">${esc(nm.length > 22 ? nm.slice(0, 21) + '…' : nm)}</text>
+          <text x="46" y="37" class="tn-sub">${esc(ispSub(n))}</text>
           <circle cx="${NW - 16}" cy="${NH / 2}" r="5" class="tn-dot"/>
-          <title>${esc(n.source ? t('Quelle: {n}', { n: n.source }) : t('Kein WAN-Status – FRITZ!Box-Integration einrichten'))}</title></g>`;
+          <title>${esc(ispTooltip(n))}</title></g>`;
       }
       if (n.kind === 'group') {
         const col = /^#[0-9a-f]{6}$/i.test(n.color || '') ? n.color : (MSTYLE[n.medium] || MSTYLE.lan)[0];
@@ -224,6 +224,7 @@ async function tabTopology(ctx) {
     }).join('');
     const sep = data.loose_from ? `<text x="${PAD}" y="${data.loose_from + PAD - NH / 2 - 10}" class="tsep">${t('Ohne Verbindung')}</text>` : '';
     vp.innerHTML = edges + sep + nodes;
+    $$('.tn.inet', vp).forEach(g => g.addEventListener('click', () => { if (!moved) ispDialog(ctx, data.nodes.find(n => n.kind === 'internet')); }));
     $$('.tn:not(.inet)', vp).forEach(g => g.addEventListener('click', ev => {
       if (moved) return;
       const c = ev.target.closest('[data-collapse]');
@@ -550,4 +551,96 @@ function topoFilterLabel(f, cur) {
   const g = TOPO_FILTER_GROUPS.find(([k]) => k === cur.kind);
   const x = (f[cur.kind] || []).find(y => y.value === cur.value);
   return `${t(g ? g[1] : cur.kind)}: ${x ? x.label : cur.value}`;
+}
+
+/* ---------- Internetanschluss: Anbieter (Katalog nach Ländern), Vertrag, eigenes Logo ---------- */
+const ISP_TECH = { dsl: 'DSL / VDSL', cable: 'Kabel', fiber: 'Glasfaser', mobile: 'Mobilfunk (LTE/5G)', satellite: 'Satellit', other: 'Sonstiges' };
+const ispColor = c => /^#[0-9a-f]{6}$/i.test(c || '') ? c : '#6B7280';
+const ispInk = c => { const n = parseInt(ispColor(c).slice(1), 16), l = (0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)); return l > 160 ? '#111' : '#fff'; };
+const ispMbit = v => v == null ? '' : `${(+v).toLocaleString(LANG === 'en' ? 'en-GB' : 'de-DE')}`;
+const ispBooked = i => i && (i.down_mbit != null || i.up_mbit != null) ? `${ispMbit(i.down_mbit) || '–'}/${ispMbit(i.up_mbit) || '–'} Mbit/s` : '';
+// Logo bzw. farbiges Kürzel als HTML (Topologie B, Dialog)
+function ispBadgeHtml(i, size = 28) {
+  if (i?.logo) return `<img class="isp-logo" src="${h(i.logo)}" alt="${h(i.name)}" style="width:${size}px;height:${size}px">`;
+  const s = (i?.short || '?').slice(0, 4);
+  return `<span class="isp-badge" style="width:${size}px;height:${size}px;background:${ispColor(i?.color)};color:${ispInk(i?.color)};font-size:${Math.round(size * (s.length > 2 ? .3 : .42))}px">${h(s)}</span>`;
+}
+// dasselbe als SVG (Topologie A)
+function ispBadgeSvg(i, x, y, size = 24) {
+  if (i?.logo) return `<image href="${h(i.logo)}" x="${x}" y="${y}" width="${size}" height="${size}" preserveAspectRatio="xMidYMid meet"/>`;
+  const s = (i?.short || '?').slice(0, 4);
+  return `<rect x="${x}" y="${y}" width="${size}" height="${size}" rx="${size / 4}" fill="${ispColor(i?.color)}"/>
+    <text x="${x + size / 2}" y="${y + size / 2 + size * .15}" text-anchor="middle" font-weight="700" font-size="${size * (s.length > 2 ? .3 : .42)}" fill="${ispInk(i?.color)}">${h(s)}</text>`;
+}
+function ispTooltip(n) {
+  const i = n.isp, L = [];
+  if (i) {
+    L.push(`${i.name}${i.tariff ? ` – ${i.tariff}` : ''}`);
+    if (i.tech) L.push(t(ISP_TECH[i.tech] || i.tech));
+    if (ispBooked(i)) L.push(t('Gebucht: {v}', { v: ispBooked(i) }));
+  }
+  if (n.max_down) {
+    const pct = i?.down_mbit ? ` (${Math.round(n.max_down / 1e4 / i.down_mbit)} %)` : '';
+    L.push(t('Leitung: {v}', { v: `${fmtBps(n.max_down)}${n.max_up ? ` / ${fmtBps(n.max_up)}` : ''}${pct}` }));
+  }
+  L.push(n.source ? t('Quelle: {n}', { n: n.source }) : t('Kein WAN-Status – FRITZ!Box-Integration einrichten'));
+  return L.join('\n');
+}
+function ispSub(n) {
+  const st = n.online === 1 ? t('verbunden') : n.online === 0 ? t('getrennt') : t('Status unbekannt');
+  const b = ispBooked(n.isp);
+  // gebuchte Bandbreite statt „verbunden“ – den Status zeigt schon der Punkt
+  return b ? `${b}${n.online === 0 ? ` · ${st}` : ''}` : `${st}${n.max_down ? ` · ${fmtBps(n.max_down)}` : ''}`;
+}
+
+async function ispDialog(ctx, node) {
+  const [cat, cur] = await Promise.all([api('GET', '/api/isp/catalog'), api('GET', `/api/profiles/${ctx.pid}/internet`)]);
+  const i = cur.internet || {}, ro = ctx.canEdit ? '' : 'disabled';
+  let logo = i.logo || '';
+  const cname = c => LANG === 'en' ? c.name_en : c.name_de;
+  const country0 = i.country || (cat.countries.find(c => c.providers.some(p => p.id === i.provider)) || {}).code || (LANG === 'en' ? 'GB' : 'DE');
+  const provOpts = cc => {
+    const c = cat.countries.find(x => x.code === cc) || cat.countries[0], eu = cat.countries.find(x => x.code === 'EU');
+    return [...c.providers, ...(cc === 'EU' ? [] : eu.providers)].map(p => `<option value="${p.id}" data-color="${p.color}" ${p.id === i.provider ? 'selected' : ''}>${h(t(p.name))}</option>`).join('');
+  };
+  const line = node?.max_down ? `<p class="muted small">${t('Laut Router synchronisiert die Leitung mit {d} ↓ / {u} ↑.', { d: fmtBps(node.max_down), u: node.max_up ? fmtBps(node.max_up) : '–' })}</p>` : '';
+  const res = await dialog(t('Internetanschluss'), `
+    <p class="muted small">${t('Anbieter und gebuchte Bandbreite erscheinen am Internet-Knoten der Topologie. Logos von Anbietern liefert díktyo nicht mit (Markenrecht) – stattdessen ein farbiges Kürzel; ein eigenes Logo kannst du unten hochladen, es bleibt in deiner Datenbank.')}</p>
+    <div class="row isp-prev" style="gap:12px;align-items:center;margin:6px 0 12px"><span data-prev></span><b data-pname></b></div>
+    <div class="grid2">
+      <label>${t('Land')}<select name="country" ${ro}>${cat.countries.map(c => `<option value="${c.code}" ${c.code === country0 ? 'selected' : ''}>${h(cname(c))}</option>`).join('')}</select></label>
+      <label>${t('Anbieter')}<select name="provider" ${ro}><option value="">${t('– keiner –')}</option>${provOpts(country0)}</select></label>
+      <label>${t('Name (optional, z. B. Stadtwerke)')}<input name="name" maxlength="60" value="${h(i.provider === 'other' || (i.name && !cat.countries.some(c => c.providers.some(p => p.name === i.name))) ? i.name || '' : '')}" ${ro}></label>
+      <label>${t('Anschlussart')}<select name="tech" ${ro}><option value="">–</option>${cat.tech.map(k => `<option value="${k}" ${k === i.tech ? 'selected' : ''}>${t(ISP_TECH[k])}</option>`).join('')}</select></label>
+      <label>${t('Download (Mbit/s, laut Vertrag)')}<input name="down_mbit" inputmode="decimal" value="${i.down_mbit ?? ''}" placeholder="${t('z. B. 250')}" ${ro}></label>
+      <label>${t('Upload (Mbit/s, laut Vertrag)')}<input name="up_mbit" inputmode="decimal" value="${i.up_mbit ?? ''}" placeholder="${t('z. B. 40')}" ${ro}></label>
+      <label>${t('Tarif (optional)')}<input name="tariff" maxlength="80" value="${h(i.tariff || '')}" ${ro}></label>
+      <label>${t('Vertragsende (optional)')}<input type="date" name="contract_end" value="${h(i.contract_end || '')}" ${ro}></label>
+    </div>${line}
+    ${ctx.canEdit ? `<div class="row" style="gap:8px;margin-top:8px"><button type="button" class="sm" data-pick>${t('Eigenes Logo hochladen …')}</button><input type="file" data-logo accept="image/png,image/jpeg,image/webp,image/svg+xml" hidden>
+      <button type="button" class="sm" data-nologo style="display:${logo ? '' : 'none'}">${t('Logo entfernen')}</button><span class="muted small">${t('PNG, JPEG, WebP oder SVG, höchstens 150 KB')}</span></div>` : ''}`, {
+    wide: true, ok: ctx.canEdit ? t('Speichern') : null,
+    onOk: async f => { const v = fd(f); await api('PUT', `/api/profiles/${ctx.pid}/internet`, { ...v, logo }); return 'saved'; },
+    onOpen: f => {
+      const sel = n => $(`[name=${n}]`, f);
+      const prev = () => {
+        const o = sel('provider').selectedOptions[0], name = sel('name').value.trim() || (o && o.value ? o.textContent : '');
+        const p = cat.countries.flatMap(c => c.providers).find(x => x.id === sel('provider').value);
+        $('[data-prev]', f).innerHTML = name ? ispBadgeHtml({ logo, name, short: p && p.id !== 'other' ? p.short : name.slice(0, 2), color: p?.color }, 36) : '';
+        $('[data-pname]', f).textContent = name;
+      };
+      sel('country').addEventListener('change', () => { sel('provider').innerHTML = `<option value="">${t('– keiner –')}</option>${provOpts(sel('country').value)}`; prev(); });
+      sel('provider').addEventListener('change', prev); sel('name').addEventListener('input', prev);
+      const up = $('[data-logo]', f), nl = $('[data-nologo]', f);
+      const pk = $('[data-pick]', f); if (pk) pk.onclick = () => up.click();
+      if (up) up.onchange = () => {
+        const file = up.files[0]; if (!file) return;
+        if (file.size > 150000) { toast(t('Logo ist zu groß (höchstens 150 KB)'), true); return; }
+        const r = new FileReader(); r.onload = () => { logo = r.result; nl.style.display = ''; prev(); }; r.readAsDataURL(file);
+      };
+      if (nl) nl.onclick = () => { logo = ''; nl.style.display = 'none'; prev(); };
+      prev();
+    },
+  });
+  if (res === 'saved' && ctx.reload) ctx.reload();
 }

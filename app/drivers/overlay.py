@@ -74,11 +74,19 @@ def _os_type(os_):
     return "other"
 
 
+EXIT = ("0.0.0.0/0", "::/0")
+
+
 def _node(key, name, hostname="", ips=(), os_="", version="", online=None, last_seen=None, direct=None, relay="", endpoint="", key_expiry=None,
-          update=False, user="", tags=()):
+          update=False, user="", tags=(), advertised=(), enabled=None):
+    """advertised: angebotene Routen (Subnetze, 0.0.0.0/0 = Exit-Node); enabled: davon freigegeben (None = unbekannt, dann alle)."""
+    adv = [r for r in (advertised or []) if r]
+    ena = adv if enabled is None else [r for r in enabled if r]
     return dict(key=key, name=name or hostname or key, hostname=(hostname or name or "").split(".")[0], ips=[i for i in ips if i], os=os_ or "",
                 version=version or "", online=online, last_seen=last_seen, direct=direct, relay=relay or "", endpoint=endpoint or "",
-                key_expiry=key_expiry, update=bool(update), user=user or "", tags=list(tags or []), type=_os_type(os_))
+                key_expiry=key_expiry, update=bool(update), user=user or "", tags=list(tags or []), type=_os_type(os_),
+                routes=[r for r in ena if r not in EXIT], routes_pending=[r for r in adv if r not in ena and r not in EXIT],
+                exit_node=any(r in EXIT for r in ena), exit_pending=any(r in EXIT for r in adv) and not any(r in EXIT for r in ena))
 
 
 # ------------------------------------------------------------ Tailscale API
@@ -100,7 +108,8 @@ def _tailscale(conf):
         cc = d.get("clientConnectivity") or {}
         nodes.append(_node(f"ts-{d.get('nodeId') or d.get('id')}", d.get("name"), d.get("hostname"), d.get("addresses") or [], d.get("os"),
                            (d.get("clientVersion") or "").split("-")[0], online, seen, None, cc.get("derp", ""), "",
-                           None if d.get("keyExpiryDisabled") else _ts(d.get("expires")), d.get("updateAvailable"), d.get("user"), d.get("tags")))
+                           None if d.get("keyExpiryDisabled") else _ts(d.get("expires")), d.get("updateAvailable"), d.get("user"), d.get("tags"),
+                           d.get("advertisedRoutes") or [], d.get("enabledRoutes") if "enabledRoutes" in d else None))
     return dict(kind="tailscale", network=tn), nodes
 
 
@@ -144,7 +153,8 @@ def parse_status(j):
         direct = None if not online or d is me else bool(cur)
         nodes.append(_node(f"ts-{d.get('ID') or d.get('PublicKey')}", (d.get("DNSName") or "").rstrip(".") or d.get("HostName"), d.get("HostName"),
                            d.get("TailscaleIPs") or [], d.get("OS"), "", online if d is not me else True, _ts(d.get("LastSeen")), direct,
-                           d.get("Relay", ""), cur, _ts(d.get("KeyExpiry")), False, "", d.get("Tags") or []))
+                           d.get("Relay", ""), cur, _ts(d.get("KeyExpiry")), False, "", d.get("Tags") or [],
+                           (d.get("PrimaryRoutes") or []) + (list(EXIT) if d.get("ExitNodeOption") else []), None))
     net = (j.get("CurrentTailnet") or {}).get("Name") or j.get("MagicDNSSuffix") or ""
     return dict(kind="tailscale_ssh", network=net, version=j.get("Version", "").split("-")[0]), nodes
 
