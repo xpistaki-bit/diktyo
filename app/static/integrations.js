@@ -346,7 +346,8 @@ async function tabIntegrations(ctx) {
           <button class="pri" data-add="asuswrt">${t('+ ASUS (AiMesh)')}</button><button class="pri" data-add="netgear">${t('+ Netgear / Orbi')}</button><button class="pri" data-add="speedport">${t('+ Telekom Speedport')}</button><button class="pri" data-add="vodafone">${t('+ Vodafone Station')}</button><button class="pri" data-add="tplink">${t('+ TP-Link Deco / Archer')}</button><button class="pri" data-add="srm">${t('+ Synology Router')}</button><button class="pri" data-add="proxmox">${t('+ Proxmox')}</button><button class="pri" data-add="esxi">${t('+ VMware ESXi')}</button><button class="pri" data-add="xcpng">${t('+ XCP-ng')}</button><button class="pri" data-add="homeassistant">${t('+ Home Assistant')}</button>
           <button class="pri" data-add="omada">${t('+ Omada')}</button><button class="pri" data-add="unifi">${t('+ UniFi')}</button>
           <button class="pri" data-add="mikrotik">${t('+ MikroTik')}</button><button class="pri" data-add="opnsense">${t('+ OPNsense')}</button><button class="pri" data-add="pfsense">${t('+ pfSense')}</button><button class="pri" data-add="openwrt">${t('+ OpenWrt')}</button><button class="pri" data-add="edgeos">${t('+ EdgeRouter')}</button>
-          <button class="pri" data-add="docker">${t('+ Docker')}</button><button class="pri" data-add="shelly">${t('+ Shelly / Tasmota')}</button><button class="pri" data-add="onvif">${t('+ Kameras (ONVIF)')}</button><button class="pri" data-add="printer">${t('+ Drucker')}</button><button class="pri" data-add="nut">${t('+ USV (NUT)')}</button><button class="pri" data-add="dnsfilter">${t('+ Pi-hole / AdGuard')}</button><button class="pri" data-add="devolo">${t('+ devolo Powerline')}</button></div>` : ''}</div>
+          <button class="pri" data-add="docker">${t('+ Docker')}</button><button class="pri" data-add="shelly">${t('+ Shelly / Tasmota')}</button><button class="pri" data-add="onvif">${t('+ Kameras (ONVIF)')}</button><button class="pri" data-add="printer">${t('+ Drucker')}</button><button class="pri" data-add="nut">${t('+ USV (NUT)')}</button><button class="pri" data-add="dnsfilter">${t('+ Pi-hole / AdGuard')}</button><button class="pri" data-add="devolo">${t('+ devolo Powerline')}</button>
+          <button class="pri" data-add="radio">${t('+ Zigbee / Z-Wave / Matter (Thread)')}</button><button class="pri" data-add="nas">${t('+ NAS')}</button><button class="pri" data-add="dhcpleases">${t('+ DHCP-Leases')}</button><button class="pri" data-add="overlay">${t('+ VPN-Netz')}</button><button class="pri" data-add="ntopng">${t('+ ntopng')}</button></div>` : ''}</div>
     </div>
     <div class="grid-out" style="margin-top:16px"><div id="speedbox"></div><div id="prombox"></div></div>
     <div id="netqbox" style="margin-top:16px"></div>
@@ -1155,6 +1156,11 @@ async function integrationDialog(ctx, i, drv) {
       });
       $$('select', f).forEach(sel => sel.addEventListener('change', vis));
       vis();
+      // Funknetze: Standard-Port passend zur Art (MQTT 1883, Matter-Server 5580), solange er nicht von Hand geändert wurde
+      const kindSel = drv.key === 'radio' && $('[name=kind]', f), portIn = $('[name=port]', f);
+      if (kindSel && portIn) kindSel.addEventListener('change', () => {
+        if (['', '1883', '5580'].includes(portIn.value)) portIn.value = kindSel.value === 'matter' ? '5580' : '1883';
+      });
       // díktyos öffentlicher SSH-Schlüssel zum Hochladen auf das Gerät
       const pubBox = $('[data-sshpub]', f);
       const loadPub = async () => {

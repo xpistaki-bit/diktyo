@@ -925,7 +925,7 @@ alle. Nur lesend.
 
 ### Zigbee2MQTT / Z-Wave JS / Matter (Funknetze)
 
-*+ Zigbee2MQTT / Z-Wave JS*: díktyo liest über den MQTT-Broker (z. B. Mosquitto in Home Assistant – dann die IP von Home
+*+ Zigbee / Z-Wave / Matter (Thread)*: díktyo liest über den MQTT-Broker (z. B. Mosquitto in Home Assistant – dann die IP von Home
 Assistant und Port 1883) die Funkgeräte und legt sie als Geräte **ohne IP-Adresse** an (erkannt an der IEEE-Adresse bzw.
 der Knotennummer). Nur lesend.
 
@@ -937,7 +937,7 @@ der Knotennummer). Nur lesend.
 - **Z-Wave JS UI:** in Z-Wave JS UI unter *Einstellungen → MQTT* das Gateway einschalten; Präfix (Standard „zwave“) als
   Basisthema und den Gateway-Namen (Standard „zwave-js-ui“) eintragen. Status je Knoten (lebendig, schlafend, tot).
 - **Matter / Thread:** Funknetz *Matter / Thread (Matter-Server)* wählen und die Adresse des Matter-Servers eintragen – in
-  Home Assistant ist das das Add-on *Matter Server*, also die IP von Home Assistant – mit **Port 5580** (kein Benutzer,
+  Home Assistant ist das das Add-on *Matter Server*, also die IP von Home Assistant – mit **Port 5580** (stellt sich bei der Wahl von selbst ein; kein Benutzer,
   kein Passwort; der Port muss im Netz erreichbar sein, beim Add-on unter *Netzwerk* freigeben). díktyo fragt den
   Matter-Server per WebSocket nach allen Knoten (`get_nodes`) und liest nur:
   - **Thread-Geräte** werden Funkgeräte wie bei Zigbee: Router (Steckdosen, Lampen mit Dauerstrom) hängen am Knoten

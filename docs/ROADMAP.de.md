@@ -1,6 +1,6 @@
 # díktyo – Plan, Erweiterungen und Verbesserungen
 
-Stand: Version 0.88.0 (Dezember 2026). Ideen aus NetworkOptimizer, NetAlertX, homelable, reconYa, netronome,
+Stand: Version 0.88.1 (Dezember 2026). Ideen aus NetworkOptimizer, NetAlertX, homelable, reconYa, netronome,
 ZeroTier und ntop sind in Abschnitt 4 eingeordnet (nur Ideen, kein übernommener Code). Die ausführliche Bedienung steht in [ANLEITUNG.de.md](ANLEITUNG.de.md),
 der technische Aufbau in [architecture.md](architecture.md).
 
@@ -118,6 +118,7 @@ der technische Aufbau in [architecture.md](architecture.md).
 | Ubiquiti EdgeRouter, Synology Router (SRM) | Zwei weitere Router (nur lesend): EdgeRouter über die Web-API von EdgeOS 1.10/2.x (Modell, Hostname, Schnittstellen mit Beschreibung/Adresse, DHCP-Leases und feste Zuordnungen als Clients, Firmware mit Update-Hinweis; Abmeldung nach jeder Abfrage) über den MikroTik/OPNsense-Weg; Synology Router RT2600ac/RT6600ax/WRX560 mit Mesh-Punkten, Clients mit Band, Signal, Gastnetz und Mesh-Punkt, Internet-Status über den ASUS/Netgear-Weg. Beide kennen WAN-Kachel, Netzqualität und Portfreigaben-Namen. |
 | VMware ESXi / vCenter, XCP-ng | Zwei weitere Hypervisoren (nur lesend), übernommen wie Proxmox: ESXi bzw. vCenter über die vSphere-API (Hosts mit Version, Hardware und Portgruppen-VLANs; VMs mit MAC, Portgruppe, VLAN, IP über die VMware Tools und Gastbetriebssystem) und XCP-ng/XenServer über XAPI (Pool-Hosts, VMs mit MAC, Netzwerk, VLAN-Tag, IP und Betriebssystem aus den Gast-Werkzeugen; Pool-Mitglied leitet auf den Master um). VMs hängen „virtuell“ am Host und erscheinen im VLAN-Plan. |
 | USV über NUT | Network UPS Tools (upsd, TCP 3493) als Integration: alle USVs eines NUT-Servers (Raspberry Pi, Proxmox, Home-Assistant-Add-on, Synology/QNAP/TrueNAS/Unraid) mit Zustand, Ladung, Restlaufzeit, Last, Leistung, Spannung, Temperatur, Modell und Akku-Datum; je USV ein Gerät vom Typ USV mit Leistungsverlauf. Stromausfall (auf Akku), Akku schwach, Strom zurück und „Akku tauschen“ kommen als Benachrichtigung „USV“. Nur lesend. |
+| Fehlende Buttons nachgetragen | Fünf Integrationen ließen sich nicht anlegen, weil der Button fehlte: *+ Zigbee / Z-Wave / Matter (Thread)*, *+ NAS*, *+ DHCP-Leases*, *+ VPN-Netz*, *+ ntopng*. Ein Test stellt jetzt sicher, dass jede Integration einen Button hat. Bei Funknetzen springt der Port mit der Wahl „Matter / Thread“ auf 5580. |
 | MikroTik und Sprache | MikroTik über die RouterOS-API (Port 8728/8729, RouterOS 6 und 7) als Standard, REST weiter wählbar, kein SSH-Backup mehr (RouterOS hat eigene Backups); alle Server-Meldungen, Aktionen, Diagnosen und gespeicherten Fehler auf Englisch, wenn Englisch gewählt ist (auch in Benachrichtigungen), Test gegen fehlende Übersetzungen; automatisch erzeugte Gerätenamen auf Englisch | 0.33.1 |
 | Netzplan-Export | Topologie als SVG, PNG (doppelte Auflösung), draw.io (Geräte mit IP/MAC/Typ/Modell/Standort als Eigenschaften) und Poster-PDF A4–A0 mit Schriftfeld, wahlweise auf A4 gekachelt mit Überlappung und Blattnummern; Gruppen aufklappbar; in Topologie und Ausgabe | 0.33 |
 
