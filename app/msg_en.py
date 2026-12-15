@@ -295,6 +295,9 @@ ERR_EN.update({
     'Datei ist zu groß': 'File is too large',
     'keine MaxMind-DB-Datei': 'not a MaxMind DB file',
     "unbekannte Eintragsgröße": "unknown record size",
+    'Verbindungen für die Weltkarte lesen': 'Read connections for the world map',
+    'ja, alle 5 Minuten (Verbindungstabelle)': 'yes, every 5 minutes (connection table)',
+    'Verbindungstabelle nicht lesbar (fehlendes Recht oder abgeschaltetes Connection-Tracking)': 'Connection table not readable (missing permission or connection tracking switched off)',
     "Breite: voll, halb links oder halb rechts": "Width: full, half left or half right",
     "Router liefert keine Daten (Sitzung abgelaufen oder Firmware ohne appGet)": "The router returns no data (session expired or firmware without appGet)",
     "Router antwortet, aber ohne Inhalt (keine Client-Liste, kein Modell) – meist hat eine Anmeldung in der Weboberfläche oder der ASUS-App die Sitzung von díktyo verdrängt; „Diagnose“ auf der Karte zeigt Details":

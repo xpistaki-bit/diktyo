@@ -521,7 +521,7 @@ show up on the overview and are reported once.
 
 The tab "World map" shows where the connections of your network are, as a dot map with animated arcs from your own
 location: VPN members (Tailscale/Headscale/ZeroTier, located by their public address or approximately by the relay),
-remote hosts from ntopng (e.g. Alexa → Amazon data centres) and – for administrators – accesses to díktyo itself (MCP,
+remote hosts from the connection table of MikroTik/OPNsense (option "Read connections for the world map", every 5 minutes) or from ntopng (e.g. Alexa → Amazon data centres, with device name, ports and inbound connections marked) and – for administrators – accesses to díktyo itself (MCP,
 API token, browser, sign-ins; failed ones in red), with country list and network operator. Locations come from a local
 GeoIP file (`.mmdb`, own reader): an existing system file, your own file in `data/geoip`, or DB-IP Lite downloaded with
 one click (CC BY 4.0). Access counting is aggregated per sender and program, kept 30 days and can be switched off.

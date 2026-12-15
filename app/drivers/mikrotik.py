@@ -40,6 +40,8 @@ FIELDS = [
     dict(key="priv_proto", label="Verschlüsselung (Privacy)", type="select", default="AES", options=[["AES", "AES-128"], ["none", "keine"]],
          show=dict(access="snmp", snmp_version="v3")),
     dict(key="priv_pass", label="Privacy-Passwort", type="password", default="", secret=True, show=dict(access="snmp", snmp_version="v3")),
+    dict(key="conns", label="Verbindungen für die Weltkarte lesen", type="select", default="no", show=LOGIN, options=[
+        ["no", "nein"], ["yes", "ja, alle 5 Minuten (Verbindungstabelle)"]]),
     dict(key="block_list", label="Adressliste für die Internetsperre", type="text", default="diktyo-blocked", show=LOGIN),
     dict(key="block_rule", label="Block-Regel für die Internetsperre", type="select", default="manual", show=LOGIN, options=[
         ["manual", "lege ich selbst an (Befehl in der Anleitung)"], ["auto", "díktyo legt sie bei der ersten Sperre an"]]),
@@ -446,11 +448,40 @@ def poll(conf, state):
     fw_list = forwards(raw.get("nat"))
     if fw_list is not None:
         res["forwards"] = fw_list
+    connections(conf, state, res, lambda: _conn_rows(conf))
     try:
         res["firmware"] = firmware(conf, state, raw.get("routerboard"))
     except DriverError:
         pass
     return res, metrics, state
+
+
+def connections(conf, state, res, fetch, parse=None, now=None):
+    """Verbindungstabelle (höchstens alle 5 Minuten) -> res["remote"] für die Weltkarte; Fehler lassen die alte Liste stehen."""
+    from .. import conntrack
+    if conf.get("conns") != "yes":
+        state.pop("conns", None)
+        return
+    if conntrack.due(state, conf, now):
+        state["conns_ts"] = now or time.time()
+        try:
+            rows = fetch()
+            if rows is None:
+                state["conns_err"] = "Verbindungstabelle nicht lesbar (fehlendes Recht oder abgeschaltetes Connection-Tracking)"
+            else:
+                wan = [a for a in (res.get("info") or {}).get("addresses") or [] if not conntrack.is_local(a)]
+                state["conns"] = conntrack.aggregate((parse or conntrack.mikrotik)(rows), wan)
+                state["conns_n"] = len(rows)
+                state.pop("conns_err", None)
+        except DriverError as ex:
+            state["conns_err"] = str(ex)
+    res["remote"] = state.get("conns") or []
+    res["conns_info"] = dict(ts=state.get("conns_ts"), rows=state.get("conns_n"), error=state.get("conns_err"))
+
+
+def _conn_rows(conf):
+    with _client(conf) as cl:
+        return _get(cl, "ip/firewall/connection", optional=True)
 
 
 def block_list(conf):

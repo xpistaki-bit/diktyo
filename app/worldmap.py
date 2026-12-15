@@ -1,5 +1,5 @@
 """Weltkarte: wo Verbindungen des Netzes liegen – VPN-Teilnehmer (Tailscale, Headscale, ZeroTier), Gegenstellen aus ntopng
-(z. B. Alexa → Amazon-Rechenzentren) und Zugriffe auf díktyo selbst (MCP, API, Anmeldungen; nur für Administratoren).
+oder der Verbindungstabelle von MikroTik/OPNsense (z. B. Alexa → Amazon-Rechenzentren) und Zugriffe auf díktyo selbst (MCP, API, Anmeldungen; nur für Administratoren).
 
 Orte kommen aus einer lokalen GeoIP-Datei (app/geoip.py), aus dem Länderkürzel, das ntopng bzw. Cloudflare mitliefert, oder – bei
 Tailscale ohne öffentliche Adresse – aus dem genutzten Relay (ungefähr). Nichts davon fragt einen Online-Dienst.
@@ -17,6 +17,7 @@ from .db import audit, db, get_setting, set_setting
 
 router = APIRouter()
 MAX_POINTS = 1500
+TRAFFIC_DRIVERS = ("ntopng", "mikrotik", "opnsense")  # liefern „remote“ (ntopng immer, Router mit Option „Verbindungen lesen“)
 
 # Bekannte Betreiber (Netzbetreiber-Name aus der ASN-Datei) -> Dienst, wie man ihn kennt
 SERVICES = [("anthropic", "Claude (Anthropic)"), ("amazon", "Amazon / AWS"), ("google", "Google"), ("microsoft", "Microsoft"),
@@ -79,7 +80,7 @@ def _vpn(r, res):
     return out, unplaced
 
 
-def _traffic(r, res):
+def _traffic(r, res, names):
     out = []
     for x in res.get("remote") or []:
         loc = geoip.lookup(x.get("ip")) or {}
@@ -89,7 +90,9 @@ def _traffic(r, res):
             continue
         org = loc.get("org") or x.get("org") or ""
         out.append(dict(kind="traffic", lat=loc["lat"], lon=loc["lon"], cc=loc.get("cc", ""), city=loc.get("city", ""), approx=bool(loc.get("approx")),
-                        label=x.get("name") or x.get("ip"), ip=x.get("ip"), org=org, service=service(org), bytes=x.get("bytes") or 0, source=r["name"]))
+                        label=x.get("name") or x.get("ip"), ip=x.get("ip"), org=org, service=service(org), bytes=x.get("bytes") or 0, source=r["name"],
+                        conns=x.get("conns"), dir=x.get("dir") or "out", ports=x.get("ports") or [],
+                        locals=[names.get(i) or i for i in x.get("locals") or []]))
     return out
 
 
@@ -112,15 +115,24 @@ def _access(c):
 
 def build(c, pid, user):
     pts, unplaced, sources = [], 0, []
-    for r in c.execute("SELECT id, name, driver, state FROM integrations WHERE profile_id=? AND enabled=1 AND driver IN ('overlay','ntopng')", (pid,)):
+    names = {}
+    for d in c.execute("SELECT a.address AS ip, d.name FROM ip_addresses a JOIN devices d ON d.id=a.device_id WHERE a.profile_id=?", (pid,)):
+        names.setdefault(d["ip"], d["name"])
+    for r in c.execute("SELECT id, name, driver, state, options FROM integrations WHERE profile_id=? AND enabled=1 AND driver IN ('overlay',%s)"
+                       % ",".join(f"'{d}'" for d in TRAFFIC_DRIVERS), (pid,)):
         res = json.loads(r["state"] or "{}").get("result") or {}
+        opts = json.loads(r["options"] or "{}")
         if r["driver"] == "overlay":
             p, u = _vpn(r, res)
             unplaced += u
+        elif r["driver"] == "ntopng" or opts.get("conns") == "yes":
+            p = _traffic(r, res, names)
         else:
-            p = _traffic(r, res)
+            continue
         pts += p
-        sources.append(dict(id=r["id"], name=r["name"], driver=r["driver"], points=len(p), remote=len(res.get("remote") or []) if r["driver"] == "ntopng" else None))
+        ci = res.get("conns_info") or {}
+        sources.append(dict(id=r["id"], name=r["name"], driver=r["driver"], points=len(p), error=ci.get("error"),
+                            remote=len(res.get("remote") or []) if r["driver"] != "overlay" else None))
     access, local = None, None
     if user["is_admin"]:
         accesslog.flush(c)

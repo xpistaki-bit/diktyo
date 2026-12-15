@@ -1122,9 +1122,17 @@ animierten Bögen von deinem Standort aus:
 - **VPN-Teilnehmer** (türkis) aus der VPN-Integration (Tailscale, Headscale, ZeroTier). Der Ort kommt aus der öffentlichen
   Adresse des Geräts (Tailscale-API: `clientConnectivity.endpoints`, per SSH: die direkte Verbindung). Ist keine bekannt,
   steht der Punkt ungefähr beim genutzten Tailscale-Relay (z. B. Frankfurt) und hat einen gestrichelten Rand.
-- **Gegenstellen** (violett) aus **ntopng**: mit welchen Servern im Internet deine Geräte reden, z. B. Alexa mit
-  Amazon-Rechenzentren oder der Fernseher mit Netflix. Ohne ntopng sieht díktyo diese Verbindungen nicht – Router geben
-  sie nicht heraus.
+- **Gegenstellen im Internet** (violett): mit welchen Servern deine Geräte reden, z. B. Alexa mit Amazon-Rechenzentren
+  oder der Fernseher mit Netflix – mit Gerätename („von Echo Küche“), Zahl der Verbindungen, Ziel-Ports und (MikroTik,
+  ntopng) Datenmenge. Verbindungen, die **aus dem Internet herein** kommen (über eine Portfreigabe), sind markiert, ihr
+  Bogen läuft zu dir. Quellen:
+  - **MikroTik** oder **OPNsense**: in der Integration *Verbindungen für die Weltkarte lesen* auf „ja“ stellen. díktyo
+    liest dann höchstens alle 5 Minuten die Verbindungstabelle (MikroTik: *IP → Firewall → Connections*, Benutzergruppe
+    mit Recht *read*, Connection-Tracking eingeschaltet; OPNsense: Recht *Diagnostics: Show States*). Ist sie nicht
+    lesbar, bleibt die letzte Liste stehen und der Grund steht unter der Karte.
+  - **ntopng**, wenn es den Internetverkehr sieht.
+
+  FRITZ!Box, ASUS und andere Heimrouter geben ihre Verbindungstabelle nicht heraus.
 - **Zugriffe auf díktyo** (orange, nur für Administratoren): wer díktyo über MCP, API-Token, Browser oder die Anmeldung
   anspricht, zusammengefasst je Absender-Adresse und Programm (keine Pfade, keine Inhalte, 30 Tage). Fehlgeschlagene
   Anmeldungen und abgewiesene Token sind **rot**. Die Zählung lässt sich unten im Reiter ausschalten bzw. leeren.
@@ -1142,7 +1150,8 @@ ungefähre Orte (Tailscale-Relay, Länderkürzel von ntopng oder Cloudflare).
 **Claude, Alexa & Co.:** Claude Code oder Claude Desktop auf deinem Rechner sprechen díktyo aus deinem eigenen Netz an –
 das zählt als „eigenes Netz“, nicht als USA. Aus den USA kommen Anfragen nur, wenn ein Dienst im Internet díktyo direkt
 aufruft (z. B. ein Connector in claude.ai über einen Tunnel). Alexa und andere Geräte bauen Verbindungen *nach außen*
-auf; die erscheinen als Gegenstellen, sobald ntopng den Internetverkehr sieht. Steht díktyo hinter einem Reverse-Proxy
+auf; die erscheinen als Gegenstellen, sobald MikroTik/OPNsense die Verbindungstabelle liefern oder ntopng den
+Internetverkehr sieht. Steht díktyo hinter einem Reverse-Proxy
 oder Cloudflare-Tunnel, wertet es `X-Forwarded-For`, `X-Real-IP` bzw. `CF-Connecting-IP` aus – aber nur, wenn der Proxy
 selbst im eigenen Netz steht.
 

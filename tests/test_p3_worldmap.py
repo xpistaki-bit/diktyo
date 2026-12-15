@@ -212,3 +212,89 @@ def test_tailscale_endpoint_and_ntopng_remote(monkeypatch):
     hs = ntopng.parse_hosts([{"ip": "198.51.100.9", "name": "x", "bytes": {"sent": 1, "recvd": 2}, "country": "us", "is_localhost": False}])
     assert hs[0]["country"] == "US" and not hs[0]["local"]
     assert worldmap.service("Amazon.com, Inc.") == "Amazon / AWS" and worldmap.service("Kleiner ISP") == ""
+
+
+# ------------------------------------------------------------ Verbindungstabellen (MikroTik, OPNsense)
+from app import conntrack  # noqa: E402
+from app.drivers import mikrotik, opnsense  # noqa: E402
+from app.drivers.controller import DriverError  # noqa: E402
+
+
+def _pub(monkeypatch):
+    monkeypatch.setattr(conntrack, "is_local", lambda ip: not str(ip).startswith(("203.0.113.", "198.51.100.")))
+
+
+def test_hostport():
+    assert conntrack.split_hostport("192.0.2.1:443") == ("192.0.2.1", 443)
+    assert conntrack.split_hostport("[2001:db8::1]:443") == ("2001:db8::1", 443)
+    assert conntrack.split_hostport("2001:db8::1") == ("2001:db8::1", None)
+    assert conntrack.split_hostport("192.0.2.1") == ("192.0.2.1", None)
+    assert conntrack.is_local("192.168.1.5") and conntrack.is_local("100.64.1.1") and conntrack.is_local("unsinn") and not conntrack.is_local("8.8.8.8")
+
+
+def test_mikrotik_aggregate(monkeypatch):
+    _pub(monkeypatch)
+    rows = [{"src-address": "192.168.88.20:50000", "dst-address": "203.0.113.5:443", "reply-src-address": "203.0.113.5:443", "protocol": "tcp",
+             "orig-bytes": "1000", "repl-bytes": "9000"},
+            {"src-address": "192.168.88.21:50001", "dst-address": "203.0.113.5:443", "protocol": "tcp", "orig-bytes": "10", "repl-bytes": "90"},
+            # Portfreigabe: aus dem Internet auf die WAN-Adresse, weitergeleitet an 192.168.88.30
+            {"src-address": "198.51.100.9:6000", "dst-address": "203.0.113.1:8443", "reply-src-address": "192.168.88.30:443", "protocol": "tcp"},
+            {"src-address": "192.168.88.20:5353", "dst-address": "192.168.88.1:53", "protocol": "udp"}, "kaputt"]
+    r = conntrack.aggregate(conntrack.mikrotik(rows), wan_ips=["203.0.113.1"])
+    a = {x["ip"]: x for x in r}
+    assert set(a) == {"203.0.113.5", "198.51.100.9"}
+    assert a["203.0.113.5"]["bytes"] == 10100 and a["203.0.113.5"]["conns"] == 2 and a["203.0.113.5"]["locals"] == ["192.168.88.20", "192.168.88.21"]
+    assert a["203.0.113.5"]["dir"] == "out" and a["203.0.113.5"]["ports"] == ["443/tcp"]
+    assert a["198.51.100.9"]["dir"] == "in" and a["198.51.100.9"]["locals"] == ["192.168.88.30"]
+
+
+def test_opnsense_states_only_in(monkeypatch):
+    _pub(monkeypatch)
+    rows = [{"direction": "in", "iface": "lan", "src_addr": "192.168.1.20", "dst_addr": "203.0.113.5", "dst_port": "443", "proto": "tcp", "bytes": "500"},
+            {"direction": "out", "iface": "wan", "src_addr": "203.0.113.1", "dst_addr": "203.0.113.5", "dst_port": "443", "proto": "tcp", "bytes": "500"}]
+    r = conntrack.aggregate(conntrack.opnsense(rows), ["203.0.113.1"])
+    assert len(r) == 1 and r[0]["bytes"] == 500 and r[0]["conns"] == 1 and r[0]["locals"] == ["192.168.1.20"]
+
+
+def test_connections_schedule_and_errors(monkeypatch):
+    _pub(monkeypatch)
+    rows = [{"src-address": "192.168.88.20:1", "dst-address": "203.0.113.5:443", "protocol": "tcp"}]
+    st, res = {}, {"info": {"addresses": ["192.168.88.1"]}}
+    mikrotik.connections({}, st, res, lambda: 1 / 0)  # ausgeschaltet: nichts abfragen
+    assert "remote" not in res
+    conf = {"conns": "yes"}
+    mikrotik.connections(conf, st, res, lambda: rows, now=1000)
+    assert res["remote"][0]["ip"] == "203.0.113.5" and st["conns_ts"] == 1000
+    calls = []
+    mikrotik.connections(conf, st, res, lambda: calls.append(1) or rows, now=1100)  # noch keine 5 Minuten
+    assert not calls and res["remote"]
+    def boom():
+        raise DriverError("Keine Berechtigung")
+    mikrotik.connections(conf, st, res, boom, now=2000)
+    assert res["remote"] and res["conns_info"]["error"] == "Keine Berechtigung"
+    mikrotik.connections(conf, st, res, lambda: None, now=3000)
+    assert "nicht lesbar" in res["conns_info"]["error"]
+    st2, res2 = {}, {"info": {}}
+    mikrotik.connections(conf, st2, res2, lambda: [{"direction": "in", "src_addr": "192.168.1.2", "dst_addr": "198.51.100.3"}], conntrack.opnsense, now=1000)
+    assert res2["remote"][0]["ip"] == "198.51.100.3"
+    assert any(f["key"] == "conns" for f in mikrotik.FIELDS) and any(f["key"] == "conns" for f in opnsense.FIELDS)
+
+
+def test_worldmap_router_connections(tmp_path, monkeypatch):
+    _geo(tmp_path, monkeypatch)
+    real = geoip.public
+    monkeypatch.setattr(geoip, "public", lambda ip: real(ip) or (str(ip).startswith(("192.0.2.", "198.51.100.")) and real("8.8.8.8")))
+    cl = login("welt2@x.de")
+    pid = cl.post("/api/profiles", json={"name": "Router"}, headers=H).json()["profile"]["id"]
+    did = cl.post(f"/api/profiles/{pid}/devices", json={"name": "Echo Küche", "type": "iot"}, headers=H).json()["id"]
+    import json as _j
+    remote = [dict(ip="192.0.2.44", name="", country="", bytes=0, conns=3, dir="out", locals=["192.168.88.20"], ports=["443/tcp"])]
+    with db() as c:
+        c.execute("INSERT INTO ip_addresses(profile_id, device_id, address) VALUES(?,?,?)", (pid, did, "192.168.88.20"))
+        for name, opts in (("MikroTik an", {"conns": "yes"}), ("MikroTik aus", {})):
+            c.execute("INSERT INTO integrations(profile_id, name, driver, host, enabled, state, options, created) VALUES(?,?,?,?,?,?,?,datetime())",
+                      (pid, name, "mikrotik", "192.168.88.1", 1, _j.dumps({"result": {"remote": remote}}), _j.dumps(opts)))
+    j = cl.get(f"/api/profiles/{pid}/worldmap").json()
+    tr = [p for p in j["points"] if p["kind"] == "traffic"]
+    assert len(tr) == 1 and tr[0]["locals"] == ["Echo Küche"] and tr[0]["service"] == "Claude (Anthropic)" and tr[0]["conns"] == 3
+    assert [s["name"] for s in j["sources"]] == ["MikroTik an"]

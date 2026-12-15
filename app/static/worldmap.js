@@ -127,7 +127,7 @@ function wmDots() {
   return (wmDots.d = parts.join(''));
 }
 
-const WM_KIND = { vpn: 'VPN-Teilnehmer', traffic: 'Gegenstellen (ntopng)', access: 'Zugriffe auf díktyo' };
+const WM_KIND = { vpn: 'VPN-Teilnehmer', traffic: 'Gegenstellen im Internet', access: 'Zugriffe auf díktyo' };
 const WM_WHAT = { mcp: 'MCP (KI-Assistent)', api: 'API-Token', web: 'Browser-Sitzung', login: 'Anmeldung', login_fail: 'Fehlgeschlagene Anmeldung' };
 const wmFlag = cc => /^[A-Z]{2}$/.test(cc || '') && cc !== 'EU' ? String.fromCodePoint(...[...cc].map(c => 0x1F1A5 + c.charCodeAt(0))) : '🌐';
 function wmCountry(cc) {
@@ -168,7 +168,7 @@ function wmSvg(data, on, sel) {
   const groups = wmGroups(data.points, on);
   const home = data.home;
   const arcs = home ? groups.filter(g => Math.hypot(wmX(g.lon) - wmX(home.lon), wmY(g.lat) - wmY(home.lat)) > 6).map((g, i) => {
-    const toHome = g.kind !== 'traffic';  // Zugriffe und VPN kommen herein, Gegenstellen werden von hier aus angesprochen
+    const toHome = g.kind !== 'traffic' || g.items.every(p => p.dir === 'in');  // Zugriffe, VPN und Verbindungen von außen kommen herein
     const d = toHome ? wmArc(g, home) : wmArc(home, g);
     const dur = (2.4 + (i % 5) * .45).toFixed(2);
     return `<path class="wm-arc ${g.kind}${g.bad ? ' bad' : ''}" d="${d}"/>${motion ? `<circle class="wm-pkt ${g.kind}${g.bad ? ' bad' : ''}" r="2.2"><animateMotion dur="${dur}s" repeatCount="indefinite" path="${d}" begin="-${(i * .37 % 2).toFixed(2)}s"/></circle>` : ''}`;
@@ -210,11 +210,11 @@ function wmDetails(items) {
   if (!items.length) return `<p class="muted">${t('Punkt oder Land anklicken, um die Einträge zu sehen.')}</p>`;
   return `<div class="table-wrap"><table class="wm-tab"><thead><tr><th>${t('Art')}</th><th>${t('Name / Programm')}</th><th>${t('Netzbetreiber')}</th><th>${t('Ort')}</th><th>${t('Details')}</th></tr></thead><tbody>
     ${items.slice(0, 300).map(p => `<tr class="${p.what === 'login_fail' || p.fails ? 'wm-bad' : ''}"><td><span class="wm-dot ${p.kind}"></span>${h(t(WM_KIND[p.kind]))}</td>
-      <td><b>${h(p.service && p.kind !== 'vpn' ? p.service : p.label)}</b>${p.kind === 'access' ? `<br><small class="muted">${h(t(WM_WHAT[p.what] || p.what))} · ${h(p.label)}</small>` : ''}${p.kind === 'traffic' && p.service && p.label !== p.service ? `<br><small class="muted">${h(p.label)}</small>` : ''}</td>
+      <td><b>${h(p.service && p.kind !== 'vpn' ? p.service : p.label)}</b>${p.kind === 'access' ? `<br><small class="muted">${h(t(WM_WHAT[p.what] || p.what))} · ${h(p.label)}</small>` : ''}${p.kind === 'traffic' && p.service && p.label !== p.service ? `<br><small class="muted">${h(p.label)}</small>` : ''}${p.kind === 'traffic' && (p.locals || []).length ? `<br><small class="muted">${p.dir === 'in' ? t('herein zu {d}', { d: h(p.locals.join(', ')) }) : t('von {d}', { d: h(p.locals.join(', ')) })}</small>` : ''}${p.dir === 'in' || p.dir === 'both' ? ` <span class="badge warn">${t('aus dem Internet herein')}</span>` : ''}</td>
       <td>${h(p.org || '–')}${p.ip ? `<br><small class="muted mono">${h(p.ip)}</small>` : ''}</td>
       <td>${wmFlag(p.cc)} ${h(wmCountry(p.cc))}${p.city ? `<br><small class="muted">${h(p.city)}</small>` : ''}${p.approx ? `<br><small class="muted">${p.how === 'relay' ? t('ungefähr (über Relay {r})', { r: h(p.relay) }) : t('ungefähr (Landesmitte)')}</small>` : ''}</td>
       <td>${p.kind === 'access' ? `${t('{n} Zugriffe', { n: p.hits })}${p.fails ? ` · <b class="errc">${t('{n} abgewiesen', { n: p.fails })}</b>` : ''}<br><small class="muted">${t('zuletzt {w}', { w: wmAgo(p.last) })}</small>`
-        : p.kind === 'traffic' ? (() => { const [v, u] = splitBytes(p.bytes); return `${v} ${u}<br><small class="muted">${h(p.source)}</small>`; })()
+        : p.kind === 'traffic' ? (() => { const [v, u] = splitBytes(p.bytes); return `${p.bytes ? `${v} ${u}` : ''}${p.conns ? `${p.bytes ? ' · ' : ''}${t('{n} Verbindungen', { n: p.conns })}` : ''}${(p.ports || []).length ? `<br><small class="muted mono">${h(p.ports.join(' '))}</small>` : ''}<br><small class="muted">${h(p.source)}</small>`; })()
         : `${p.online ? `<span class="okc">${t('online')}</span>` : `<span class="muted">${t('offline')}</span>`}${p.direct === true ? ` · ${t('direkt')}` : p.direct === false ? ` · ${t('über Relay')}` : ''}${p.os ? `<br><small class="muted">${h(p.os)}</small>` : ''}`}</td></tr>`).join('')}
     </tbody></table></div>${items.length > 300 ? `<p class="muted small">${t('{n} weitere', { n: items.length - 300 })}</p>` : ''}`;
 }
@@ -238,8 +238,10 @@ async function tabWorldmap(ctx) {
     + (data.admin ? ` <button class="sm" data-geo="country">${t('Länderdatei laden (DB-IP, ca. 8 MB)')}</button>` : ` ${t('Ein Administrator kann sie hier laden.')}`));
   else if (!files.asn && data.admin) notes.push(`${t('Optional: Mit der Netzbetreiber-Datei steht bei jeder Adresse, wem sie gehört (z. B. „Anthropic“, „Amazon“).')} <button class="sm" data-geo="asn">${t('Netzbetreiber-Datei laden (ca. 10 MB)')}</button>`);
   if (!data.sources.some(s => s.driver === 'overlay')) notes.push(t('VPN-Teilnehmer erscheinen, sobald eine VPN-Integration (Tailscale, Headscale, ZeroTier) eingerichtet ist.'));
-  if (!data.sources.some(s => s.driver === 'ntopng')) notes.push(t('Wohin deine Geräte verbinden (z. B. Alexa zu Amazon, Fernseher zu Netflix), sieht díktyo nur mit einer Datenquelle für Verbindungen: ntopng als Integration einrichten.'));
-  else if (data.sources.some(s => s.driver === 'ntopng' && s.remote === 0)) notes.push(t('ntopng liefert noch keine Gegenstellen – nach der nächsten Abfrage erscheinen sie hier (dafür muss ntopng den Internetverkehr sehen, z. B. am Spiegelport).'));
+  const traf = data.sources.filter(s => s.remote != null);
+  if (!traf.length) notes.push(t('Wohin deine Geräte verbinden (z. B. Alexa zu Amazon, Fernseher zu Netflix), sieht díktyo nur mit einer Quelle für Verbindungen: bei der MikroTik- oder OPNsense-Integration „Verbindungen für die Weltkarte lesen“ einschalten oder ntopng einrichten.'));
+  for (const s of traf.filter(s => s.error)) notes.push(`<b>${h(s.name)}:</b> ${h(tm(s.error))}`);
+  if (traf.length && traf.every(s => s.remote === 0 && !s.error)) notes.push(t('Noch keine Gegenstellen – nach der nächsten Abfrage erscheinen sie hier (MikroTik/OPNsense lesen die Verbindungstabelle alle 5 Minuten; ntopng muss den Internetverkehr sehen).'));
   if (data.unplaced) notes.push(t('{n} Einträge ohne bekannten Ort (keine öffentliche Adresse bzw. kein Relay bekannt).', { n: data.unplaced }));
   const dbip = Object.values(files).some(f => f.dbip);
 

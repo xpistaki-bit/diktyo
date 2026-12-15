@@ -21,6 +21,8 @@ FIELDS = [
     dict(key="username", label="API-Schlüssel (Key)", type="text", default="", required=True),
     dict(key="password", label="API-Secret", type="password", default="", secret=True),
     dict(key="block_alias", label="Alias für Internetsperre (optional)", type="text", default="", placeholder="z. B. diktyo_block"),
+    dict(key="conns", label="Verbindungen für die Weltkarte lesen", type="select", default="no", options=[
+        ["no", "nein"], ["yes", "ja, alle 5 Minuten (Verbindungstabelle)"]]),
     dict(key="cfg_schedule", label="Konfiguration sichern", type="select", default="weekly", options=[
         ["weekly", "wöchentlich"], ["daily", "täglich"], ["no", "nein"]]),
 ]
@@ -218,7 +220,22 @@ def poll(conf, state):
     fw_list = forwards(raw.get("dnat"))
     if fw_list is not None:
         res["forwards"] = fw_list
-    return res, metrics, dict(state, counters=counters)
+    state = dict(state, counters=counters)
+    from .. import conntrack
+    from .mikrotik import connections
+    connections(conf, state, res, lambda: states(conf), conntrack.opnsense)
+    return res, metrics, state
+
+
+def states(conf):
+    """Firewall-States (Recht „Diagnostics: Show States“); ältere Versionen kennen nur queryStates."""
+    from .. import conntrack
+    with _client(conf) as cl:
+        j = _req(cl, "POST", "diagnostics/firewall/query_states", optional=True,
+                 json={"current": 1, "rowCount": conntrack.MAX_ROWS, "searchPhrase": ""})
+        if j is None:
+            j = _req(cl, "GET", "diagnostics/firewall/query_states", optional=True) or _req(cl, "GET", "diagnostics/firewall/queryStates", optional=True)
+    return None if j is None else _rows(j)
 
 
 def backup(conf, state):
