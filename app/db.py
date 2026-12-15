@@ -697,6 +697,28 @@ MIGRATIONS = [
         data BLOB NOT NULL);
     ALTER TABLE profiles ADD COLUMN photo TEXT NOT NULL DEFAULT '';
     """,
+    # Passkeys (WebAuthn): öffentliche Schlüssel je Konto, kurzlebige Challenges, zufällige Benutzerkennung für den Authenticator
+    """
+    CREATE TABLE passkeys(
+        id INTEGER PRIMARY KEY,
+        user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        cred_id TEXT NOT NULL UNIQUE,
+        public_key BLOB NOT NULL,
+        sign_count INTEGER NOT NULL DEFAULT 0,
+        name TEXT NOT NULL DEFAULT '',
+        rp_id TEXT NOT NULL DEFAULT '',
+        transports TEXT NOT NULL DEFAULT '',
+        created TEXT NOT NULL,
+        last_used TEXT);
+    CREATE INDEX passkeys_user ON passkeys(user_id);
+    CREATE TABLE webauthn_challenges(
+        id TEXT PRIMARY KEY,
+        user_id INTEGER,
+        kind TEXT NOT NULL,
+        challenge TEXT NOT NULL,
+        expires REAL NOT NULL);
+    ALTER TABLE users ADD COLUMN webauthn_handle TEXT NOT NULL DEFAULT '';
+    """,
 ]
 
 

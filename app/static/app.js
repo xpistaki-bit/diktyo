@@ -206,6 +206,37 @@ function viewRestore() {
   };
 }
 
+/* Passkeys (WebAuthn): base64url <-> ArrayBuffer, Browser-Dialog aufrufen, Antwort für den Server aufbereiten */
+const pkB = s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/') + '='.repeat((4 - s.length % 4) % 4)), ch => ch.charCodeAt(0)).buffer;
+const pkS = b => btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+const pkSupported = () => !!(window.PublicKeyCredential && navigator.credentials && window.isSecureContext);
+function pkError(e) {
+  if (e?.name === 'NotAllowedError' || e?.name === 'AbortError') return t('Abgebrochen oder kein passender Passkey');
+  if (e?.name === 'InvalidStateError') return t('Dieser Passkey ist schon angelegt');
+  if (e?.name === 'SecurityError') return t('Passkeys gehen nur über HTTPS mit Namen (oder localhost), nicht über eine IP-Adresse');
+  return e?.message || String(e);
+}
+async function pkCreate(pub) {
+  const o = { ...pub, challenge: pkB(pub.challenge), user: { ...pub.user, id: pkB(pub.user.id) },
+    excludeCredentials: (pub.excludeCredentials || []).map(c => ({ ...c, id: pkB(c.id) })) };
+  const c = await navigator.credentials.create({ publicKey: o });
+  return { id: c.id, rawId: pkS(c.rawId), type: c.type, response: { clientDataJSON: pkS(c.response.clientDataJSON),
+    attestationObject: pkS(c.response.attestationObject), transports: c.response.getTransports?.() || [] } };
+}
+async function pkGet(pub) {
+  const c = await navigator.credentials.get({ publicKey: { ...pub, challenge: pkB(pub.challenge), allowCredentials: [] } });
+  return { id: c.id, rawId: pkS(c.rawId), type: c.type, response: { clientDataJSON: pkS(c.response.clientDataJSON),
+    authenticatorData: pkS(c.response.authenticatorData), signature: pkS(c.response.signature),
+    userHandle: c.response.userHandle ? pkS(c.response.userHandle) : null } };
+}
+async function passkeyLogin() {
+  try {
+    const o = await api('POST', '/api/auth/passkey/options', {});
+    const credential = await pkGet(o.publicKey);
+    afterAuth((await api('POST', '/api/auth/passkey/login', { ticket: o.ticket, credential })).user);
+  } catch (e) { toast(pkError(e), true); }
+}
+
 function viewLogin(mode) {
   if (mode === 'register' && STATE.registration_open) {
     authFrame(t('Konto anlegen'), '', `<form id="f"><label>${t('E-Mail-Adresse')}</label><input name="email" type="email" autocomplete="username" required>
@@ -235,10 +266,14 @@ function viewLogin(mode) {
     authFrame(t('Anmelden'), '', `<form id="f"><label>${t('E-Mail-Adresse')}</label><input name="email" type="email" autocomplete="username" required>
       <label>${t('Passwort')}</label><input name="password" type="password" autocomplete="current-password" required>
       <div class="actions"><a href="#/vergessen">${t('Passwort vergessen?')}</a><button class="pri">${t('Anmelden')}</button></div></form>
+      ${pkSupported() ? `<div class="sso"><span>${t('oder')}</span></div><button type="button" class="btn sso-btn" data-pklogin>
+        <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="9" cy="8" r="4"/><path d="M2 21v-1a6 6 0 0 1 9.5-4.9"/><circle cx="18" cy="13" r="2.5"/><path d="M18 15.5V22l1.5-1.5L18 19"/></svg>
+        ${t('Mit Passkey anmelden')}</button>` : ''}
       ${STATE.oidc?.enabled ? `<div class="sso"><span>${t('oder')}</span></div><a class="btn sso-btn" href="/api/auth/oidc/start?next=${encodeURIComponent(STATE.after || '')}">
         <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2"><circle cx="8" cy="15" r="4"/><path d="M11 12l9-9M17 6l3 3M15 8l2 2"/></svg>
         ${t('Anmelden mit {n}', { n: h(STATE.oidc.label) })}</a>` : ''}
       ${STATE.registration_open ? `<p class="hint">${t('Noch kein Konto?')} <a href="#/registrieren">${t('Konto anlegen')}</a></p>` : ''}`);
+    const pkb = $('[data-pklogin]'); if (pkb) pkb.onclick = passkeyLogin;
     $('#f').onsubmit = async ev => {
       ev.preventDefault();
       try {

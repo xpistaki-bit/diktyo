@@ -97,7 +97,7 @@ díktyo dann beim DNS des Subnetzes ab (Gateway bzw. DNS-Angabe im IPAM), die MA
   wird am Konto gespeichert und folgt dir auf andere Geräte. Topologie-Linien und Diagramme übernehmen die Farben des
   Themes; PDF-Ausgaben bleiben hell.
 
-### Konto absichern: zweiter Faktor und Sitzungen
+### Konto absichern: zweiter Faktor, Passkeys und Sitzungen
 
 díktyo speichert Zugangsdaten für Router, Switches und Server und kann Ports abschalten – deshalb lohnt sich der
 **zweite Faktor**: *Mein Konto* (Klick auf die E-Mail-Adresse oben) *→ Zweiter Faktor → Einrichten*, Passwort eingeben, QR-Code mit einer
@@ -108,6 +108,15 @@ einmalig **10 Wiederherstellungscodes** – sicher aufbewahren, jeder ersetzt ei
   nach 5 falschen Codes beginnt die Anmeldung von vorn.
 - *Angemeldete Sitzungen* listet alle Browser mit Adresse und letzter Aktivität; einzelne oder alle anderen lassen sich
   abmelden. Ein neues Passwort meldet alle anderen Sitzungen ab.
+- **Passkeys:** *Mein Konto → Passkeys → Passkey hinzufügen*, Passwort eingeben, Namen vergeben (z. B. „Laptop“) und
+  im Browser mit Fingerabdruck, Gesicht oder Geräte-PIN bestätigen (Windows Hello, Touch ID, Android, iPhone, Bitwarden,
+  1Password, YubiKey …). Danach meldet *Mit Passkey anmelden* auf der Anmeldeseite ohne Passwort und ohne Code aus der
+  App an – das Gerät hat dich ja schon geprüft. Mehrere Passkeys je Konto sind möglich; die Liste zeigt, wann jeder
+  zuletzt benutzt wurde. *Löschen* sperrt einen Passkey sofort (etwa bei verlorenem Handy). Das Passwort bleibt als
+  Ersatz bestehen.
+  **Voraussetzung:** Browser erlauben Passkeys nur über **HTTPS mit einem Namen** (z. B. hinter dem Reverse-Proxy
+  `https://diktyo.example.org`) oder auf `localhost` – nicht über `http://` und eine IP-Adresse. Ein Passkey gilt nur
+  für die Adresse, unter der er angelegt wurde; wer díktyo unter einer neuen Adresse aufruft, legt ihn dort neu an.
 - **Handy verloren:** Ein Administrator setzt den zweiten Faktor in der Kontenliste zurück (*2FA zurücksetzen*), oder
   auf dem Server: `diktyo reset-2fa deine@adresse.de` (Docker: `docker compose exec diktyo python -m app.cli reset-2fa …`).
 

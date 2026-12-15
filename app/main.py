@@ -194,6 +194,81 @@ def login_totp(request: Request, response: Response, body: dict = Body(...)):
     raise HTTPException(401, err)
 
 
+# ------------------------------------------------------------------ Passkeys (WebAuthn)
+@app.post("/api/auth/passkey/options")
+def passkey_login_options(request: Request):
+    from . import passkeys
+    rate_limit(f"pk-opt:{client_ip(request)}", 60)
+    with db() as c:
+        try:
+            return passkeys.login_options(c, request.headers.get("origin"))
+        except passkeys.PasskeyError as ex:
+            raise HTTPException(400, str(ex))
+
+
+@app.post("/api/auth/passkey/login")
+def passkey_login(request: Request, response: Response, body: dict = Body(...)):
+    """Anmeldung mit Passkey: ersetzt Passwort und zweiten Faktor (das Gerät prüft Fingerabdruck, Gesicht oder PIN)."""
+    from . import passkeys
+    rate_limit(f"login:{client_ip(request)}")
+    with db() as c:
+        try:
+            u, pk = passkeys.login(c, request.headers.get("origin"), body.get("ticket"), body.get("credential"))
+        except passkeys.PasskeyError as ex:
+            err = str(ex)
+        else:
+            start_session(c, response, u["id"], request)
+            users.cleanup(c)
+            audit(c, "auth.login", u["id"], None, dict(ip=client_ip(request), factor="passkey", passkey=pk["name"]))
+            return dict(user=users.public(u))
+    raise HTTPException(401, err)
+
+
+@app.get("/api/auth/passkeys")
+def passkey_list(user=Depends(require_user)):
+    from . import passkeys
+    with db() as c:
+        return dict(passkeys=passkeys.list_for(c, user["id"]))
+
+
+@app.post("/api/auth/passkeys/options")
+def passkey_register_options(request: Request, body: dict = Body(...), user=Depends(require_user)):
+    from . import passkeys
+    rate_limit(f"pk-reg:{user['id']}", 20)
+    with db() as c:
+        _check_pw(_me(c, user), body.get("password"))  # wie beim zweiten Faktor: nur mit Passwort
+        try:
+            return passkeys.register_options(c, user, request.headers.get("origin"))
+        except passkeys.PasskeyError as ex:
+            raise HTTPException(400, str(ex))
+
+
+@app.post("/api/auth/passkeys")
+def passkey_register(request: Request, body: dict = Body(...), user=Depends(require_user)):
+    from . import passkeys
+    with db() as c:
+        try:
+            pk = passkeys.register(c, user, request.headers.get("origin"), body.get("ticket"), body.get("credential"), text(body, "name", 60))
+        except passkeys.PasskeyError as ex:
+            err = str(ex)
+        else:
+            audit(c, "auth.passkey_add", user["id"], None, dict(ip=client_ip(request), name=text(body, "name", 60)))
+            return dict(id=pk, passkeys=passkeys.list_for(c, user["id"]))
+    raise HTTPException(400, err)
+
+
+@app.delete("/api/auth/passkeys/{kid}")
+def passkey_delete(kid: int, request: Request, user=Depends(require_user)):
+    from . import passkeys
+    with db() as c:
+        r = c.execute("SELECT name FROM passkeys WHERE id=? AND user_id=?", (kid, user["id"])).fetchone()
+        if not r:
+            raise HTTPException(404, "Passkey nicht gefunden")
+        c.execute("DELETE FROM passkeys WHERE id=?", (kid,))
+        audit(c, "auth.passkey_del", user["id"], None, dict(ip=client_ip(request), name=r["name"]))
+        return dict(passkeys=passkeys.list_for(c, user["id"]))
+
+
 # ------------------------------------------------------------------ Zweiter Faktor und Sitzungen (eigenes Konto)
 def _me(c, user):
     return c.execute("SELECT * FROM users WHERE id=?", (user["id"],)).fetchone()

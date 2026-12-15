@@ -13,7 +13,8 @@ function recoveryDialog(codes) {
 
 async function accountSecurity(el) {
   let s, ss;
-  try { [s, ss] = await Promise.all([api('GET', '/api/auth/2fa'), api('GET', '/api/auth/sessions')]); } catch (e) { el.innerHTML = `<p class="errtxt">${h(e.message)}</p>`; return; }
+  let pks = { passkeys: [] };
+  try { [s, ss, pks] = await Promise.all([api('GET', '/api/auth/2fa'), api('GET', '/api/auth/sessions'), api('GET', '/api/auth/passkeys')]); } catch (e) { el.innerHTML = `<p class="errtxt">${h(e.message)}</p>`; return; }
   const ua = x => {
     const b = /Firefox\/[\d.]+/.exec(x) || /Edg\/[\d.]+/.exec(x) || /Chrome\/[\d.]+/.exec(x) || /Version\/[\d.]+.*Safari/.exec(x);
     const os = /Windows|Android|iPhone|iPad|Mac OS X|Linux/.exec(x);
@@ -26,6 +27,15 @@ async function accountSecurity(el) {
         <div class="row"><button class="sm" data-rc>${t('Neue Wiederherstellungscodes')}</button><button class="sm danger" data-off>${t('Ausschalten')}</button></div>`
       : `<p class="muted">${t('Schützt díktyo zusätzlich mit einem Code aus einer Authenticator-App (z. B. Aegis, 2FAS, Google Authenticator, Bitwarden). Empfohlen, denn díktyo speichert Zugangsdaten für Router, Switches und Server.')}</p>
         <button class="pri" data-on>${t('Einrichten')}</button>`}</div>
+    <div class="panel" style="margin-top:14px"><div class="row between"><h3 style="margin:0">${t('Passkeys')}</h3>
+        ${pkSupported() ? `<button class="sm pri" data-pkadd>${t('Passkey hinzufügen')}</button>` : ''}</div>
+      <p class="muted small">${t('Anmelden ohne Passwort mit Fingerabdruck, Gesicht oder Geräte-PIN (Windows Hello, Touch ID, Android, iPhone, Bitwarden, YubiKey). Ein Passkey ersetzt Passwort und zweiten Faktor; das Passwort bleibt als Ersatz.')}</p>
+      ${pkSupported() ? '' : `<p class="small" style="color:var(--warn)">${t('Passkeys gehen nur über HTTPS mit Namen (oder localhost), nicht über eine IP-Adresse')}</p>`}
+      ${pks.passkeys.length ? `<div class="table-wrap"><table class="compact pk-tab"><thead><tr><th>${t('Name')}</th><th>${t('Angelegt')}</th><th>${t('Zuletzt benutzt')}</th><th class="pk-addr">${t('Adresse')}</th><th></th></tr></thead><tbody>
+        ${pks.passkeys.map(k => `<tr data-pk="${k.id}"><td>${h(k.name)}</td><td class="mono small">${h(fmtDate(k.created))}</td>
+          <td class="mono small">${k.last_used ? h(fmtDate(k.last_used)) : '–'}</td><td class="mono small pk-addr">${h(k.rp_id)}</td>
+          <td class="act"><button class="sm danger" data-pkdel>${t('Löschen')}</button></td></tr>`).join('')}</tbody></table></div>`
+      : `<p class="muted small">${t('Noch kein Passkey angelegt.')}</p>`}</div>
     <div class="panel" style="margin-top:14px"><div class="row between"><h3 style="margin:0">${t('Angemeldete Sitzungen')}</h3>
         ${ss.sessions.length > 1 ? `<button class="sm" data-others>${t('Alle anderen abmelden')}</button>` : ''}</div>
       <div class="table-wrap" style="margin-top:8px"><table class="compact"><thead><tr><th>${t('Browser')}</th><th>${t('Adresse')}</th><th>${t('Angemeldet')}</th><th>${t('Zuletzt aktiv')}</th><th></th></tr></thead><tbody>
@@ -68,6 +78,26 @@ async function accountSecurity(el) {
     });
     if (ok) { STATE.user.totp = false; toast(t('Zweiter Faktor ausgeschaltet')); accountSecurity(el); }
   };
+  const pkadd = $('[data-pkadd]', el);
+  if (pkadd) pkadd.onclick = async () => {
+    const guess = /iPhone|iPad/.test(navigator.userAgent) ? 'iPhone' : /Android/.test(navigator.userAgent) ? 'Android'
+      : /Mac OS X/.test(navigator.userAgent) ? 'Mac' : /Windows/.test(navigator.userAgent) ? 'Windows' : 'Passkey';
+    const res = await dialog(t('Passkey hinzufügen'), `<p>${t('Zur Sicherheit zuerst das Passwort. Danach fragt der Browser nach Fingerabdruck, Gesicht oder PIN.')}</p>${pwField}
+      <label>${t('Name')}</label><input name="name" maxlength="60" value="${h(guess)}" autocomplete="off">`, {
+      ok: t('Weiter'), onOk: async f => {
+        const v = fd(f);
+        const o = await api('POST', '/api/auth/passkeys/options', { password: v.password });
+        let credential;
+        try { credential = await pkCreate(o.publicKey); } catch (e) { throw new Error(pkError(e)); }
+        return api('POST', '/api/auth/passkeys', { ticket: o.ticket, credential, name: v.name });
+      },
+    });
+    if (res) { toast(t('Passkey angelegt')); accountSecurity(el); }
+  };
+  $$('[data-pkdel]', el).forEach(b => b.onclick = async () => {
+    if (!await confirmDlg(t('Passkey löschen? Die Anmeldung damit geht danach nicht mehr; im Passwort-Manager bzw. auf dem Gerät bleibt er stehen und kann dort entfernt werden.'))) return;
+    try { await api('DELETE', `/api/auth/passkeys/${b.closest('tr').dataset.pk}`); toast(t('Passkey gelöscht')); accountSecurity(el); } catch (e) { toast(e.message, true); }
+  });
   $$('[data-kill]', el).forEach(b => b.onclick = async () => {
     try { await api('DELETE', `/api/auth/sessions/${b.closest('tr').dataset.sid}`); accountSecurity(el); } catch (e) { toast(e.message, true); }
   });

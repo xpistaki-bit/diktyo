@@ -103,7 +103,8 @@ Do not install Docker directly on a Proxmox host; use the LXC instead, or a VM.
   with other accounts as *View*, *Edit* or *Owner* ("Share" in the profile header or My account → Profiles and sharing).
   Administrators can open every profile.
 - **My account** (click your e-mail address in the header, on phones the person icon): password, second factor,
-  signed-in sessions, OIDC link and profiles with sharing. **Settings** has *Profile settings* (notifications and
+  **passkeys** (sign in without password via fingerprint, face or device PIN – Windows Hello, Touch ID, Android,
+  iPhone, Bitwarden, YubiKey; needs HTTPS with a host name or localhost), signed-in sessions, OIDC link and profiles with sharing. **Settings** has *Profile settings* (notifications and
   quarantine of the selected profile) and *System* (administrators: updates, accounts, e-mail, OIDC, detection, AI
   research, backup); every tile has the same header. Sharing, settings, renaming and deleting a profile are buttons on
   its card on the **Profiles** page. Ignored devices have their own collapsible tile in the inbox.

@@ -1286,3 +1286,7 @@ button.unmask{margin-left:4px;padding:0 4px;font-size:12px;vertical-align:middle
 .pav.sm{width:52px;height:52px;border-radius:10px}
 .ph-title{display:flex;align-items:center;gap:14px}
 @media (max-width:520px){.pcards{grid-template-columns:1fr}.pav{width:64px;height:64px}.pav.ini{font-size:22px}}
+
+/* Passkeys: Tabelle im Konto */
+.pk-tab td.mono{white-space:nowrap}
+@media (max-width:520px){.pk-tab .pk-addr{display:none}.pk-tab td.mono{white-space:normal}}

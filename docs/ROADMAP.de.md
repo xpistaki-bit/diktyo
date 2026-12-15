@@ -1,6 +1,6 @@
 # díktyo – Plan, Erweiterungen und Verbesserungen
 
-Stand: Version 0.75.0 (Dezember 2026). Ideen aus NetworkOptimizer, NetAlertX, homelable, reconYa, netronome,
+Stand: Version 0.76.0 (Dezember 2026). Ideen aus NetworkOptimizer, NetAlertX, homelable, reconYa, netronome,
 ZeroTier und ntop sind in Abschnitt 4 eingeordnet (nur Ideen, kein übernommener Code). Die ausführliche Bedienung steht in [ANLEITUNG.de.md](ANLEITUNG.de.md),
 der technische Aufbau in [architecture.md](architecture.md).
 
@@ -104,6 +104,7 @@ der technische Aufbau in [architecture.md](architecture.md).
 | Matter / Thread | Funknetz-Integration liest den Matter-Server (Home-Assistant-Add-on, WebSocket Port 5580): Thread-Geräte als Funkgeräte am Thread-Netz bzw. an ihrem Thread-Router (RLOC16), Signal in dBm (Topologie B, Karte schwächstes zuerst), Rolle; Matter über WLAN/LAN per MAC/IP vorhandenen Geräten zugeordnet; Gerätetyp aus dem Matter-Gerätetyp | 0.74.0 |
 | Bitwarden beim Update, Symbole | Passwortfelder mit gespeichertem Geheimnis bleiben leer (Platzhalter, „löschen“), damit Passwort-Manager keine ausgefüllten Felder sehen; Mesh-Symbol (EBM68 u. a.) neu gezeichnet, Kreise in Lautsprecher, Klingel, Hub, Gerät, Sensor und Standort-Gruppe korrigiert | 0.74.1 |
 | Profilbild | Foto oder Logo je Profil (Profil-Einstellungen), größere Profilkarten mit Bild bzw. Initialen, kleines Bild neben dem Profilnamen; im Browser quadratisch zugeschnitten und verkleinert, nur JPEG/PNG/WebP | 0.75.0 |
+| Passkeys | Anmelden ohne Passwort mit Fingerabdruck, Gesicht oder Geräte-PIN (WebAuthn): Passkeys in *Mein Konto* anlegen, benennen, löschen; Knopf *Mit Passkey anmelden*; ersetzt Passwort und zweiten Faktor; ohne Zusatzbibliothek (ES256, EdDSA, RS256) | 0.76.0 |
 | MikroTik und Sprache | MikroTik über die RouterOS-API (Port 8728/8729, RouterOS 6 und 7) als Standard, REST weiter wählbar, kein SSH-Backup mehr (RouterOS hat eigene Backups); alle Server-Meldungen, Aktionen, Diagnosen und gespeicherten Fehler auf Englisch, wenn Englisch gewählt ist (auch in Benachrichtigungen), Test gegen fehlende Übersetzungen; automatisch erzeugte Gerätenamen auf Englisch | 0.33.1 |
 | Netzplan-Export | Topologie als SVG, PNG (doppelte Auflösung), draw.io (Geräte mit IP/MAC/Typ/Modell/Standort als Eigenschaften) und Poster-PDF A4–A0 mit Schriftfeld, wahlweise auf A4 gekachelt mit Überlappung und Blattnummern; Gruppen aufklappbar; in Topologie und Ausgabe | 0.33 |
 
@@ -192,7 +193,7 @@ Einschätzung: Nutzen ★–★★★, Aufwand S/M/L.
 | Idee | Nutzen | Aufwand |
 |---|---|---|
 | IPv6-Geräte passiv erkennen (Neighbor-Tabelle) | ★★ | S |
-| Passkeys (WebAuthn) und „2FA für alle Pflicht“ | ★★ | M |
+| ~~Passkeys (WebAuthn)~~ (0.76); offen: „2FA für alle Pflicht“ | ★★ | S |
 | Abmelden auch beim OIDC-Anbieter (RP-initiated logout) | ★ | S |
 | Audit-Log-Ansicht in der Oberfläche | ★ | S |
 | Erledigt: ~~Sicherheits-Check mit Punktzahl~~ (0.48, meldet auch neue riskante offene Dienste), ~~Portfreigaben- und UPnP-Übersicht~~ (0.45), ~~Quarantäne für neue Geräte~~ (0.13), ~~Quarantäne/Internetsperre über OPNsense und MikroTik~~ (0.51), ~~Vergleich offener Ports~~ (0.14), ~~2FA und Sitzungen~~ (0.20), ~~OIDC~~ (0.32), ~~Alarm bei doppelten IP-/MAC-Adressen~~ (0.49), ~~Passive DHCP-Erkennung und DHCP-Leases~~ (0.55/0.56), ~~Regeln für neue Geräte („Hersteller X → Gruppe IoT, Standort Keller“)~~ (0.58) | | |
