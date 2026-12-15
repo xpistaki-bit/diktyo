@@ -739,7 +739,7 @@ alle. Nur lesend.
 - **Schlüssel:** Läuft der Schlüssel eines Teilnehmers in 14 Tagen ab (oder ist abgelaufen), steht das in der Übersicht;
   einmal je Ablaufdatum kommt die Benachrichtigung *VPN: Schlüssel eines Teilnehmers läuft ab*.
 
-### Zigbee2MQTT / Z-Wave JS (Funknetze über MQTT)
+### Zigbee2MQTT / Z-Wave JS / Matter (Funknetze)
 
 *+ Zigbee2MQTT / Z-Wave JS*: díktyo liest über den MQTT-Broker (z. B. Mosquitto in Home Assistant – dann die IP von Home
 Assistant und Port 1883) die Funkgeräte und legt sie als Geräte **ohne IP-Adresse** an (erkannt an der IEEE-Adresse bzw.
@@ -752,6 +752,21 @@ der Knotennummer). Nur lesend.
   bis zu einer Minute. Ohne Netzkarte hängen alle Geräte direkt am Koordinator.
 - **Z-Wave JS UI:** in Z-Wave JS UI unter *Einstellungen → MQTT* das Gateway einschalten; Präfix (Standard „zwave“) als
   Basisthema und den Gateway-Namen (Standard „zwave-js-ui“) eintragen. Status je Knoten (lebendig, schlafend, tot).
+- **Matter / Thread:** Funknetz *Matter / Thread (Matter-Server)* wählen und die Adresse des Matter-Servers eintragen – in
+  Home Assistant ist das das Add-on *Matter Server*, also die IP von Home Assistant – mit **Port 5580** (kein Benutzer,
+  kein Passwort; der Port muss im Netz erreichbar sein, beim Add-on unter *Netzwerk* freigeben). díktyo fragt den
+  Matter-Server per WebSocket nach allen Knoten (`get_nodes`) und liest nur:
+  - **Thread-Geräte** werden Funkgeräte wie bei Zigbee: Router (Steckdosen, Lampen mit Dauerstrom) hängen am Knoten
+    **Thread-Netz** (mit Netzname und Kanal), Endgeräte (z. B. Fenster- und Wettersensoren) an ihrem Thread-Router. Am Gerät
+    steht das **Signal in dBm** (Balken in Topologie B: grün ab −67, gelb bis −75, rot darunter); die Karte der Integration
+    listet das Signal je Gerät, schwächstes zuerst, mit der Thread-Rolle (Leader, Router, Endgerät, schlafend).
+  - **Matter über WLAN oder LAN** ordnet díktyo per MAC bzw. IP vorhandenen Geräten zu (Hersteller, Modell, Firmware am
+    Gerät); unbekannte kommen in den Posteingang. Ihre Verbindung kommt weiter vom Router, nicht vom Thread-Netz.
+  - Den Gerätetyp (Lampe, Steckdose, Sensor, Thermostat) nimmt díktyo aus dem Matter-Gerätetyp, den Namen aus der
+    Matter-Bezeichnung oder aus Hersteller und Produkt. Namen aus Home Assistant übernimmt die Home-Assistant-Integration
+    nur für Geräte mit MAC – Thread-Geräte benennst du bei Bedarf in díktyo um.
+  - Thread-Border-Router, die selbst keine Matter-Geräte sind (z. B. ein Apple TV oder der Funk-Stick an Home Assistant),
+    sieht der Matter-Server nicht; ihre Router hängen dann direkt am Thread-Netz.
 - **Topologie:** neue Verbindungsart **Funk** (violett gepunktet). Der Koordinator hängt am Rechner mit dem MQTT-Broker,
   Router und Endgeräte an ihrem Elternknoten; ab 4 Geräten an einem Knoten fasst díktyo sie zur Box „Funkgeräte“ zusammen.
   Statt der IP steht die LQI am Gerät.

@@ -117,11 +117,13 @@ DRIVER_STEPS.overlay = [
   '<b>ZeroTier:</b> auf my.zerotier.com unter Account → API Access Tokens ein Token erzeugen, als Passwort eintragen, dazu die Netz-ID. Für „direkt/Relay“ optional die lokale API eines Knotens: Adresse, Port 9993 und das Token aus <span class="mono">authtoken.secret</span> (der Knoten muss mit <span class="mono">allowManagementFrom</span> Zugriffe von díktyo erlauben).',
   'Teilnehmer, die díktyo schon kennt (gleicher Hostname), bekommen nur ihre VPN-Adresse dazu. Unbekannte (z. B. Handys unterwegs) erscheinen als eigene Geräte am VPN-Netz.',
 ];
-DRIVER_HELP.radio = 'díktyo liest nur: Funkgeräte mit Hersteller, Modell, Rolle, Verbindungsqualität (LQI) und Erreichbarkeit; sie hängen in der Topologie als eigene Gruppe am Koordinator bzw. an ihrem Router.';
+DRIVER_HELP.radio = 'díktyo liest nur: Funkgeräte mit Hersteller, Modell, Rolle, Verbindungsqualität (LQI bzw. Signal in dBm) und Erreichbarkeit; sie hängen in der Topologie als eigene Gruppe am Koordinator, am Thread-Netz bzw. an ihrem Router.';
 DRIVER_STEPS.radio = [
   '<b>Zigbee2MQTT:</b> Adresse des MQTT-Brokers (z. B. Mosquitto in Home Assistant – dann die IP von Home Assistant, Port 1883) und einen MQTT-Benutzer eintragen. Basisthema leer lassen, wenn es in Zigbee2MQTT „zigbee2mqtt“ heißt.',
   'Erreichbarkeit gibt es, wenn in Zigbee2MQTT unter Einstellungen → Verfügbarkeit („availability“) eingeschaltet ist. Die <b>Netzkarte</b> zeigt, welches Gerät an welchem Router hängt, und die LQI je Verbindung; sie belastet das Funknetz kurz und dauert bis zu einer Minute, daher höchstens alle 6 Stunden.',
   '<b>Z-Wave JS UI:</b> in Z-Wave JS UI unter Einstellungen → MQTT das Gateway einschalten; Präfix (Standard „zwave“) als Basisthema und den Namen des Gateways (Standard „zwave-js-ui“) eintragen.',
+  '<b>Matter / Thread:</b> Adresse des Matter-Servers eintragen – in Home Assistant das Add-on „Matter Server“, also die IP von Home Assistant – und Port 5580. Kein Benutzer, kein Passwort; der Port muss im Netz erreichbar sein (beim Add-on unter Netzwerk freigeben).',
+  'Thread-Geräte erscheinen als Funkgeräte am Knoten „Thread-Netz“ bzw. an ihrem Thread-Router, mit Signal in dBm. Matter-Geräte über WLAN oder LAN ordnet díktyo per MAC/IP den vorhandenen Geräten zu; ihre Verbindung kommt weiter vom Router.',
   'Funkgeräte haben keine IP-Adresse; díktyo erkennt sie an der IEEE-Adresse bzw. Knotennummer und legt sie beim ersten Abruf ohne Meldung an.',
 ];
 DRIVER_HELP.nas = 'díktyo liest nur: Modell, Version, Auslastung, Volumes/Pools, Laufwerke mit Temperatur und Zustand, Dienste/Container und Warnungen. Probleme werden einmal gemeldet.';
@@ -877,11 +879,27 @@ function vpnCard(i) {
       </tbody></table></div></details>` : ''}`;
 }
 
+function matterCard(i, ns) {
+  const inf = (i.result || {}).info || {}, s = i.summary || {};
+  const th = ns.filter(n => n.role !== 'ip'), off = ns.filter(n => n.online === false);
+  const role = { leader: t('Leader'), router: t('Router'), reed: t('Router-fähig'), end: t('Endgerät'), sleepy: t('Endgerät (schlafend)') };
+  const sig = th.filter(n => n.rssi != null).sort((a, b) => a.rssi - b.rssi);
+  return `<div class="kv"><span>Matter-Server <b>${h(inf.version || '')}</b></span>
+      ${inf.thread ? `<span>Thread${inf.network ? ` „${h(inf.network)}“` : ''}${inf.channel ? `, ${t('Kanal')} ${h(inf.channel)}` : ''}: <b>${inf.thread}</b> (${th.filter(n => n.role === 'router').length} ${t('Router')})</span>` : ''}
+      ${inf.ip ? `<span>${t('Matter über WLAN/LAN')}: <b>${inf.ip}</b></span>` : ''}
+      ${off.length ? `<span class="warnc">${t('{n} nicht erreichbar', { n: off.length })}</span>` : ''}</div>
+    ${sig.length ? `<details><summary class="small">${t('Thread-Signal (schwächstes zuerst)')}</summary><div class="table-wrap"><table class="compact"><thead><tr><th>${t('Gerät')}</th><th>${t('Rolle')}</th><th>${t('Signal')}</th><th></th></tr></thead><tbody>
+      ${sig.slice(0, 40).map(n => `<tr><td>${h(n.name)}</td><td class="small">${role[n.thread_role] || ''}</td>
+        <td class="mono small ${n.rssi < -80 ? 'errtxt' : n.rssi < -70 ? 'warnc' : ''}">${n.rssi} dBm</td><td class="small">${n.online === false ? `<span class="errtxt">${t('offline')}</span>` : ''}</td></tr>`).join('')}</tbody></table></div>
+      <p class="muted small">${t('Signal zum Elternknoten: über −70 dBm gut, unter −80 dBm schwach. Hilft oft: ein Thread-Router (Steckdose, Lampe mit Dauerstrom) in der Nähe.')}</p></details>` : ''}
+    ${s.new ? `<p class="small muted">${t('{n} neue Funkgeräte beim letzten Abruf', { n: s.new })}</p>` : ''}`;
+}
 function radioCard(i) {
   const r = i.result || {}, inf = r.info || {}, ns = (r.nodes || []).filter(n => n.role !== 'coordinator'), s = i.summary || {};
   const role = { router: t('Router'), end: t('Endgerät') };
   const weak = ns.filter(n => n.lqi != null).sort((a, b) => a.lqi - b.lqi);
   const off = ns.filter(n => n.online === false);
+  if (inf.kind === 'matter') return matterCard(i, ns);
   return `<div class="kv"><span>${inf.kind === 'zwavejs' ? 'Z-Wave JS UI' : 'Zigbee2MQTT'} <b>${h(inf.version || '')}</b></span>${inf.coordinator ? `<span>${t('Koordinator')}: <b>${h(inf.coordinator)}</b></span>` : ''}
       <span>${t('Geräte')}: <b>${ns.length}</b> (${ns.filter(n => n.role === 'router').length} ${t('Router')})</span>
       ${off.length ? `<span class="warnc">${t('{n} nicht erreichbar', { n: off.length })}</span>` : ''}

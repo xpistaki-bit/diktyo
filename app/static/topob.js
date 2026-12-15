@@ -128,7 +128,7 @@ function tbHtml(roots, size, q) {
         `tb-node inet ${statusCls(n.online)}`, `title="${h(n.source ? t_('Quelle: {n}', { n: n.source }) : t_('Kein WAN-Status – FRITZ!Box-Integration einrichten'))}"`);
     }
     if (t.kind === 'dev') {
-      const n = t.n, ports = n.ports_total ? `<span class="tb-ports">${n.ports_used}/${n.ports_total}</span>` : '';
+      const n = t.n, ports = n.ports_total ? `<span class="tb-ports">${n.ports_used}/${n.ports_total}</span>` : tbSig(n);
       return box(t, `${tbIcon(n.type, 24)}<div class="tb-txt"><b>${h(n.name)}</b><small>${h(n.model || typeName(n.type))}</small>
           <small class="mono">${h(n.ip || '')}</small></div>${tbDot(n.online)}${ports}${n.fw_update ? `<span class="tb-fw" title="${h(t_('Firmware-Update verfügbar'))}">⬆</span>` : ''}`,
         `tb-node ${statusCls(n.online)}${tbMatch(n, q) ? ' hit' : ''}${tabTopoB.cur?.sel?.id === t.id ? ' sel' : ''}`, `data-node="${h(t.id)}" data-dev="${n.device_id}"`);
@@ -144,7 +144,7 @@ function tbHtml(roots, size, q) {
     }
     const tiles = t.items.slice(0, TB.MAXT).map(({ n, e }) => {
       const meta = e && (e.down_bps != null || e.up_bps != null) ? tbRate(e.down_bps, e.up_bps) : e?.today_bytes ? `Σ ${fmtBytes(e.today_bytes)}` : n.lqi != null ? `LQI ${n.lqi}` : e?.label || '';
-      return `<div class="tb-tile ${statusCls(n.online)}${tbMatch(n, q) ? ' hit' : ''}" data-tdev="${n.device_id}" title="${h([n.name, n.ip, n.mac].filter(Boolean).join(' · '))}">
+      return `<div class="tb-tile ${statusCls(n.online)}${tbMatch(n, q) ? ' hit' : ''}${tbHasSig(n) ? ' has-sig' : ''}" data-tdev="${n.device_id}" title="${h([n.name, n.ip, n.mac].filter(Boolean).join(' · '))}">
         ${tbIcon(n.type, 18)}<div class="tb-txt"><b>${tbDot(n.online)}${h(n.name)}</b><small class="mono">${h(n.ip || typeName(n.type))}</small></div>${meta ? `<span class="tb-meta">${h(meta)}</span>` : ''}${tbSig(n)}</div>`;
     }).join('') + (t.items.length > TB.MAXT ? `<button type="button" class="tb-more" data-list="${h(t.id)}">${t_('+{n} weitere – Liste', { n: t.items.length - TB.MAXT })}</button>` : '');
     return box(t, `${head}<div class="tb-grid" style="grid-template-columns:repeat(${t.cols},${TB.TW}px)">${tiles}</div>`,

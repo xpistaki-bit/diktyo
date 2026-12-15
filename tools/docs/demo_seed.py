@@ -164,6 +164,21 @@ with db() as c:
         signal={"02:00:5E:00:01:65": -48, "02:00:5E:00:01:66": -57, "02:00:5E:00:01:67": -63, "02:00:5E:00:01:68": -71,
                 "02:00:5E:00:01:69": -54, "02:00:5E:00:01:6A": -81},
 )))
+    # Matter/Thread über den Matter-Server in Home Assistant: zwei Thread-Router, drei Endgeräte (eins mit schwachem Signal)
+    from app import integrations as _integ
+    from app.drivers import radio as _radio
+    th = lambda nid, vendor, prod, label, role, rloc, nb, dtype=None, avail=True: {"node_id": nid, "available": avail, "attributes": {
+        "0/40/1": vendor, "0/40/3": prod, "0/40/5": label, "0/40/10": "1.4.2", "0/49/65532": 2, "0/53/0": 25, "0/53/1": role, "0/53/2": "Heimnetz-Thread",
+        "0/53/64": rloc, "0/53/7": nb, **({"1/29/0": [{"0": dtype, "1": 1}]} if dtype else {})}}
+    mres = _radio.parse_matter([
+        th(1, "Eve Systems", "Eve Energy", N("Steckdose Küche"), 6, 0x0400, [{"2": 0x0800, "6": -55, "13": False}], 0x010A),
+        th(2, "Nanoleaf", "Essentials A19", N("Lampe Flur"), 5, 0x0800, [{"2": 0x0400, "6": -57, "13": False}], 0x010D),
+        th(3, "Eve Systems", "Eve Door & Window", N("Fenster Bad"), 2, 0x0401, [{"2": 0x0400, "6": -63}], 0x0015),
+        th(4, "Eve Systems", "Eve Weather", N("Balkon"), 2, 0x0801, [{"2": 0x0800, "6": -84}], 0x0302),
+        th(5, "Eve Systems", "Eve Thermo", N("Heizung Bad"), 2, 0x0402, [{"2": 0x0400, "6": -69}], 0x0301)], {"sdk_version": "2025.9.0"})
+    mres = dict(info=mres[0], nodes=mres[1])
+    mi = integ("radio", "Matter (Thread)", "192.0.2.20", None, dict(summary=dict(devices=6, new=0, links=6), result=_integ._slim("radio", mres)), 300)
+    _integ.apply_radio(c, c.execute("SELECT * FROM integrations WHERE id=?", (mi,)).fetchone(), mres)
     # Messwerte: WAN, Ports, Antwortzeiten der letzten 2 Tage
     for i in range(0, 2 * 86400, 300):
         ts = t - 2 * 86400 + i

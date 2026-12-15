@@ -474,13 +474,20 @@ The integration "VPN network" reads the members of a Tailscale tailnet (API), a 
 added; unknown members become devices at a "<service> network" device with the new link type "VPN". Expiring node keys
 show up on the overview and are reported once.
 
-## Zigbee2MQTT / Z-Wave JS
+## Zigbee2MQTT / Z-Wave JS / Matter (Thread)
 
-The integration "Zigbee2MQTT / Z-Wave JS" reads the radio devices through the MQTT broker (e.g. Mosquitto in Home
+The integration "Zigbee2MQTT / Z-Wave JS / Matter (Thread)" reads the radio devices through the MQTT broker (e.g. Mosquitto in Home
 Assistant): vendor, model, role (coordinator/router/end device), power source and – with availability enabled in
 Zigbee2MQTT – reachability; optionally the Zigbee network map (every 6 hours) for the parent router and the link quality
 (LQI). Devices are added without IP address and appear in the topology with the new link type "radio", grouped under the
 coordinator or their router, with the LQI shown on the node. Z-Wave JS UI via its MQTT gateway API (getNodes).
+
+**Matter / Thread** reads the Matter server (python-matter-server, the Home Assistant "Matter Server" add-on, WebSocket on
+port 5580, read-only, no extra dependency). Thread devices become radio devices: routers hang on a "Thread network" node
+(network name, channel), end devices on their Thread router (parent found via RLOC16), each with its signal strength in
+dBm from the Thread neighbour table – shown as bars in Topology B and listed weakest-first on the integration card. Matter
+devices on Wi-Fi or Ethernet are matched to existing devices by MAC/IP (vendor, model, firmware); their link still comes
+from the router. Device types come from the Matter device type (light, plug, sensor, thermostat).
 
 ## Anomaly detection
 

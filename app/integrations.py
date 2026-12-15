@@ -264,7 +264,7 @@ def _slim_view(driver, res):
         return dict(info=res.get("info"), nodes=[{k: n.get(k) for k in ("key", "name", "hostname", "ips", "os", "version", "online", "direct", "relay",
                                                                         "endpoint", "key_expiry", "update", "user")} for n in res.get("nodes", [])][:500])
     if driver == "radio":
-        return dict(info=res.get("info"), nodes=[{k: n.get(k) for k in ("key", "name", "role", "type", "lqi", "online", "power", "parent")}
+        return dict(info=res.get("info"), nodes=[{k: n.get(k) for k in ("key", "name", "role", "type", "lqi", "online", "power", "parent", "rssi", "thread_role", "transport")}
                                                  for n in res.get("nodes", [])][:600])
     if driver == "nas":
         return {k: res.get(k) for k in ("info", "volumes", "disks", "services", "problems")}
@@ -1239,15 +1239,41 @@ def apply_overlay(c, row, res):
 
 
 def apply_radio(c, row, res):
-    """Zigbee2MQTT / Z-Wave JS: Funkgeräte als Geräte ohne IP (Schlüssel: IEEE-Adresse bzw. Knoten-ID in data.radio), am
-    Elternknoten (Router bzw. Koordinator) mit der Verbindungsart „radio“; der Koordinator hängt am Rechner mit dem
-    MQTT-Broker (falls bekannt). Online-Status aus der Verfügbarkeit. Beim ersten Abruf keine „Neues Gerät“-Meldungen."""
+    """Zigbee2MQTT / Z-Wave JS / Matter-Thread: Funkgeräte als Geräte ohne IP (Schlüssel: IEEE-Adresse bzw. Knoten-ID in
+    data.radio), am Elternknoten (Router bzw. Koordinator/Thread-Netz) mit der Verbindungsart „radio“; der Koordinator hängt
+    am Rechner mit dem MQTT-Broker bzw. Matter-Server (falls bekannt). Online-Status aus der Verfügbarkeit. Beim ersten
+    Abruf keine „Neues Gerät“-Meldungen. Matter-Geräte über WLAN/Ethernet (role="ip") werden per MAC/IP vorhandenen
+    Geräten zugeordnet (data.matter) oder neu in den Posteingang gelegt – ohne Funk-Verbindung, die kommt vom Router."""
     pid = row["profile_id"]
     opts = json.loads(row["options"] or "{}")
     info, nodes = res.get("info") or {}, res.get("nodes") or []
-    src = "zigbee" if info.get("kind") == "zigbee2mqtt" else "zwave"
+    src = {"zigbee2mqtt": "zigbee", "matter": "matter"}.get(info.get("kind"), "zwave")
     st = json.loads(row["state"] or "{}")
     first = not st.get("radio_init")
+    ip_nodes = [n for n in nodes if n.get("role") == "ip"]
+    nodes = [n for n in nodes if n.get("role") != "ip"]
+    known_m = {r["k"]: r["id"] for r in c.execute("""SELECT id, json_extract(data,'$.matter.key') AS k FROM devices
+                                                     WHERE profile_id=? AND json_extract(data,'$.matter.integration')=?""", (pid, row["id"]))}
+    new_ip = 0
+    for n in ip_nodes:
+        meta = dict(integration=row["id"], key=n["key"], transport=n.get("transport"), vendor=n["vendor"], model=n["model"],
+                    firmware=n.get("firmware") or "", available=n["online"], ts=now())
+        did = known_m.get(n["key"]) or _find_device(c, pid, n.get("mac") or "", (n.get("ips") or [""])[0])
+        if not did:
+            if not (n.get("mac") or n.get("ips")):
+                continue  # ohne MAC und IP lässt sich das Gerät keinem Netzgerät zuordnen
+            did = _new_device(c, pid, n["name"], n["type"], n.get("mac") or "", n.get("ips") or [], "matter", n["model"], n["vendor"],
+                              data=dict(matter=meta))
+            new_ip += 1
+            if not first:
+                runner.event(c, pid, "new_device", did, name=n["name"], ip=(n.get("ips") or [""])[0], mac=n.get("mac") or "",
+                             label=n["model"], source=src)
+            continue
+        r = c.execute("SELECT data FROM devices WHERE id=?", (did,)).fetchone()
+        data = json.loads(r["data"] or "{}")
+        data["matter"] = meta
+        c.execute("UPDATE devices SET data=?, manufacturer=CASE WHEN manufacturer='' THEN ? ELSE manufacturer END, "
+                  "model=CASE WHEN model='' THEN ? ELSE model END WHERE id=?", (json.dumps(data, ensure_ascii=False), n["vendor"], n["model"], did))
     by_key = {r["k"]: r["id"] for r in c.execute("""SELECT id, json_extract(data,'$.radio.key') AS k FROM devices
                                                     WHERE profile_id=? AND json_extract(data,'$.radio.integration')=?""", (pid, row["id"]))}
     host = _find_device(c, pid, "", row["host"])
@@ -1263,7 +1289,8 @@ def apply_radio(c, row, res):
         r = c.execute("SELECT data, manufacturer, model FROM devices WHERE id=?", (did,)).fetchone()
         data = json.loads(r["data"] or "{}")
         data["radio"] = dict(integration=row["id"], kind=src, key=n["key"], role=n["role"], power=n["power"], lqi=n["lqi"],
-                             parent_lqi=n["parent_lqi"], vendor=n["vendor"], model=n["model"], description=n["description"], ts=now())
+                             parent_lqi=n["parent_lqi"], vendor=n["vendor"], model=n["model"], description=n["description"], ts=now(),
+                             rssi=n.get("rssi"), thread_role=n.get("thread_role") or "", firmware=n.get("firmware") or "")
         c.execute("UPDATE devices SET data=?, manufacturer=CASE WHEN manufacturer='' THEN ? ELSE manufacturer END, "
                   "model=CASE WHEN model='' THEN ? ELSE model END WHERE id=?", (json.dumps(data, ensure_ascii=False), n["vendor"], n["model"], did))
         dev_of[n["key"]] = did
@@ -1276,7 +1303,7 @@ def apply_radio(c, row, res):
             runner._set_online(c, did, 1 if n["online"] else 0, now(), src)
     st["radio_init"] = True
     c.execute("UPDATE integrations SET state=? WHERE id=?", (json.dumps(st, ensure_ascii=False), row["id"]))
-    return dict(devices=len(nodes), new=new, links=links, online=info.get("online", 0), mapped=bool(info.get("mapped")))
+    return dict(devices=len(nodes) + len(ip_nodes), new=new + new_ip, links=links, online=info.get("online", 0), mapped=bool(info.get("mapped")))
 
 
 def apply_nas(c, row, res):

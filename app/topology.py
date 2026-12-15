@@ -129,7 +129,8 @@ def build(c, pid, expanded=(), status="confirmed", traffic=False, filt=None):
                     mac=d["mac"], online=d["online"], last_seen=d["last_seen"], model=" ".join(x for x in (d["manufacturer"], d["model"]) if x),
                     ports_total=d["ports_total"], ports_used=d["ports_used"], location=d["location"], depth=depth, fw_update=d.get("fw_update", False),
                     context=d["id"] in context, hostname=d.get("hostname") or "", lqi=(radio.get(d["id"]) or {}).get("lqi"),
-                    signal=(sig.get(d["id"]) or {}).get("dbm"), signal_src=(sig.get(d["id"]) or {}).get("source"))
+                    signal=(sig.get(d["id"]) or {}).get("dbm", (radio.get(d["id"]) or {}).get("rssi")),
+                    signal_src=(sig.get(d["id"]) or {}).get("source") or ("Thread" if (radio.get(d["id"]) or {}).get("rssi") is not None else None))
 
     def place(d, depth):
         n = node_of(d, depth)

@@ -1268,3 +1268,5 @@ table.tb-table tr.off td{background:rgba(var(--err-rgb),.07)} table.tb-table tr.
 .tb-sig.q4 rect.on,.tb-sig.q3 rect.on{fill:var(--ok)} .tb-sig.q2 rect.on{fill:var(--warn)} .tb-sig.q1 rect.on{fill:var(--err)}
 .tb-sig.q1 span{color:var(--err)} .tb-sig.q2 span{color:var(--warn)}
 .tb-dtab{overflow-x:auto} table.tb-table td.nowrap{white-space:nowrap}
+.tb-node>.tb-sig{position:absolute;right:9px;bottom:7px}
+.tb-tile.has-sig .tb-txt{padding-right:40px}

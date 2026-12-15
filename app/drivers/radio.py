@@ -9,7 +9,15 @@ Zigbee2MQTT (Basisthema, Standard „zigbee2mqtt“):
   belastet das Funknetz kurz und dauert bis zu einer Minute – daher nur alle map_hours Stunden.
 Z-Wave JS UI (MQTT-Gateway, Präfix Standard „zwave“, Gateway-Name Standard „zwave-js-ui“): API-Aufruf getNodes über
 <präfix>/_CLIENTS/ZWAVE_GATEWAY-<name>/api/getNodes/set; Knoten mit Status (Alive/Dead/Asleep), Hersteller, Produkt.
-Ergebnis: info, nodes=[{key, name, type, vendor, model, description, role, power, lqi, online, parent, parent_lqi}].
+Matter-Server (python-matter-server, in Home Assistant das Add-on „Matter Server“; WebSocket ws://<host>:5580/ws):
+Befehl get_nodes; je Knoten Basic Information (0/40: Hersteller, Produkt, Bezeichnung, Firmware), Network Commissioning
+(0/49 FeatureMap: WLAN/Thread/Ethernet), Thread-Diagnose (0/53: Rolle, Kanal, Netzname, RLOC16, Nachbartabelle mit
+RSSI) und General Diagnostics (0/51/0: Netzwerkschnittstellen mit MAC und IP).
+- Thread-Geräte werden Funkgeräte wie bei Zigbee: Endgeräte hängen an ihrem Thread-Router (RLOC16 des Elternteils =
+  eigene RLOC16 & 0xFC00), Router am Knoten „Thread-Netz“; rssi = mittleres Signal zum Elternteil (dBm).
+- Matter-Geräte über WLAN/Ethernet tragen MAC und IP; díktyo ordnet sie vorhandenen Geräten zu (role="ip").
+Ergebnis: info, nodes=[{key, name, type, vendor, model, description, role, power, lqi, online, parent, parent_lqi,
+  (Matter:) rssi, transport, thread_role, mac, ips, firmware}].
 """
 import json
 import re
@@ -18,15 +26,16 @@ import time
 
 from .controller import DriverError
 
-NAME = "Zigbee2MQTT / Z-Wave JS (MQTT)"
+NAME = "Zigbee2MQTT / Z-Wave JS / Matter (Thread)"
 DEFAULT_INTERVAL = 300
 FIELDS = [
-    dict(key="kind", label="Funknetz", type="select", default="zigbee2mqtt", options=[["zigbee2mqtt", "Zigbee2MQTT"], ["zwavejs", "Z-Wave JS UI (MQTT-Gateway)"]]),
-    dict(key="host", label="MQTT-Broker (Adresse)", type="text", default="", required=True, placeholder="z. B. 192.168.1.9"),
-    dict(key="port", label="Port", type="number", default=1883),
-    dict(key="username", label="MQTT-Benutzer", type="text", default=""),
-    dict(key="password", label="MQTT-Passwort", type="password", default="", secret=True),
-    dict(key="topic", label="Basisthema (leer = zigbee2mqtt bzw. zwave)", type="text", default=""),
+    dict(key="kind", label="Funknetz", type="select", default="zigbee2mqtt", options=[["zigbee2mqtt", "Zigbee2MQTT"], ["zwavejs", "Z-Wave JS UI (MQTT-Gateway)"],
+                                                                                    ["matter", "Matter / Thread (Matter-Server)"]]),
+    dict(key="host", label="MQTT-Broker bzw. Matter-Server (Adresse)", type="text", default="", required=True, placeholder="z. B. 192.168.1.9"),
+    dict(key="port", label="Port (MQTT 1883, Matter-Server 5580)", type="number", default=1883),
+    dict(key="username", label="MQTT-Benutzer", type="text", default="", show=dict(kind=["zigbee2mqtt", "zwavejs"])),
+    dict(key="password", label="MQTT-Passwort", type="password", default="", secret=True, show=dict(kind=["zigbee2mqtt", "zwavejs"])),
+    dict(key="topic", label="Basisthema (leer = zigbee2mqtt bzw. zwave)", type="text", default="", show=dict(kind=["zigbee2mqtt", "zwavejs"])),
     dict(key="gateway", label="Gateway-Name in Z-Wave JS UI", type="text", default="zwave-js-ui", show=dict(kind="zwavejs")),
     dict(key="map_hours", label="Netzkarte (wer hängt an welchem Router, LQI) abfragen", type="select", default="6", show=dict(kind="zigbee2mqtt"),
          options=[["0", "nie (alle Geräte direkt am Koordinator)"], ["6", "alle 6 Stunden"], ["24", "täglich"]]),
@@ -269,9 +278,189 @@ def _zwave(conf, state):
     return parse_zwave(r.get("result"))
 
 
+# ------------------------------------------------------------ Matter / Thread (python-matter-server)
+THREAD_ROLE = {2: "sleepy", 3: "end", 4: "reed", 5: "router", 6: "leader"}
+IF_TYPE = {1: "wifi", 2: "ethernet", 4: "thread"}
+# Matter-Gerätetypen (Descriptor-Cluster 29, Attribut 0 je Endpunkt) -> díktyo-Typ
+MATTER_TYPES = {0x0100: "light", 0x0101: "light", 0x010C: "light", 0x010D: "light", 0x010A: "plug", 0x010B: "plug",
+                0x0103: "plug", 0x0301: "thermostat", 0x0015: "sensor", 0x0106: "sensor", 0x0107: "sensor", 0x0302: "sensor",
+                0x0305: "sensor", 0x0307: "sensor", 0x0043: "sensor", 0x0076: "sensor", 0x000F: "sensor"}
+
+
+def _matter_type(a):
+    for k, v in sorted(a.items()):
+        if re.fullmatch(r"[1-9]\d*/29/0", k) and isinstance(v, list):
+            for e in v:
+                t = MATTER_TYPES.get(_f(e, 0, "deviceType"))
+                if t:
+                    return t
+    return None
+
+
+def _f(obj, idx, name):
+    """Feld einer Matter-Struktur: der Matter-Server liefert je nach Version Feldnummern ("5") oder Namen ("lqi")."""
+    if not isinstance(obj, dict):
+        return None
+    for k in (str(idx), idx, name, name[:1].upper() + name[1:]):
+        if k in obj:
+            return obj[k]
+    low = name.lower()
+    return next((v for k, v in obj.items() if str(k).lower() == low), None)
+
+
+def _mac(raw):
+    """hardwareAddress: Base64 (Matter-Server), Hex oder schon „aa:bb:…“ -> „AA:BB:CC:DD:EE:FF“ (nur 6 Bytes)."""
+    if not raw or not isinstance(raw, str):
+        return ""
+    s = raw.strip()
+    if re.fullmatch(r"([0-9A-Fa-f]{2}[:-]){5}[0-9A-Fa-f]{2}", s):
+        return s.replace("-", ":").upper()
+    if re.fullmatch(r"[0-9A-Fa-f]{12}", s):
+        b = bytes.fromhex(s)
+    else:
+        import base64
+        try:
+            b = base64.b64decode(s, validate=True)
+        except ValueError:
+            return ""
+    return ":".join(f"{x:02X}" for x in b) if len(b) == 6 else ""
+
+
+def _ipv4(raw):
+    import base64
+    out = []
+    for a in raw or []:
+        try:
+            b = base64.b64decode(a, validate=True) if isinstance(a, str) and not re.fullmatch(r"[\d.]+", a) else None
+        except ValueError:
+            b = None
+        if b and len(b) == 4:
+            out.append(".".join(str(x) for x in b))
+        elif isinstance(a, str) and re.fullmatch(r"\d+\.\d+\.\d+\.\d+", a):
+            out.append(a)
+    return [ip for ip in out if not ip.startswith(("169.254.", "0."))]
+
+
+def _rssi(entry):
+    for idx, name in ((6, "averageRssi"), (7, "lastRssi")):
+        v = _f(entry, idx, name)
+        if isinstance(v, (int, float)) and -120 < v < 0:
+            return int(v)
+    return None
+
+
+def parse_matter(nodes_raw, server_info=None):
+    """get_nodes-Ergebnis -> (info, nodes). Thread-Knoten bekommen Eltern über die RLOC16, WLAN/Ethernet-Knoten role="ip"."""
+    nodes, by_rloc, net = [], {}, {}
+    for x in nodes_raw or []:
+        if not isinstance(x, dict) or x.get("node_id") is None:
+            continue
+        a = x.get("attributes") or {}
+        nid = x["node_id"]
+        vendor, product = a.get("0/40/1") or "", a.get("0/40/3") or ""
+        label = (a.get("0/40/5") or "").strip()
+        fm = a.get("0/49/65532")
+        ifs = a.get("0/51/0") if isinstance(a.get("0/51/0"), list) else []
+        thread = "0/53/1" in a or "0/53/7" in a or (isinstance(fm, int) and fm & 2)
+        transport = "thread" if thread else "wifi" if isinstance(fm, int) and fm & 1 else "ethernet" if isinstance(fm, int) and fm & 4 else ""
+        mac, ips = "", []
+        for itf in ifs:
+            typ = IF_TYPE.get(_f(itf, 7, "type"))
+            if typ in ("wifi", "ethernet") and _f(itf, 1, "isOperational") is not False:
+                mac = mac or _mac(_f(itf, 4, "hardwareAddress"))
+                ips += _ipv4(_f(itf, 5, "IPv4Addresses") or _f(itf, 5, "iPv4Addresses"))
+                transport = transport or typ
+        role_n = a.get("0/53/1")
+        trole = THREAD_ROLE.get(role_n, "")
+        role = ("router" if trole in ("router", "leader") else "end") if thread else "ip"
+        text = " ".join([label, product, a.get("0/40/8") or ""])
+        n = dict(key=f"matter-{nid}", name=label or " ".join(v for v in (vendor, product) if v) or f"Matter-Knoten {nid}", role=role,
+                 vendor=vendor, model=product, description=f"Matter über {dict(thread='Thread', wifi='WLAN', ethernet='Ethernet').get(transport, '?')}",
+                 type=_matter_type(a) or guess_type(text, role), power="Batterie" if trole == "sleepy" else "", lqi=None,
+                 online=bool(x.get("available")), parent=None, parent_lqi=None, disabled=False, rssi=None,
+                 transport=transport or "unbekannt", thread_role=trole, mac=mac, ips=list(dict.fromkeys(ips)), firmware=a.get("0/40/10") or "",
+                 _rloc=a.get("0/53/64"), _nb=a.get("0/53/7") if isinstance(a.get("0/53/7"), list) else [])
+        if thread:
+            if a.get("0/53/2"):
+                net["name"] = a["0/53/2"]
+            if a.get("0/53/0"):
+                net["channel"] = a["0/53/0"]
+            if isinstance(n["_rloc"], int):
+                by_rloc[n["_rloc"]] = n
+        nodes.append(n)
+    threads = [n for n in nodes if n["role"] in ("router", "end")]
+    coord = None
+    if threads:
+        model = " · ".join(x for x in (net.get("name") or "", f"Kanal {net['channel']}" if net.get("channel") else "") if x) or "Thread"
+        coord = dict(key="matter-thread", name="Thread-Netz", role="coordinator",
+                     vendor="", model=model, description="Thread-Netz (Matter)",
+                     type="hub", power="", lqi=None, online=True, parent=None, parent_lqi=None, disabled=False, rssi=None,
+                     transport="thread", thread_role="", mac="", ips=[], firmware="", _rloc=None, _nb=[])
+        nodes.insert(0, coord)
+    for n in threads:
+        rloc = n["_rloc"]
+        if n["role"] == "end" and isinstance(rloc, int):
+            p = by_rloc.get(rloc & 0xFC00)
+            if p and p is not n:
+                n["parent"] = p["key"]
+                e = next((e for e in n["_nb"] if _f(e, 2, "rloc16") == p["_rloc"]), None)
+                n["rssi"] = _rssi(e) if e else None
+                if n["rssi"] is None:  # andersherum: Eintrag des Kindes in der Tabelle des Routers
+                    e = next((e for e in p["_nb"] if _f(e, 2, "rloc16") == rloc), None)
+                    n["rssi"] = _rssi(e) if e else None
+        if n["role"] == "end" and n["rssi"] is None and len(n["_nb"]) == 1:
+            n["rssi"] = _rssi(n["_nb"][0])  # Endgeräte kennen nur ihren Elternteil
+        if n["role"] == "router":  # stärkste Router-Nachbarschaft als Anhaltspunkt für die Funkverbindung
+            vals = [_rssi(e) for e in n["_nb"] if not _f(e, 13, "isChild")]
+            vals = [v for v in vals if v is not None]
+            n["rssi"] = max(vals) if vals else None
+        if not n["parent"]:
+            n["parent"] = coord["key"]
+    for n in nodes:
+        n.pop("_rloc", None)
+        n.pop("_nb", None)
+    si = server_info or {}
+    info = dict(kind="matter", version=si.get("sdk_version") or "", coordinator=coord["name"] if coord else "",
+                devices=sum(1 for n in nodes if n["role"] != "coordinator"), online=sum(1 for n in nodes if n["online"] and n["role"] != "coordinator"),
+                mapped=bool(by_rloc), thread=len(threads), ip=sum(1 for n in nodes if n["role"] == "ip"), network=net.get("name") or "",
+                channel=net.get("channel"))
+    return info, nodes
+
+
+def _matter(conf, state):
+    from .wsclient import WSError, WebSocket
+    host = (conf.get("host") or "").strip()
+    port = int(conf.get("port") or 0)
+    port = 5580 if port in (0, 1883) else port
+    url = host if host.startswith(("ws://", "wss://")) else f"ws://{host.split('://')[-1].rstrip('/')}:{port}/ws"
+    try:
+        ws = WebSocket(url, timeout=15)
+    except WSError as ex:
+        raise DriverError(f"Matter-Server nicht erreichbar: {ex}")
+    try:
+        first = ws.recv_json()  # server_info kommt unaufgefordert
+        si = first.get("result", first) if isinstance(first, dict) else {}
+        ws.send({"message_id": "nodes", "command": "get_nodes"})
+        for _ in range(50):
+            m = ws.recv_json()
+            if isinstance(m, dict) and m.get("message_id") == "nodes":
+                break
+        else:
+            raise DriverError("Matter-Server antwortet nicht auf get_nodes")
+    except (WSError, ValueError) as ex:
+        raise DriverError(f"Matter-Server: {ex}")
+    finally:
+        ws.close()
+    if "error_code" in m:
+        raise DriverError(f"Matter-Server meldet: {m.get('details') or m.get('error_code')}")
+    if not isinstance(m.get("result"), list):
+        raise DriverError("Unerwartete Antwort des Matter-Servers (keine Knotenliste)")
+    return parse_matter(m["result"], si if isinstance(si, dict) else {})
+
+
 def poll(conf, state):
     state = dict(state)
-    info, nodes = (_zwave if conf.get("kind") == "zwavejs" else _zigbee)(conf, state)
+    info, nodes = {"zwavejs": _zwave, "matter": _matter}.get(conf.get("kind"), _zigbee)(conf, state)
     return dict(info=info, nodes=nodes), {"devices": info["devices"], "online": info["online"]}, state
 
 
