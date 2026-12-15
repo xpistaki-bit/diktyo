@@ -2,8 +2,10 @@
 
 Jedes Profil liest zusätzlich zu den Standard-MIBs:
 - ENTITY-MIB (alle Hersteller): Modell, Seriennummer, Firmware/Software und Hardware-Revision des Gehäuses;
-- herstellereigene Werte, wo die ENTITY-MIB leer bleibt (Netgear: Inventar und Temperatur aus der FASTPATH-basierten
-  NETGEAR-SWITCHING-/BOXSERVICES-MIB, Teilbäume 4526.10 und 4526.11).
+- herstellereigene Werte, wo die ENTITY-MIB leer bleibt (Netgear und Ubiquiti EdgeSwitch: Inventar und Temperatur aus
+  der FASTPATH-basierten SWITCHING-/BOXSERVICES-MIB, Teilbäume 4526.10/4526.11 bzw. 4413.1.1; Cisco: ENVMON/PROCESS;
+  HPE/Aruba: CPU aus der HP-ICF-Statistik bzw. Temperatur aus ARUBAWIRED-TEMPSENSOR; D-Link: CPU und Temperatur aus
+  DLINK-AGENT-/EQUIPMENT-MIB).
 Dazu kommen Hinweise, wo man SNMP am Gerät freischaltet und Schreibrechte vergibt (für Diagnose und Fehlermeldungen).
 """
 from . import snmplib
@@ -39,6 +41,22 @@ PROFILES = {
                           "und SNMP unter Security → TCP/UDP Services einschalten."),
                   write=("Cisco: eine Community mit „RW“ anlegen (snmp-server community … RW) bzw. der SNMPv3-Gruppe eine Write-View geben "
                          "(snmp-server group … v3 priv write v1default).")),
+    "aruba": dict(name="HPE Aruba", enterprise=("11", "14823", "47196"), match=("aruba", "procurve", "hpe ", "hp j", "officeconnect"),
+                  enable=("HPE Aruba: AOS-S/ProCurve und Instant On im Web-Menü unter System → SNMP (bzw. Management → SNMP) eine Community "
+                          "oder einen SNMPv3-Benutzer anlegen; auf der Konsole „snmp-server community diktyo operator“ bzw. bei AOS-CX "
+                          "„snmp-server vrf default“ und „snmp-server community diktyo“, dann „write memory“."),
+                  write=("HPE Aruba: der Community die Rechte „manager unrestricted“ geben (AOS-S: snmp-server community … manager "
+                         "unrestricted) bzw. bei AOS-CX eine Community mit „access-level rw“.")),
+    "dlink": dict(name="D-Link", enterprise="171", match=("d-link", "dlink", "dgs-", "des-", "dxs-"),
+                  enable=("D-Link: im Web-Menü unter Management → SNMP Settings SNMP einschalten (SNMP Global State „Enabled“), unter "
+                          "SNMP Community Table eine Community mit View „CommunityView“ bzw. einen SNMPv3-Benutzer anlegen, dann "
+                          "Save → Save Configuration."),
+                  write="D-Link: der Community unter SNMP Community Table die Zugriffsart „Read Write“ geben und speichern."),
+    "ubiquiti": dict(name="Ubiquiti", enterprise="4413", match=("edgeswitch", "ubiquiti", "usw-", "unifi switch"),
+                     enable=("Ubiquiti EdgeSwitch: im Web-Menü unter System → Advanced Configuration → SNMP eine Community bzw. einen "
+                             "SNMPv3-Benutzer anlegen. UniFi-Switches: in der UniFi-Oberfläche unter Einstellungen → System → SNMP "
+                             "(bzw. Netzwerk → SNMP) einschalten und die Community eintragen."),
+                     write="Ubiquiti EdgeSwitch: der Community unter SNMP → Community die Zugriffsart „Read-Write“ geben. UniFi-Switches erlauben kein Schreiben über SNMP."),
     "generic": dict(name="Generisch", enterprise="", enable="", write=""),
 }
 CHOICES = [["auto", "automatisch (nach Hersteller)"]] + [[k, p["name"]] for k, p in PROFILES.items()]
@@ -57,10 +75,18 @@ def detect(object_id, descr="", choice="auto"):
         return choice
     ent = enterprise(object_id)
     for k, p in PROFILES.items():
-        if p["enterprise"] and p["enterprise"] == ent:
+        if ent and ent in _ents(p):
             return k
     d = (descr or "").lower()
-    return next((k for k, p in PROFILES.items() if p["enterprise"] and p["name"].lower().replace("-", "") in d.replace("-", "")), "generic")
+    for k, p in PROFILES.items():
+        if p["enterprise"] and (p["name"].lower().replace("-", "") in d.replace("-", "") or any(m in d for m in p.get("match", ()))):
+            return k
+    return "generic"
+
+
+def _ents(p):
+    e = p.get("enterprise") or ()
+    return (e,) if isinstance(e, str) else tuple(e)
 
 
 def _walk(c, oid):
@@ -91,9 +117,12 @@ def entity(c):
     return {k: v for k, v in out.items() if v}
 
 
-def netgear(c):
-    """Inventar und Temperaturen aus dem Netgear-Teilbaum (erster Zweig, der antwortet)."""
-    for base in NG_BASES:
+UBNT_BASES = ("1.3.6.1.4.1.4413.1.1",)  # Ubiquiti EdgeSwitch: Broadcom-FASTPATH, gleiche Struktur wie Netgear
+
+
+def netgear(c, bases=NG_BASES):
+    """Inventar und Temperaturen aus dem FASTPATH-Teilbaum (Netgear, EdgeSwitch – erster Zweig, der antwortet)."""
+    for base in bases:
         try:
             r = c.get(*(f"{base}.{o}" for o in NG_INV.values()))
         except snmplib.SNMPError:
@@ -124,6 +153,53 @@ def cisco(c):
     return out
 
 
+# HPE Aruba: hpSwitchCpuStat (AOS-S/ProCurve, Prozent); AOS-CX: arubaWiredTempSensorTemperature (Milligrad Celsius)
+HP_CPU = "1.3.6.1.4.1.11.2.14.11.5.1.9.6.1.0"
+ARUBA_CX_TEMP = "1.3.6.1.4.1.47196.4.1.1.3.11.3.1.1.7"
+# D-Link: agentCPUutilizationIn5min (DLINK-AGENT-MIB), swTemperatureCurrent (EQUIPMENT-MIB, Grad Celsius)
+DLINK_CPU = "1.3.6.1.4.1.171.12.1.1.6.3.0"
+DLINK_TEMP = "1.3.6.1.4.1.171.12.11.1.8.1.2"
+
+
+def _temp(values, milli=False):
+    ok = []
+    for v in values:
+        if not isinstance(v, int):
+            continue
+        v = v / 1000 if milli or v > 1000 else v
+        if -40 < v < 150:
+            ok.append(round(v))
+    return max(ok) if ok else None
+
+
+def aruba(c):
+    out = {}
+    try:
+        load = c.get(HP_CPU).get(HP_CPU)
+    except snmplib.SNMPError:
+        load = None
+    if isinstance(load, int) and 0 <= load <= 100:
+        out["cpu"] = load
+    t = _temp(_walk(c, ARUBA_CX_TEMP).values(), milli=True)
+    if t is not None:
+        out["temperature"] = t
+    return out
+
+
+def dlink(c):
+    out = {}
+    try:
+        load = c.get(DLINK_CPU).get(DLINK_CPU)
+    except snmplib.SNMPError:
+        load = None
+    if isinstance(load, int) and 0 <= load <= 100:
+        out["cpu"] = load
+    t = _temp(_walk(c, DLINK_TEMP).values())
+    if t is not None:
+        out["temperature"] = t
+    return out
+
+
 def cpu(c):
     loads = [v for v in _walk(c, HR_CPU).values() if isinstance(v, int)]
     return round(sum(loads) / len(loads)) if loads else None
@@ -132,8 +208,8 @@ def cpu(c):
 def extra(c, key):
     """Zusatzangaben je Profil -> dict(model, serial, firmware, hardware, manufacturer, temperature, cpu); nur Gefundenes."""
     out = entity(c)
-    if key == "netgear":
-        ng = netgear(c)
+    if key in ("netgear", "ubiquiti"):
+        ng = netgear(c, NG_BASES if key == "netgear" else UBNT_BASES)
         for k in ("model", "serial"):
             if ng.get(k) and not out.get(k):
                 out[k] = ng[k]
@@ -143,6 +219,10 @@ def extra(c, key):
             out["temperature"] = ng["temperature"]
     if key == "cisco":
         out.update(cisco(c))
+    if key == "aruba":
+        out.update(aruba(c))
+    if key == "dlink":
+        out.update(dlink(c))
     if "cpu" not in out:
         load = cpu(c)
         if load is not None:

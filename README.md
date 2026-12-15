@@ -374,8 +374,9 @@ The tab **Integrations** connects devices that díktyo queries directly (read-on
   Separate entry points **+ Cisco switch** and **+ Generic switch** preset the profile. **Cisco** (Catalyst IOS/IOS-XE
   and Cisco Business): MAC table per VLAN (community@VLAN or SNMPv3 context vlan-ID), VLANs and trunks from the VTP
   MIB, CDP neighbours, temperature and CPU. **Generic** uses standard MIBs only, for no-name managed switches.
-  **Vendor profiles** (automatic by device ID: Netgear, Zyxel, TP-Link, Cisco, generic) add model, serial number, firmware and
-  hardware revision from the ENTITY-MIB, plus temperature for Netgear and CPU load; the firmware appears in the firmware
+  **Vendor profiles** (automatic by device ID: Netgear, Zyxel, TP-Link, Cisco, HPE Aruba, D-Link, Ubiquiti EdgeSwitch,
+  generic) add model, serial number, firmware and hardware revision from the ENTITY-MIB, plus temperature (Netgear,
+  Cisco, Aruba AOS-CX, D-Link, EdgeSwitch) and CPU load; the firmware appears in the firmware
   overview. Netgear Plus switches (GS105E, GS108E, GS305E, GS308E) have no SNMP and are documented by hand.
 - **devolo Powerline** (adapters managed by the devolo Home Network app, e.g. Magic series): enter one adapter, díktyo
   finds the others in the powerline network and shows firmware with update hint, data rates between the adapters,

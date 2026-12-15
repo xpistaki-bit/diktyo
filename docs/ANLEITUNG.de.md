@@ -473,9 +473,11 @@ automatisch), **+ Cisco Switch** (Profil Cisco, Anleitung für IOS und Cisco Bus
 - **Generischer Switch:** für managed Switches ohne eigenes Profil – Ports, Traffic, MAC-Tabelle, VLANs (Q-BRIDGE)
   und LLDP. Zählt díktyo zu viele Ports, am Gerät das passende Katalogmodell wählen. **Unmanaged Switches** haben
   keine Schnittstelle: als Gerät vom Typ Switch anlegen und von Hand verkabeln.
-- **Hersteller-Profil:** „automatisch“ erkennt Netgear, Zyxel, TP-Link und Cisco an der Kennung des Geräts. Für alle liest
-  díktyo zusätzlich Modell, Seriennummer, Firmware und Hardware-Revision (ENTITY-MIB) und, wo vorhanden, die CPU-Last;
-  bei Netgear außerdem Inventar und Temperatur. Die Firmware erscheint unter *Erreichbarkeit und Firmware*, Hersteller
+- **Hersteller-Profil:** „automatisch“ erkennt Netgear, Zyxel, TP-Link, Cisco, **HPE Aruba** (ProCurve/AOS-S, AOS-CX,
+  Instant On), **D-Link** (DGS/DES) und **Ubiquiti EdgeSwitch** an der Kennung des Geräts (notfalls an der
+  Systembeschreibung). Für alle liest díktyo zusätzlich Modell, Seriennummer, Firmware und Hardware-Revision (ENTITY-MIB)
+  und, wo vorhanden, die CPU-Last; bei Netgear und EdgeSwitch außerdem Inventar und Temperatur, bei Cisco, Aruba AOS-CX
+  und D-Link die Temperatur. Wo SNMP am jeweiligen Gerät eingeschaltet wird, zeigt die *Diagnose* als Hinweis. Die Firmware erscheint unter *Erreichbarkeit und Firmware*, Hersteller
   und Modell am Gerät (nur wenn dort noch leer).
 - **Netgear:** SNMP im Web-Menü unter *System → SNMP* (M-Serie: *System → Management → SNMP*) einschalten, Community
   bzw. SNMPv3-Benutzer anlegen und díktyo als erlaubten Client eintragen. Für Aktionen (Port ab-/einschalten, PoE neu
