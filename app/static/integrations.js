@@ -5,6 +5,7 @@ const DRIVER_HELP = {
   snmp: 'díktyo liest nur: Port-Status, Traffic, gelernte MAC-Adressen und LLDP-Nachbarn.',
 };
 Object.assign(DRIVER_HELP, {
+  nut: 'díktyo liest vom NUT-Server alle USVs mit Zustand (am Netz, auf Akku, Akku schwach), Ladung, Restlaufzeit, Last, Leistung, Spannung und Modell. Stromausfall, schwacher Akku und „Strom zurück“ kommen als Benachrichtigung. Nur lesend – díktyo schaltet nichts ab.',
   esxi: 'Liest Hosts (Version, Hardware, Portgruppen mit VLAN) und VMs mit MAC, Portgruppe, VLAN und IP (über die VMware Tools). Funktioniert mit einem einzelnen ESXi und mit vCenter. Nur lesend.',
   xcpng: 'Liest Hosts des Pools und VMs mit MAC, Netzwerk, VLAN-Tag und IP (über die Gast-Werkzeuge). Nur lesend.',
   edgeos: 'díktyo liest Modell, Hostname, Schnittstellen, DHCP-Leases und feste Zuordnungen sowie verfügbare Firmware. Nur lesend; nach der Abfrage meldet sich díktyo ab.',
@@ -46,6 +47,12 @@ const DRIVER_STEPS = {
     'Unter <b>Service Access</b> muss SNMP erlaubt sein. Sind <b>Trusted Hosts</b> gesetzt, die Absenderadresse von díktyo erlauben – steht díktyo hinter einem Router, ist das dessen <b>WAN-Adresse</b>.',
     'Einstellungen am Switch mit <b>Save</b> dauerhaft speichern, dann hier Adresse, Version und Zugangsdaten eintragen.',
     'Für Konfigurations-Backups SSH einrichten (díktyo liest „show running-config“): mit <b>Benutzer und Passwort</b> oder ohne Passwort mit <b>Schlüssel</b> – „Schlüssel von díktyo“ zeigt einen öffentlichen Schlüssel, den du am Switch hinterlegst (Zyxel: <b>Maintenance → SSH Authorized Keys</b> → Import, dann Save).',
+  ],
+  nut: [
+    'Adresse des Rechners eintragen, an dem die USV per USB hängt und auf dem der <b>NUT-Server</b> (upsd, Port 3493) läuft – z. B. Raspberry Pi, Proxmox, Home-Assistant-Add-on oder NAS.',
+    '<b>Synology</b>: Systemsteuerung → Hardware & Energie → USV → „Netzwerk-USV-Server aktivieren“ und díktyos Adresse unter „Zugelassene DiskStation-Geräte“ eintragen; Benutzer <b>monuser</b>, Passwort <b>secret</b>. <b>QNAP</b>/<b>TrueNAS</b>/<b>Unraid</b>: dort den NUT-Netzwerkserver einschalten und díktyos Adresse erlauben.',
+    'Eigener NUT-Server: in <code>upsd.conf</code> <code>LISTEN 0.0.0.0 3493</code> setzen. Zum Lesen braucht NUT meist keinen Benutzer; sonst einen Benutzer aus <code>upsd.users</code> eintragen.',
+    'Den USV-Namen leer lassen, dann liest díktyo alle USVs des Servers.',
   ],
   esxi: [
     'Adresse des ESXi-Hosts oder des vCenter eintragen (HTTPS).',
@@ -299,7 +306,7 @@ function rangeButtons(cur) {
 }
 
 /* Integrationen mit Diagrammen oder Port-/Gerätelisten bekommen im Raster doppelte Breite */
-const BIG_CARDS = ['fritzbox', 'snmp', 'devolo', 'asuswrt', 'netgear', 'speedport', 'vodafone', 'tplink', 'onvif', 'printer', 'proxmox', 'esxi', 'xcpng', 'omada', 'unifi', 'mikrotik', 'opnsense', 'openwrt', 'pfsense', 'edgeos', 'srm'];
+const BIG_CARDS = ['fritzbox', 'snmp', 'devolo', 'asuswrt', 'netgear', 'speedport', 'vodafone', 'tplink', 'onvif', 'printer', 'nut', 'proxmox', 'esxi', 'xcpng', 'omada', 'unifi', 'mikrotik', 'opnsense', 'openwrt', 'pfsense', 'edgeos', 'srm'];
 
 /* Kacheln ohne Lücken: jede Kachel belegt so viele 4-px-Zeilen, wie sie hoch ist; neu berechnet, sobald sich ihre Höhe ändert
    (Diagramme, aufgeklappte Kanaltabellen …). Die Reihenfolge bleibt zeilenweise von links nach rechts. */
@@ -339,7 +346,7 @@ async function tabIntegrations(ctx) {
           <button class="pri" data-add="asuswrt">${t('+ ASUS (AiMesh)')}</button><button class="pri" data-add="netgear">${t('+ Netgear / Orbi')}</button><button class="pri" data-add="speedport">${t('+ Telekom Speedport')}</button><button class="pri" data-add="vodafone">${t('+ Vodafone Station')}</button><button class="pri" data-add="tplink">${t('+ TP-Link Deco / Archer')}</button><button class="pri" data-add="srm">${t('+ Synology Router')}</button><button class="pri" data-add="proxmox">${t('+ Proxmox')}</button><button class="pri" data-add="esxi">${t('+ VMware ESXi')}</button><button class="pri" data-add="xcpng">${t('+ XCP-ng')}</button><button class="pri" data-add="homeassistant">${t('+ Home Assistant')}</button>
           <button class="pri" data-add="omada">${t('+ Omada')}</button><button class="pri" data-add="unifi">${t('+ UniFi')}</button>
           <button class="pri" data-add="mikrotik">${t('+ MikroTik')}</button><button class="pri" data-add="opnsense">${t('+ OPNsense')}</button><button class="pri" data-add="pfsense">${t('+ pfSense')}</button><button class="pri" data-add="openwrt">${t('+ OpenWrt')}</button><button class="pri" data-add="edgeos">${t('+ EdgeRouter')}</button>
-          <button class="pri" data-add="docker">${t('+ Docker')}</button><button class="pri" data-add="shelly">${t('+ Shelly / Tasmota')}</button><button class="pri" data-add="onvif">${t('+ Kameras (ONVIF)')}</button><button class="pri" data-add="printer">${t('+ Drucker')}</button><button class="pri" data-add="dnsfilter">${t('+ Pi-hole / AdGuard')}</button><button class="pri" data-add="devolo">${t('+ devolo Powerline')}</button></div>` : ''}</div>
+          <button class="pri" data-add="docker">${t('+ Docker')}</button><button class="pri" data-add="shelly">${t('+ Shelly / Tasmota')}</button><button class="pri" data-add="onvif">${t('+ Kameras (ONVIF)')}</button><button class="pri" data-add="printer">${t('+ Drucker')}</button><button class="pri" data-add="nut">${t('+ USV (NUT)')}</button><button class="pri" data-add="dnsfilter">${t('+ Pi-hole / AdGuard')}</button><button class="pri" data-add="devolo">${t('+ devolo Powerline')}</button></div>` : ''}</div>
     </div>
     <div class="grid-out" style="margin-top:16px"><div id="speedbox"></div><div id="prombox"></div></div>
     <div id="netqbox" style="margin-top:16px"></div>
@@ -355,7 +362,7 @@ async function tabIntegrations(ctx) {
         ${i.can_backup ? `<p class="small cfgline"><b>${t('Konfiguration')}:</b> ${i.cfg_ok ? t('zuletzt gesichert {d}', { d: h(ago(i.cfg_ok)) }) : t('noch nicht gesichert')}
           ${i.cfg_result?.status === 'error' ? ` · <span class="${i.cfg_result.second_factor ? 'warnc' : 'errtxt'}">${h(t(i.cfg_result.message))}</span>` : i.cfg_result?.status === 'unchanged' ? ` · <span class="muted">${t('unverändert')}</span>` : ''}
           ${ctx.canEdit ? `<button class="sm" data-cfg>${t('Konfiguration sichern')}</button>` : ''}</p>` : ''}
-        ${i.driver === 'fritzbox' ? fritzCard(i) : i.driver === 'snmp' ? snmpCard(i) : i.driver === 'asuswrt' ? asusCard(i) : ['netgear', 'speedport', 'vodafone', 'tplink', 'srm'].includes(i.driver) ? netgearCard(i) : ['proxmox', 'esxi', 'xcpng'].includes(i.driver) ? pveCard(i) : ['omada', 'unifi'].includes(i.driver) ? ctrlCard(i) : ['mikrotik', 'opnsense', 'openwrt', 'pfsense', 'edgeos'].includes(i.driver) ? mtCard(i) : i.driver === 'docker' ? dockerCard(i) : i.driver === 'shelly' ? shellyCard(i) : i.driver === 'onvif' ? onvifCard(i) : i.driver === 'printer' ? printerCard(i) : i.driver === 'dnsfilter' ? dnsCard(i) : i.driver === 'devolo' ? devoloCard(i) : i.driver === 'dhcpleases' ? leaseCard(i) : i.driver === 'nas' ? nasCard(i) : i.driver === 'radio' ? radioCard(i) : i.driver === 'overlay' ? vpnCard(i) : i.driver === 'ntopng' ? ntopCard(i) : haCard(i)}
+        ${i.driver === 'fritzbox' ? fritzCard(i) : i.driver === 'snmp' ? snmpCard(i) : i.driver === 'asuswrt' ? asusCard(i) : ['netgear', 'speedport', 'vodafone', 'tplink', 'srm'].includes(i.driver) ? netgearCard(i) : ['proxmox', 'esxi', 'xcpng'].includes(i.driver) ? pveCard(i) : ['omada', 'unifi'].includes(i.driver) ? ctrlCard(i) : ['mikrotik', 'opnsense', 'openwrt', 'pfsense', 'edgeos'].includes(i.driver) ? mtCard(i) : i.driver === 'docker' ? dockerCard(i) : i.driver === 'shelly' ? shellyCard(i) : i.driver === 'onvif' ? onvifCard(i) : i.driver === 'printer' ? printerCard(i) : i.driver === 'nut' ? nutCard(i) : i.driver === 'dnsfilter' ? dnsCard(i) : i.driver === 'devolo' ? devoloCard(i) : i.driver === 'dhcpleases' ? leaseCard(i) : i.driver === 'nas' ? nasCard(i) : i.driver === 'radio' ? radioCard(i) : i.driver === 'overlay' ? vpnCard(i) : i.driver === 'ntopng' ? ntopCard(i) : haCard(i)}
       </div>`).join('') || `<div class="panel empty-box">${t('Noch keine Integration. Füge deine FRITZ!Box hinzu – das geht auch ohne Passwort.')}</div>`}</div>
     <h2>${t('Letzte Ereignisse')}</h2><div id="events"></div>`;
   api('GET', `${P}/events?limit=15`).then(({ events }) => {
@@ -878,6 +885,24 @@ function dnsCard(i) {
       <p class="muted small">${t('Zeitraum: {w}', { w: h(t(inf.window || '24 h')) })}${r.top_domains?.length ? ` · ${t('Meistblockiert')}: ${r.top_domains.slice(0, 5).map(d => h(d.domain)).join(', ')}` : ''}</p>` : ''}`;
 }
 
+function nutCard(i) {
+  const r = i.result || {}, us = r.ups || [];
+  const mins = s => s == null ? '–' : s >= 3600 ? `${Math.floor(s / 3600)} h ${Math.round((s % 3600) / 60)} min` : `${Math.round(s / 60)} min`;
+  return us.map(u => {
+    const bad = u.on_battery || u.low_battery, cls = u.low_battery ? 'risk' : u.on_battery ? 'warn' : 'ok';
+    const label = u.low_battery ? t('Akku schwach') : u.on_battery ? t('auf Akku') : (u.flags || []).includes('OL') ? t('am Netz') : (u.state ? t(u.state) : '–');
+    return `<div class="prn"><div class="kv"><span><span class="dot ${bad ? 'off' : 'on'}"></span> <b>${h(u.desc || u.name)}</b> <span class="mono muted small">${h(u.name)}</span></span>
+      <span class="badge ${cls}">${h(label)}</span>${u.replace_battery ? `<span class="badge risk">${t('Akku tauschen')}</span>` : ''}
+      ${u.model ? `<span class="small">${h(u.mfr || '')} ${h(u.model)}</span>` : ''}</div>
+      <div class="kv">${u.charge != null ? `<span class="supply" style="grid-template-columns:auto 90px 46px"><span class="small">${t('Ladung')}</span><div class="sbar"><i style="width:${u.charge}%;background:${u.charge <= 30 ? 'var(--warn)' : 'var(--ok, #2ecc71)'}"></i></div><b class="mono small">${u.charge} %</b></span>` : ''}
+        <span class="small">${t('Restlaufzeit')}: <b class="mono">${mins(u.runtime_s)}</b></span>
+        ${u.load != null ? `<span class="small">${t('Last')}: <b class="mono">${u.load} %</b>${u.power_w != null ? ` <span class="muted">(${fmtW(u.power_w)})</span>` : ''}</span>` : ''}
+        ${u.input_v != null ? `<span class="small">${t('Eingang')}: <b class="mono">${u.input_v} V</b></span>` : ''}
+        ${u.temperature != null ? `<span class="small">${t('Temperatur')}: <b class="mono">${u.temperature} °C</b></span>` : ''}
+        ${u.battery_date ? `<span class="small muted">${t('Akku von')} ${h(u.battery_date)}</span>` : ''}</div></div>`;
+  }).join('') || `<p class="muted small">${t('Noch keine USV gelesen.')}</p>`;
+}
+
 const SUPPLY_COL = { schwarz: '#8b929c', cyan: '#00AEEF', magenta: '#EC008C', gelb: '#FFD400', foto: '#555', grau: '#888' };
 function printerCard(i) {
   const r = i.result || {}, ps = r.printers || [], errs = r.errors || [];
@@ -1157,7 +1182,8 @@ async function integrationDialog(ctx, i, drv) {
           const r = await api('POST', `${P}/integrations/test`, { ...fd(f), driver: drv.key, id: i.id });
           const x = r.result;
           $('#testres', f).textContent = '✓ ' + (drv.key === 'fritzbox' ? `${x.model} · FRITZ!OS ${x.firmware} · ${t('{n} Geräte', { n: x.hosts })} · ${x.auth ? t('Anmeldung ok, Mesh-Topologie verfügbar') : t('ohne Anmeldung (Mesh-Topologie nicht verfügbar)')}`
-            : drv.key === 'snmp' ? `${x.name} · ${x.descr}` : drv.key === 'devolo' ? `${x.name} · ${x.product} · ${t('{n} Adapter im Powerline-Netz', { n: x.adapters })}` : drv.key === 'printer' ? `${x.model} · ${t('{n} Drucker', { n: x.printers })}${x.pages != null ? ` · ${t('{n} Seiten', { n: x.pages })}` : ''} · ${t('{n} Verbrauchsmaterialien', { n: x.supplies })}`
+            : drv.key === 'snmp' ? `${x.name} · ${x.descr}` : drv.key === 'devolo' ? `${x.name} · ${x.product} · ${t('{n} Adapter im Powerline-Netz', { n: x.adapters })}` : drv.key === 'nut' ? `${x.model} · ${t('{n} USV', { n: x.ups })} · ${t(x.status || '')}${x.charge != null ? ` · ${x.charge} %` : ''}`
+      : drv.key === 'printer' ? `${x.model} · ${t('{n} Drucker', { n: x.printers })}${x.pages != null ? ` · ${t('{n} Seiten', { n: x.pages })}` : ''} · ${t('{n} Verbrauchsmaterialien', { n: x.supplies })}`
       : drv.key === 'onvif' ? `${x.model} · Firmware ${x.firmware} · ${t('{n} Kameras', { n: x.cameras })} · ${t('{n} Kanäle', { n: x.channels })}${x.errors ? ` · ${t('{n} ohne Antwort', { n: x.errors })}` : ''}`
       : drv.key === 'edgeos' ? `${x.model} · ${x.name} · ${t('{n} Ports', { n: x.ports })} · ${t('{n} Clients', { n: x.clients })}`
             : ['netgear', 'speedport', 'vodafone', 'tplink', 'srm'].includes(drv.key) ? `${x.model} · Firmware ${x.firmware} · ${t('{n} Clients', { n: x.clients })}${x.nodes ? ` · ${t(drv.key === 'tplink' ? '{n} Mesh-Knoten' : '{n} Satelliten', { n: x.nodes })}` : ''}`

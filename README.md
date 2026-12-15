@@ -394,6 +394,9 @@ The tab **Integrations** connects devices that díktyo queries directly (read-on
 - **Ubiquiti EdgeRouter** (EdgeOS 1.10/2.x): model, host name, interfaces, DHCP leases and static mappings as clients,
   firmware with update hint. **Synology Router** (SRM: RT2600ac, RT6600ax, WRX560): router and mesh points, clients
   with band, signal, guest network and mesh point, internet status. Both read-only.
+- **UPS via NUT** (Network UPS Tools, port 3493 – Raspberry Pi, Proxmox, Home Assistant add-on, Synology/QNAP/
+  TrueNAS/Unraid): every UPS of the server with status, charge, runtime, load, power, voltage and model; power
+  failure, low battery, power back and "replace battery" as notifications. Read-only.
 - **Printers (SNMP, Printer MIB)** – Brother, HP, Canon, Epson, Kyocera and other network printers: model, serial
   number, state, page counter, toner/ink/drum levels with colour bars, waste toner space and current printer messages.
   A supply at 10 % or below raises the notification “Printer: toner/ink low” once.

@@ -282,6 +282,8 @@ def _slim_view(driver, res):
         return {k: res.get(k) for k in ("info", "volumes", "disks", "services", "problems")}
     if driver == "dhcpleases":
         return dict(info=res.get("info"), leases=[{k: x.get(k) for k in ("ip", "mac", "hostname", "expires")} for x in res.get("leases", [])][:300])
+    if driver == "nut":
+        return dict(ups=res.get("ups") or [])
     if driver == "printer":
         return dict(printers=[{k: p.get(k) for k in ("ip", "mac", "name", "model", "vendor", "serial", "state", "device_state", "pages", "supplies", "alerts")}
                               for p in res.get("printers", [])], errors=res.get("errors") or [])
@@ -1412,6 +1414,57 @@ def apply_onvif(c, row, res):
     return dict(cameras=len(res.get("devices", [])), new=new, errors=len(res.get("errors") or []))
 
 
+def ups_changes(prev, u):
+    """Statuswechsel einer USV -> [(text_de, text_en)] für das Ereignis ups_power."""
+    out, was, now_ = [], set((prev or "").split()), set(u.get("flags") or [])
+    ch = f"{u['charge']} %" if u.get("charge") is not None else "?"
+    mins = f"{round(u['runtime_s'] / 60)} min" if u.get("runtime_s") else "?"
+    if "OB" in now_ and "OB" not in was:
+        out.append((f"läuft auf Akku (Stromausfall?) – Ladung {ch}, Restlaufzeit etwa {mins}", f"running on battery (power failure?) – charge {ch}, runtime about {mins}"))
+    if "LB" in now_ and "LB" not in was:
+        out.append((f"Akku schwach – Ladung {ch}, Restlaufzeit etwa {mins}", f"battery low – charge {ch}, runtime about {mins}"))
+    if "OB" in was and "OB" not in now_ and "OL" in now_:
+        out.append(("Strom zurück – wieder am Netz", "power back – on mains again"))
+    if "RB" in now_ and "RB" not in was:
+        out.append(("Akku tauschen (meldet die USV)", "replace battery (reported by the UPS)"))
+    return out
+
+
+def apply_nut(c, row, res):
+    """USV über NUT: je USV ein Gerät vom Typ USV (Zuordnung über data.ups.key, sonst neu), Kurzfassung am Gerät (data.ups),
+    Leistung als Messwert, Statuswechsel (Akku, Akku schwach, Strom zurück, Akku tauschen) als Ereignis ups_power."""
+    pid, new = row["profile_id"], 0
+    st = json.loads(row["state"] or "{}")
+    prev, first = st.get("ups_prev") or {}, "ups_prev" not in st
+    server = _find_device(c, pid, None, row["host"])
+    for u in res.get("ups", []):
+        key = f"{row['host']}/{u['name']}"
+        r = c.execute("SELECT id FROM devices WHERE profile_id=? AND json_extract(data,'$.ups.key')=?", (pid, key)).fetchone()
+        did = r["id"] if r else None
+        if not did:
+            name = u.get("desc") or f"{u.get('mfr') or ''} {u.get('model') or ''}".strip() or f"USV {u['name']}"
+            did = _new_device(c, pid, name, "ups", "", [], "nut", u.get("model", ""), u.get("mfr", ""))
+            new += 1
+        d = c.execute("SELECT name, data FROM devices WHERE id=?", (did,)).fetchone()
+        data = json.loads(d["data"] or "{}")
+        data["ups"] = dict(key=key, integration=row["id"], server=row["host"], name=u["name"], **{k: u.get(k) for k in (
+            "status", "state", "charge", "runtime_s", "load", "power_w", "input_v", "output_v", "temperature", "serial", "firmware", "battery_date")}, ts=now())
+        c.execute("UPDATE devices SET data=?, manufacturer=CASE WHEN manufacturer='' THEN ? ELSE manufacturer END, "
+                  "model=CASE WHEN model='' THEN ? ELSE model END WHERE id=?", (json.dumps(data, ensure_ascii=False), u.get("mfr", ""), u.get("model", ""), did))
+        runner._set_online(c, did, 0 if "OFF" in (u.get("flags") or []) else 1, now(), "nut")
+        if server and server != did:
+            _auto_set(c, did, inherit_from=server)
+        if u.get("power_w") is not None:
+            metrics.put(c, pid, {f"d{did}:power": u["power_w"]}, unit="W")
+        if not first:
+            for de, en in ups_changes(prev.get(u["name"]), u):
+                runner.event(c, pid, "ups_power", did, name=d["name"], text_de=de, text_en=en, charge=u.get("charge"), runtime_s=u.get("runtime_s"))
+        prev[u["name"]] = u.get("status", "")
+    st["ups_prev"] = prev
+    c.execute("UPDATE integrations SET state=? WHERE id=?", (json.dumps(st, ensure_ascii=False), row["id"]))
+    return dict(ups=len(res.get("ups", [])), new=new, on_battery=sum(1 for u in res.get("ups", []) if u.get("on_battery")))
+
+
 def apply_printer(c, row, res):
     """Drucker (Printer-MIB): Gerät per MAC/IP zuordnen oder neu (Typ Drucker), Kurzfassung am Gerät (data.printer),
     knappes Verbrauchsmaterial einmal melden (Ereignis supply_low; erneut erst nach Wechsel und erneutem Absinken)."""
@@ -1490,4 +1543,4 @@ def apply_devolo(c, row, res):
 
 APPLY = {"fritzbox": apply_fritz, "snmp": apply_snmp, "asuswrt": apply_asus, "netgear": apply_asus, "speedport": apply_asus, "vodafone": apply_asus, "tplink": apply_asus, "proxmox": apply_proxmox, "esxi": apply_proxmox, "xcpng": apply_proxmox, "homeassistant": apply_ha,
          "omada": apply_controller, "unifi": apply_controller, "mikrotik": apply_mikrotik, "opnsense": apply_mikrotik, "openwrt": apply_mikrotik, "pfsense": apply_mikrotik, "edgeos": apply_mikrotik, "srm": apply_asus, "docker": apply_docker,
-         "shelly": apply_shelly, "onvif": apply_onvif, "printer": apply_printer, "dnsfilter": apply_dnsfilter, "devolo": apply_devolo, "dhcpleases": apply_leases, "nas": apply_nas, "radio": apply_radio, "overlay": apply_overlay, "ntopng": apply_ntopng}
+         "shelly": apply_shelly, "onvif": apply_onvif, "printer": apply_printer, "nut": apply_nut, "dnsfilter": apply_dnsfilter, "devolo": apply_devolo, "dhcpleases": apply_leases, "nas": apply_nas, "radio": apply_radio, "overlay": apply_overlay, "ntopng": apply_ntopng}

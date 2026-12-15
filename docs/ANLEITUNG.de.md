@@ -576,6 +576,23 @@ Alle drei Integrationen lesen nur.
   Mesh-Punkte (Modell, Firmware), alle Geräte mit LAN/WLAN, Band, Signal, Gastnetz und dem Mesh-Punkt, mit dem sie
   verbunden sind, sowie den Internet-Status – übernommen wie bei ASUS und Netgear.
 
+### USV (NUT)
+
+**+ USV (NUT)** liest unterbrechungsfreie Stromversorgungen über die *Network UPS Tools*. Die USV hängt per USB an
+einem Rechner, auf dem der NUT-Server läuft (Port 3493) – das kann ein Raspberry Pi sein, Proxmox mit `nut-server`, das
+Home-Assistant-Add-on „Network UPS Tools“ oder ein NAS:
+
+- **Synology:** *Systemsteuerung → Hardware & Energie → USV* → „Netzwerk-USV-Server aktivieren“ und díktyos Adresse
+  unter *Zugelassene DiskStation-Geräte* eintragen. Benutzer `monuser`, Passwort `secret` (Synologys feste Werte).
+- **QNAP, TrueNAS, Unraid:** dort den NUT-Netzwerkserver einschalten und díktyos Adresse erlauben.
+- **Eigener NUT-Server:** in `upsd.conf` `LISTEN 0.0.0.0 3493`; zum Lesen ist meist kein Benutzer nötig.
+
+Den USV-Namen leer lassen, dann liest díktyo alle USVs des Servers. Je USV entsteht ein Gerät vom Typ *USV* mit
+Zustand (am Netz, auf Akku, Akku schwach), Ladung, Restlaufzeit, Last, Leistung (mit Verlauf), Eingangsspannung,
+Temperatur, Modell und Akku-Datum. **Stromausfall** (USV läuft auf Akku), **Akku schwach**, **Strom zurück** und
+**Akku tauschen** kommen als Benachrichtigung der Art *USV*. díktyo schaltet nichts ab – das Herunterfahren bleibt
+Aufgabe der NUT-Clients (upsmon).
+
 ### Drucker (SNMP)
 
 *Integrationen → + Drucker* liest Netzwerkdrucker über die Drucker-Schnittstelle von SNMP (Printer-MIB) – Brother, HP,
