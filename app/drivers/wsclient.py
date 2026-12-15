@@ -25,6 +25,7 @@ class WebSocket:
             raise WSError(f"Keine Verbindung zu {u.hostname}:{port} ({ex.strerror or ex})")
         if u.scheme == "wss":
             ctx = ssl.create_default_context()
+            ctx.minimum_version = ssl.TLSVersion.TLSv1_2  # TLS 1.0/1.1 sind unsicher
             if not verify:
                 ctx.check_hostname, ctx.verify_mode = False, ssl.CERT_NONE
             s = ctx.wrap_socket(s, server_hostname=u.hostname)

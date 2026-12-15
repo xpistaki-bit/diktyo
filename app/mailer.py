@@ -47,6 +47,7 @@ def send(cfg, to, subject, text, attachments=()):
     mode = cfg.get("security") or "starttls"
     password = security.decrypt(cfg["password"]) if cfg.get("password") else ""
     ctx = ssl.create_default_context()
+    ctx.minimum_version = ssl.TLSVersion.TLSv1_2  # Zugangsdaten nie über TLS 1.0/1.1
     if mode == "ssl":
         s = smtplib.SMTP_SSL(cfg["host"], port, timeout=20, context=ctx)
     else:
