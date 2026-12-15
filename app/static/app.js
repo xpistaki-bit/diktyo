@@ -84,7 +84,31 @@ function dialog(title, html, { ok = t('Speichern'), onOk, onOpen, wide, danger }
 }
 const confirmDlg = (title, text, ok) => dialog(title, `<p>${text}</p>`, { ok, danger: true });
 const showSecret = (title, text, secret) => dialog(title, `<p>${h(text)}</p><div class="secret">${h(secret)}</div><p class="muted">${t('Das Passwort wird nur jetzt angezeigt.')}</p>`, { ok: null });
-const fd = f => Object.fromEntries(new FormData(f).entries());
+/* Gespeicherte Geheimnisse kommen vom Server nur als Platzhalter MASK. Stünde der im Passwortfeld, hielten
+   Passwort-Manager (Bitwarden & Co.) die Seite für ein Login-/Passwort-ändern-Formular und böten beim nächsten Klick
+   (z. B. „Aktualisieren“) das Speichern an – data-bwignore u. ä. hilft dort nicht zuverlässig. Daher bleibt jedes
+   Passwortfeld mit MASK leer (Hinweis als Platzhalter, data-mask); fd() und secretVal() setzen MASK beim Lesen wieder ein,
+   der Server behält dann das Gespeicherte. „löschen“ hebt das auf: leer = Geheimnis entfernen. */
+const MASK = '••••••';
+function unmaskSecrets(root) {
+  root.querySelectorAll?.('input[type=password]').forEach(i => {
+    if (i.value !== MASK && i.getAttribute('value') !== MASK) return;
+    i.removeAttribute('value'); i.value = ''; i.dataset.mask = '1'; i.autocomplete = 'off';
+    i.placeholder = t('gespeichert – leer lassen, um es zu behalten');
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'sm link unmask'; b.textContent = t('löschen'); b.title = t('Gespeichertes Geheimnis beim Speichern entfernen');
+    b.onclick = () => { delete i.dataset.mask; i.placeholder = t('wird beim Speichern entfernt'); b.hidden = true; i.focus(); };
+    i.after(b);
+  });
+}
+new MutationObserver(ms => ms.forEach(m => m.addedNodes.forEach(n => n.nodeType === 1 && (n.matches?.('input[type=password]') ? unmaskSecrets(n.parentNode) : unmaskSecrets(n)))))
+  .observe(document.documentElement, { childList: true, subtree: true });
+const secretVal = i => (i.dataset.mask && !i.value ? MASK : i.value);
+const fd = f => {
+  const o = Object.fromEntries(new FormData(f).entries());
+  f.querySelectorAll?.('input[data-mask]').forEach(i => { if (i.name && !i.value) o[i.name] = MASK; });
+  return o;
+};
 function crumbs(parts) { $('#crumbs').innerHTML = parts.map(([txt, href]) => href ? `<a href="${href}">${h(txt)}</a>` : h(txt)).join(' › '); }
 
 const ghIcon = '<svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true" fill="currentColor"><path d="M8 0a8 8 0 0 0-2.53 15.59c.4.07.55-.17.55-.38v-1.33c-2.23.48-2.7-1.07-2.7-1.07-.36-.92-.89-1.17-.89-1.17-.73-.5.06-.49.06-.49.8.06 1.23.83 1.23.83.72 1.22 1.87.87 2.33.66.07-.52.28-.87.5-1.07-1.78-.2-3.65-.89-3.65-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.6 7.6 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.28.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48v2.2c0 .21.15.46.55.38A8 8 0 0 0 8 0z"/></svg>';
@@ -558,7 +582,7 @@ async function renderBackup(el) {
   $('#addt', el).onclick = () => { const n = $('#notargets', el); if (n) n.remove(); const pick = $('#newt', el).value, type = Object.keys(TARGET).find(k => k === pick) || 'local';  // nur Typen aus der festen Liste
     $('#targets', el).insertAdjacentHTML('beforeend', row({ type })); bindRm(); };
   const collect = () => ({
-    targets: $$('.target', el).map(d => Object.fromEntries([['type', d.dataset.type], ...$$('[data-f]', d).map(i => [i.dataset.f, i.value.trim()])])),
+    targets: $$('.target', el).map(d => Object.fromEntries([['type', d.dataset.type], ...$$('[data-f]', d).map(i => [i.dataset.f, secretVal(i).trim()])])),
     auto_hours: +$('[name=auto_hours]', el).value, passphrase: $('[name=passphrase]', el).value,
   });
   $('#bk', el).onsubmit = async ev => {

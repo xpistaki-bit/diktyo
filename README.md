@@ -636,6 +636,9 @@ colours and dash patterns follow the active theme, as in the classic topology.
 
 Secret fields for devices and services (SMTP, OIDC, backup passphrase, API keys, integrations) are marked as
 "do not save" for Bitwarden, 1Password and LastPass; only the díktyo login and your own password are offered for saving.
+Fields holding a **stored** secret are additionally left empty (placeholder "saved – leave empty to keep it"), so password
+managers never see a filled password field – this stops Bitwarden from offering to save when you click the update button.
+Leave empty to keep, type to replace, "delete" next to the field removes it on save.
 
 ## Database
 

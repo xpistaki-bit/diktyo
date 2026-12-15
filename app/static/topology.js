@@ -10,7 +10,7 @@ const ICON = {  // 24×24, Linien
   firewall: 'M3 5h18v14H3zM3 10h18M3 15h18M9 5v5M15 10v5M9 15v4',
   switch: 'M2 8h20v8H2zM5 12h1M8 12h1M11 12h1M14 12h1M17 12h1',
   ap: 'M12 13v8M8 21h8M8.5 9.5a5 5 0 0 1 7 0M5.5 6.5a9 9 0 0 1 13 0M12 13h.01',
-  mesh: 'M12 4a3 3 0 1 1 0 .01M5 17a3 3 0 1 1 0 .01M19 17a3 3 0 1 1 0 .01M12 7l-6 8M12 7l6 8M7 18h10',
+  mesh: 'M9.5 5a2.5 2.5 0 1 0 5 0a2.5 2.5 0 1 0-5 0M2.5 18a2.5 2.5 0 1 0 5 0a2.5 2.5 0 1 0-5 0M16.5 18a2.5 2.5 0 1 0 5 0a2.5 2.5 0 1 0-5 0M10.8 7.2l-4.6 8.6M13.2 7.2l4.6 8.6M7.5 18h9',
   repeater: 'M7 21h10l-2-8H9zM12 13V9M8.5 7.5a5 5 0 0 1 7 0',
   powerline: 'M6 3h12v14H6zM10 17v4M14 17v4M10 8h4',
   server: 'M4 3h16v6H4zM4 11h16v6H4zM8 6h.01M8 14h.01M4 19h16',
@@ -23,7 +23,7 @@ const ICON = {  // 24×24, Linien
   phone: 'M7 2h10v20H7zM11 18h2',
   tablet: 'M5 2h14v20H5zM11 18h2',
   tv: 'M2 5h20v13H2zM8 21h8',
-  speaker: 'M7 2h10v20H7zM12 15a3 3 0 1 1 0 .01M12 7h.01',
+  speaker: 'M7 2h10v20H7zM9 15a3 3 0 1 0 6 0a3 3 0 1 0-6 0M12 7h.01',
   camera: 'M2 7h14v10H2zM16 10l6-3v10l-6-3',
   iot: 'M7 7h10v10H7zM10 3v4M14 3v4M10 17v4M14 17v4M3 10h4M3 14h4M17 10h4M17 14h4',
   printer: 'M6 9V3h12v6M6 18H3v-8h18v8h-3M6 14h12v7H6z',
@@ -31,16 +31,16 @@ const ICON = {  // 24×24, Linien
   ups: 'M5 3h14v18H5zM13 7l-3 5h4l-3 5',
   printer3d: 'M4 3h16v4H4zM6 7v12h12V7M10 11h4l-1 4h-2zM4 21h16',
   vacuum: 'M12 3a9 9 0 1 1 0 18 9 9 0 0 1 0-18zM12 8a4 4 0 1 1 0 8 4 4 0 0 1 0-8zM12 3v3',
-  doorbell: 'M7 2h10v20H7zM12 14a2.5 2.5 0 1 1 0 .01M10 6h4',
-  hub: 'M12 12a2 2 0 1 1 0 .01M12 3v4M12 17v4M3 12h4M17 12h4M5.6 5.6l2.8 2.8M15.6 15.6l2.8 2.8M5.6 18.4l2.8-2.8M15.6 8.4l2.8-2.8',
+  doorbell: 'M7 2h10v20H7zM9.5 14a2.5 2.5 0 1 0 5 0a2.5 2.5 0 1 0-5 0M10 6h4',
+  hub: 'M10 12a2 2 0 1 0 4 0a2 2 0 1 0-4 0M12 3v4M12 17v4M3 12h4M17 12h4M5.6 5.6l2.8 2.8M15.6 15.6l2.8 2.8M5.6 18.4l2.8-2.8M15.6 8.4l2.8-2.8',
   esp: 'M6 6h12v12H6zM9 3v3M12 3v3M15 3v3M9 18v3M12 18v3M15 18v3M9 9h6v6H9z',
   plug: 'M6 3h12v18H6zM10 9v3M14 9v3M9 15h6',
   light: 'M9 18h6M10 21h4M12 3a6 6 0 0 1 4 10.5V16H8v-2.5A6 6 0 0 1 12 3z',
   thermostat: 'M12 3a2 2 0 0 1 2 2v9a4 4 0 1 1-4 0V5a2 2 0 0 1 2-2zM12 10v7',
   energy: 'M13 2L5 14h6l-1 8 8-12h-6z',
   wallbox: 'M7 3h10v18H7zM10 8h4M11 12l-1 3h3l-1 3',
-  appliance: 'M5 3h14v18H5zM5 7h14M12 15a4 4 0 1 1 0 .01M8 5h.01',
-  sensor: 'M12 21a3 3 0 1 1 0-.01M8.5 14.5a5 5 0 0 1 7 0M5.5 11.5a9 9 0 0 1 13 0',
+  appliance: 'M5 3h14v18H5zM5 7h14M8 15a4 4 0 1 0 8 0a4 4 0 1 0-8 0M8 5h.01',
+  sensor: 'M10 18.5a2 2 0 1 0 4 0a2 2 0 1 0-4 0M8.5 14.5a5 5 0 0 1 7 0M5.5 11.5a9 9 0 0 1 13 0',
   voip: 'M5 4h4l2 5-3 2a11 11 0 0 0 5 5l2-3 5 2v4a2 2 0 0 1-2 2A17 17 0 0 1 3 6a2 2 0 0 1 2-2z',
   wearable: 'M8 7h8v10H8zM9 7l1-4h4l1 4M9 17l1 4h4l1-4',
   vpn: 'M12 2l8 3v6c0 5-3.5 9-8 11-4.5-2-8-6-8-11V5zM9 12l2 2 4-4',
@@ -65,7 +65,7 @@ function fullscreenToggle(box, btn, onChange) {
   obs.observe(document.body, { childList: true, subtree: true });
   if (tabTopology.full) set(true);
 }
-const GROUP_ICON = { custom: 'M3 6h7l2 2h9v11H3z', location: 'M12 21s-7-6.5-7-11a7 7 0 0 1 14 0c0 4.5-7 11-7 11zM12 8a2 2 0 1 1 0 .01',
+const GROUP_ICON = { custom: 'M3 6h7l2 2h9v11H3z', location: 'M12 21s-7-6.5-7-11a7 7 0 0 1 14 0c0 4.5-7 11-7 11zM10 8a2 2 0 1 0 4 0a2 2 0 1 0-4 0',
   tag: 'M3 3h8l10 10-8 8L3 11zM7.5 7.5h.01', vlan: 'M2 8h20v8H2zM5 12h1M8 12h1M11 12h1M14 12h1M17 12h1' };
 const GROUP_BY = [['medium', 'Verbindungsart (WLAN, VMs)'], ['custom', 'Eigene Gruppen'], ['location', 'Standort'], ['tag', 'Tag'], ['vlan', 'VLAN']];
 const icon = (type, x, y, s = 22) => `<g transform="translate(${x},${y}) scale(${s / 24})"><path d="${ICON[type] || ICON.other}" class="ico"/></g>`;

@@ -1270,3 +1270,4 @@ table.tb-table tr.off td{background:rgba(var(--err-rgb),.07)} table.tb-table tr.
 .tb-dtab{overflow-x:auto} table.tb-table td.nowrap{white-space:nowrap}
 .tb-node>.tb-sig{position:absolute;right:9px;bottom:7px}
 .tb-tile.has-sig .tb-txt{padding-right:40px}
+button.unmask{margin-left:4px;padding:0 4px;font-size:12px;vertical-align:middle}
