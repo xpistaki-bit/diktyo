@@ -11,7 +11,7 @@ import time
 
 from .scan import runner
 
-DRIVER_NAMES = {"fritzbox": "FRITZ!Box", "asuswrt": "ASUS", "openwrt": "OpenWrt", "mikrotik": "MikroTik", "opnsense": "OPNsense", "unifi": "UniFi"}
+DRIVER_NAMES = {"fritzbox": "FRITZ!Box", "asuswrt": "ASUS", "openwrt": "OpenWrt", "mikrotik": "MikroTik", "opnsense": "OPNsense", "pfsense": "pfSense", "unifi": "UniFi"}
 
 
 class PortError(Exception):

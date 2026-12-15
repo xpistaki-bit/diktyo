@@ -88,6 +88,13 @@ DRIVER_STEPS.opnsense = [
   'Optional <b>Internetsperre</b>: unter <b>Firewall → Aliase</b> einen Alias vom Typ „Host(s)“ anlegen (z. B. <span class="mono">diktyo_block</span>), dazu eine LAN-Regel „Block, Quelle = Alias, Ziel = any“ ganz oben. Den Alias-Namen hier eintragen; der Benutzer braucht dann zusätzlich <i>Firewall: Alias: Edit</i>.',
   'Konfigurations-Backup lädt die config.xml – dafür das Recht <i>Diagnostics: Configuration History</i> bzw. <i>Backup &amp; Restore</i>.',
 ];
+DRIVER_HELP.pfsense = "díktyo liest über das REST-API-Paket Schnittstellen mit Traffic, Gateways mit Latenz und Verlust, DHCP-Leases, ARP und Portfreigaben. Nur lesend.";
+DRIVER_STEPS.pfsense = [
+  "In pfSense unter <b>System → Paketmanager → Verfügbare Pakete</b> gibt es das REST-API-Paket nicht – es wird auf der Konsole bzw. unter <b>Diagnose → Befehl</b> installiert: <pre>pkg-static add https://github.com/pfrest/pfSense-pkg-RESTAPI/releases/latest/download/pfSense-2.8.1-pkg-RESTAPI.pkg</pre> (Dateiname passend zur pfSense-Version wählen, siehe Release-Seite).",
+  "Unter <b>System → REST API → Keys</b> einen <b>API-Schlüssel</b> erzeugen und hier als „API-Schlüssel“ eintragen (Benutzer leer lassen). Alternativ Benutzer und Passwort eines eigenen pfSense-Benutzers.",
+  "Der Benutzer braucht Lese-Rechte für <i>REST API: System, Status, Diagnostics: ARP Table, Firewall: NAT Port Forward</i> (bzw. die Gruppe <i>admins</i>).",
+  "Das Paket ist ein Community-Projekt im Wartungsmodus und endet nach pfSense 26.10; Netgate plant eine eigene REST-API.",
+];
 DRIVER_HELP.docker = 'Container erscheinen als virtuelle Geräte am Docker-Host; Starten/Stoppen über „Aktionen“.';
 DRIVER_STEPS.docker = [
   'Den Docker-Socket <b>nicht</b> direkt freigeben, sondern einen Socket-Proxy auf dem Docker-Host starten, der nur das Nötige erlaubt (docker-compose.yml):<pre>services:\n  socket-proxy:\n    image: tecnativa/docker-socket-proxy\n    restart: unless-stopped\n    environment:\n      CONTAINERS: 1\n      INFO: 1\n      VERSION: 1\n      NETWORKS: 1\n    volumes:\n      - /var/run/docker.sock:/var/run/docker.sock:ro\n    ports:\n      - "2375:2375"</pre>',
@@ -224,7 +231,7 @@ function rangeButtons(cur) {
 }
 
 /* Integrationen mit Diagrammen oder Port-/Gerätelisten bekommen im Raster doppelte Breite */
-const BIG_CARDS = ['fritzbox', 'snmp', 'devolo', 'asuswrt', 'netgear', 'proxmox', 'omada', 'unifi', 'mikrotik', 'opnsense', 'openwrt'];
+const BIG_CARDS = ['fritzbox', 'snmp', 'devolo', 'asuswrt', 'netgear', 'proxmox', 'omada', 'unifi', 'mikrotik', 'opnsense', 'openwrt', 'pfsense'];
 
 /* Kacheln ohne Lücken: jede Kachel belegt so viele 4-px-Zeilen, wie sie hoch ist; neu berechnet, sobald sich ihre Höhe ändert
    (Diagramme, aufgeklappte Kanaltabellen …). Die Reihenfolge bleibt zeilenweise von links nach rechts. */
@@ -263,7 +270,7 @@ async function tabIntegrations(ctx) {
         ${ctx.canEdit ? `<div class="row"><button class="pri" data-add="fritzbox">${t('+ FRITZ!Box')}</button><button class="pri" data-add="snmp">${t('+ Switch (SNMP)')}</button>
           <button class="pri" data-add="asuswrt">${t('+ ASUS (AiMesh)')}</button><button class="pri" data-add="netgear">${t('+ Netgear / Orbi')}</button><button class="pri" data-add="proxmox">${t('+ Proxmox')}</button><button class="pri" data-add="homeassistant">${t('+ Home Assistant')}</button>
           <button class="pri" data-add="omada">${t('+ Omada')}</button><button class="pri" data-add="unifi">${t('+ UniFi')}</button>
-          <button class="pri" data-add="mikrotik">${t('+ MikroTik')}</button><button class="pri" data-add="opnsense">${t('+ OPNsense')}</button><button class="pri" data-add="openwrt">${t('+ OpenWrt')}</button>
+          <button class="pri" data-add="mikrotik">${t('+ MikroTik')}</button><button class="pri" data-add="opnsense">${t('+ OPNsense')}</button><button class="pri" data-add="pfsense">${t('+ pfSense')}</button><button class="pri" data-add="openwrt">${t('+ OpenWrt')}</button>
           <button class="pri" data-add="docker">${t('+ Docker')}</button><button class="pri" data-add="shelly">${t('+ Shelly / Tasmota')}</button><button class="pri" data-add="dnsfilter">${t('+ Pi-hole / AdGuard')}</button><button class="pri" data-add="devolo">${t('+ devolo Powerline')}</button></div>` : ''}</div>
     </div>
     <div class="grid-out" style="margin-top:16px"><div id="speedbox"></div><div id="prombox"></div></div>
@@ -280,7 +287,7 @@ async function tabIntegrations(ctx) {
         ${i.can_backup ? `<p class="small cfgline"><b>${t('Konfiguration')}:</b> ${i.cfg_ok ? t('zuletzt gesichert {d}', { d: h(ago(i.cfg_ok)) }) : t('noch nicht gesichert')}
           ${i.cfg_result?.status === 'error' ? ` · <span class="${i.cfg_result.second_factor ? 'warnc' : 'errtxt'}">${h(t(i.cfg_result.message))}</span>` : i.cfg_result?.status === 'unchanged' ? ` · <span class="muted">${t('unverändert')}</span>` : ''}
           ${ctx.canEdit ? `<button class="sm" data-cfg>${t('Konfiguration sichern')}</button>` : ''}</p>` : ''}
-        ${i.driver === 'fritzbox' ? fritzCard(i) : i.driver === 'snmp' ? snmpCard(i) : i.driver === 'asuswrt' ? asusCard(i) : i.driver === 'netgear' ? netgearCard(i) : i.driver === 'proxmox' ? pveCard(i) : ['omada', 'unifi'].includes(i.driver) ? ctrlCard(i) : ['mikrotik', 'opnsense', 'openwrt'].includes(i.driver) ? mtCard(i) : i.driver === 'docker' ? dockerCard(i) : i.driver === 'shelly' ? shellyCard(i) : i.driver === 'dnsfilter' ? dnsCard(i) : i.driver === 'devolo' ? devoloCard(i) : i.driver === 'dhcpleases' ? leaseCard(i) : i.driver === 'nas' ? nasCard(i) : i.driver === 'radio' ? radioCard(i) : i.driver === 'overlay' ? vpnCard(i) : i.driver === 'ntopng' ? ntopCard(i) : haCard(i)}
+        ${i.driver === 'fritzbox' ? fritzCard(i) : i.driver === 'snmp' ? snmpCard(i) : i.driver === 'asuswrt' ? asusCard(i) : i.driver === 'netgear' ? netgearCard(i) : i.driver === 'proxmox' ? pveCard(i) : ['omada', 'unifi'].includes(i.driver) ? ctrlCard(i) : ['mikrotik', 'opnsense', 'openwrt', 'pfsense'].includes(i.driver) ? mtCard(i) : i.driver === 'docker' ? dockerCard(i) : i.driver === 'shelly' ? shellyCard(i) : i.driver === 'dnsfilter' ? dnsCard(i) : i.driver === 'devolo' ? devoloCard(i) : i.driver === 'dhcpleases' ? leaseCard(i) : i.driver === 'nas' ? nasCard(i) : i.driver === 'radio' ? radioCard(i) : i.driver === 'overlay' ? vpnCard(i) : i.driver === 'ntopng' ? ntopCard(i) : haCard(i)}
       </div>`).join('') || `<div class="panel empty-box">${t('Noch keine Integration. Füge deine FRITZ!Box hinzu – das geht auch ohne Passwort.')}</div>`}</div>
     <h2>${t('Letzte Ereignisse')}</h2><div id="events"></div>`;
   api('GET', `${P}/events?limit=15`).then(({ events }) => {
@@ -842,11 +849,13 @@ function dockerCard(i) {
 
 function mtCard(i) {
   const r = i.result || {}, info = r.info || {}, w = r.wan || {};
-  return `<div class="kv">${info.model ? `<span>${t('Modell')}: <b>${h(info.model)}</b></span>` : ''}${info.version ? `<span>${{ opnsense: 'Version', openwrt: 'OpenWrt' }[i.driver] || 'RouterOS'}: <b>${h(info.version)}</b></span>` : ''}
+  return `<div class="kv">${info.model ? `<span>${t('Modell')}: <b>${h(info.model)}</b></span>` : ''}${info.version ? `<span>${{ opnsense: 'Version', openwrt: 'OpenWrt', pfsense: 'pfSense' }[i.driver] || 'RouterOS'}: <b>${h(info.version)}</b></span>` : ''}
       ${info.uptime ? `<span>${t('läuft seit')}: <b>${typeof info.uptime === 'number' ? fmtUptime(info.uptime) : h(info.uptime)}</b></span>` : ''}${info.cpu != null ? `<span>CPU: <b>${h(info.cpu)} %</b></span>` : ''}
       ${r.clients != null ? `<span>${t('Clients')}: <b>${r.online} ${t('online')} / ${r.clients}</b>${r.wifi?.length ? ` (${t('{n} per WLAN', { n: r.wlan })})` : ''}</span>` : ''}</div>
     ${r.wifi?.length ? `<div class="kv">${r.wifi.map(x => `<span><span class="dot ${x.enabled ? 'on' : 'off'}"></span> WLAN <b>${h(x.ssid || x.iface)}</b> ${x.band ? `<small class="muted">${h(x.band)}</small>` : ''}</span>`).join('')}</div>` : ''}
     ${w.rx_bps != null ? `<div class="wan-now"><span>↓ <b class="mono">${fmtBps(w.rx_bps)}</b></span><span>↑ <b class="mono">${fmtBps(w.tx_bps)}</b></span><small class="muted">WAN (${h(w.iface)})</small></div>` : ''}
+    ${r.gateways?.length ? `<div class="kv">${r.gateways.map(g => `<span><span class="dot ${g.ok ? 'on' : 'off'}"></span> Gateway <b>${h(g.name)}</b>
+      <small class="muted">${g.delay != null ? `${g.delay.toFixed(1)} ms` : ''}${g.loss ? ` · ${g.loss} % ${t('Verlust')}` : ''}${g.ok ? '' : ` · ${h(g.status)}`}</small></span>`).join('')}</div>` : ''}
     ${snmpCard({ ...i, result: { ...r, info: {} } })}`;
 }
 
@@ -1035,6 +1044,7 @@ async function integrationDialog(ctx, i, drv) {
             : drv.key === 'asuswrt' ? `${x.model} · Firmware ${x.firmware} · ${t('{n} Clients', { n: x.clients })} · ${t('{n} Mesh-Knoten', { n: x.nodes })}`
             : drv.key === 'proxmox' ? `Proxmox VE ${x.version} · ${t('{n} VMs und Container', { n: x.guests })}`
             : drv.key === 'openwrt' ? `${x.name || 'OpenWrt'} · ${h(x.model || '')} · OpenWrt ${h(x.version || '')} · ${t('{n} Ports', { n: x.ports })} · ${t('{n} Clients', { n: x.clients })}${x.wifi ? ' · ' + t('{n} WLAN', { n: x.wifi }) : ''}`
+            : drv.key === 'pfsense' ? `${x.name} · pfSense ${x.version} · ${t('{n} Schnittstellen', { n: x.ports })} · ${t('{n} Clients', { n: x.clients })}`
             : drv.key === 'opnsense' ? `${x.name || 'OPNsense'} · OPNsense ${x.version} · ${t('{n} Schnittstellen', { n: x.ports })} · ${t('{n} Clients', { n: x.clients })}`
             : drv.key === 'dnsfilter' ? `${x.kind === 'adguard' ? 'AdGuard Home' : 'Pi-hole'} ${h(x.version || '')} · ${t('{q} Anfragen, {b} blockiert', { q: fmtInt(x.queries), b: fmtInt(x.blocked) })} · ${t('{n} Geräte, {m} mit Namen', { n: x.clients, m: x.names })}`
             : drv.key === 'shelly' ? t('{n} Geräte ({s} Shelly, {t} Tasmota) · zusammen {w}', { n: x.devices, s: x.shelly, t: x.tasmota, w: fmtW(x.power_w) })

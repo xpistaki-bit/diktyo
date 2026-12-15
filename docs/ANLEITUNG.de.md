@@ -717,6 +717,30 @@ díktyo spricht OpenWrt über dieselbe Schnittstelle wie LuCI (ubus per JSON-RPC
 díktyo liest Schnittstellen (Status, Adressen, Traffic), Clients aus DHCP-Leases und ARP, WAN-Status und -Traffic
 (Internet-Leitung in der Topologie) und den Firmware-Stand.
 
+### pfSense
+
+*Integrationen → + pfSense* liest über das REST-API-Paket **pfSense-pkg-RESTAPI** (pfrest, API v2) – pfSense selbst hat
+bisher keine offizielle REST-API. díktyo liest nur:
+
+- Version, Hostname, Plattform (z. B. Netgate 4200), CPU, Laufzeit;
+- **Schnittstellen** mit Status, Adresse und Traffic (Diagramm je Schnittstelle, WAN-Rate in Übersicht und Topologie);
+- **Gateways** mit Status, Latenz und Verlust (ein ausgefallenes Gateway, z. B. LTE-Rückfall, ist rot);
+- **Clients** aus DHCP-Leases und ARP-Tabelle (neue landen im Posteingang) und die **Portfreigaben** (Reiter
+  *Portfreigaben*, neue werden gemeldet).
+
+Einrichten:
+
+1. Paket installieren (nicht im Paketmanager, sondern unter *Diagnose → Befehl* bzw. auf der Konsole):
+   `pkg-static add https://github.com/pfrest/pfSense-pkg-RESTAPI/releases/latest/download/pfSense-<Version>-pkg-RESTAPI.pkg`
+   – den Dateinamen passend zur pfSense-Version von der Release-Seite nehmen.
+2. *System → REST API → Keys* → Schlüssel erzeugen und in díktyo als *API-Schlüssel* eintragen (Benutzer leer lassen).
+   Alternativ Benutzer und Passwort eines eigenen Benutzers mit Leserechten für System, Status, ARP-Tabelle und NAT.
+3. Port 443 (HTTPS der Weboberfläche).
+
+Hinweis: Das Paket ist ein Community-Projekt im Wartungsmodus und wird nach pfSense 26.10 nicht mehr gepflegt; Netgate
+hat eine eigene REST-API angekündigt. Internetsperre und Quarantäne gehen über pfSense (noch) nicht – dafür OPNsense,
+MikroTik oder die FRITZ!Box nutzen.
+
 ### Pi-hole / AdGuard Home
 
 - *+ Pi-hole / AdGuard*, Art wählen, Adresse und Port wie im Browser.

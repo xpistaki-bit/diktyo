@@ -281,8 +281,8 @@ def _slim_view(driver, res):
                                                                           "rssi", "voltage", "firmware")} for d in res.get("devices", [])])
     if driver == "docker":
         return dict(info=res.get("info"), containers=[{k: x[k] for k in ("name", "image", "state", "status", "ports", "ips")} for x in res.get("containers", [])])
-    if driver in ("mikrotik", "opnsense", "openwrt"):
-        return dict(info=res.get("info"), wan=res.get("wan"), ports=res.get("ports"), wifi=res.get("wifi"), wifi_menu=res.get("wifi_menu"),
+    if driver in ("mikrotik", "opnsense", "openwrt", "pfsense"):
+        return dict(info=res.get("info"), wan=res.get("wan"), ports=res.get("ports"), wifi=res.get("wifi"), wifi_menu=res.get("wifi_menu"), gateways=res.get("gateways"),
                     clients=len(res.get("clients", [])), online=sum(1 for x in res.get("clients", []) if x["online"]),
                     wlan=sum(1 for x in res.get("clients", []) if x["medium"] == "wlan"), fdb_size=res.get("fdb_size"))
     if driver in CONTROLLERS:
@@ -591,7 +591,7 @@ def apply_snmp(c, row, res):
 
 def live_ports(c, did):
     """Port-Status aus der letzten SNMP-Abfrage eines Geräts bzw. vom Controller (UniFi) -> {port_no: {...}}"""
-    r = c.execute("SELECT state FROM integrations WHERE device_id=? AND driver IN ('snmp','mikrotik','opnsense','openwrt') ORDER BY id LIMIT 1", (did,)).fetchone()
+    r = c.execute("SELECT state FROM integrations WHERE device_id=? AND driver IN ('snmp','mikrotik','opnsense','openwrt','pfsense') ORDER BY id LIMIT 1", (did,)).fetchone()
     if r:
         st = json.loads(r["state"] or "{}")
         return {p["port_no"]: p for p in (st.get("result") or {}).get("ports") or []}
@@ -979,7 +979,7 @@ def apply_controller(c, row, res):
 
 # ------------------------------------------------------------ MikroTik
 def apply_mikrotik(c, row, res):
-    """Router mit Ports, Clients und Nachbarn (MikroTik, OPNsense, OpenWrt)."""
+    """Router mit Ports, Clients und Nachbarn (MikroTik, OPNsense, OpenWrt, pfSense)."""
     pid, info = row["profile_id"], res.get("info") or {}
     src = row["driver"]
     vendor = info.get("vendor") or "MikroTik"
@@ -1412,5 +1412,5 @@ def apply_devolo(c, row, res):
 
 
 APPLY = {"fritzbox": apply_fritz, "snmp": apply_snmp, "asuswrt": apply_asus, "netgear": apply_asus, "proxmox": apply_proxmox, "homeassistant": apply_ha,
-         "omada": apply_controller, "unifi": apply_controller, "mikrotik": apply_mikrotik, "opnsense": apply_mikrotik, "openwrt": apply_mikrotik, "docker": apply_docker,
+         "omada": apply_controller, "unifi": apply_controller, "mikrotik": apply_mikrotik, "opnsense": apply_mikrotik, "openwrt": apply_mikrotik, "pfsense": apply_mikrotik, "docker": apply_docker,
          "shelly": apply_shelly, "dnsfilter": apply_dnsfilter, "devolo": apply_devolo, "dhcpleases": apply_leases, "nas": apply_nas, "radio": apply_radio, "overlay": apply_overlay, "ntopng": apply_ntopng}

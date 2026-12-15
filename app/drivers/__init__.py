@@ -1,11 +1,11 @@
 """Treiber für Integrationen. Jeder Treiber hat NAME, FIELDS, DEFAULT_INTERVAL, test(conf) und poll(conf, state)."""
 from .. import mqtt
-from . import asuswrt, controller, netgear, devolo, dhcpleases, dnsfilter, nas, ntopng, overlay, radio, docker, fritzbox, homeassistant, mikrotik, omada, openwrt, opnsense, proxmox, shelly, snmp, unifi
+from . import asuswrt, controller, netgear, pfsense, devolo, dhcpleases, dnsfilter, nas, ntopng, overlay, radio, docker, fritzbox, homeassistant, mikrotik, omada, openwrt, opnsense, proxmox, shelly, snmp, unifi
 
 DRIVERS = {"fritzbox": fritzbox, "snmp": snmp, "asuswrt": asuswrt, "proxmox": proxmox, "homeassistant": homeassistant,
            "omada": omada, "unifi": unifi, "mikrotik": mikrotik, "opnsense": opnsense, "docker": docker, "shelly": shelly,
            "dnsfilter": dnsfilter, "devolo": devolo, "openwrt": openwrt, "dhcpleases": dhcpleases, "nas": nas, "radio": radio, "overlay": overlay, "ntopng": ntopng,
-           "netgear": netgear}
+           "netgear": netgear, "pfsense": pfsense}
 ERRORS = (fritzbox.DriverError, snmp.DriverError, asuswrt.DriverError, proxmox.DriverError, homeassistant.DriverError, controller.DriverError, devolo.DriverError, mqtt.MQTTError)
 
 

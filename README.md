@@ -409,6 +409,9 @@ The tab **Integrations** connects devices that díktyo queries directly (read-on
   clients from DHCP/ARP with the port or Wi-Fi they use (bridge hosts, registration table), MNDP/LLDP neighbours and
   WAN traffic; actions port off/on, PoE restart, Wi-Fi on/off, Wake-on-LAN, restart (write/reboot/test). No
   configuration backup – RouterOS has its own backups (also to the MikroTik cloud).
+- **pfSense** (community REST API package pfSense-pkg-RESTAPI, API v2, API key or user/password): interfaces with
+  status and traffic, gateways with status, latency and loss, clients from DHCP leases and ARP, port forwards. Read-only.
+  The package is in maintenance mode and ends after pfSense 26.10.
 - **OPNsense** (official REST API with key/secret): interfaces with status and traffic, clients from DHCP leases and
   ARP, WAN status/traffic, firmware updates, `config.xml` backup; internet block per device via a firewall alias.
 - **OpenWrt** (ubus/rpcd JSON-RPC as used by LuCI, user root or a dedicated rpcd user with an ACL): model and version,
