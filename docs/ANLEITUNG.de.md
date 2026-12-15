@@ -564,6 +564,25 @@ Alle drei Integrationen lesen nur.
   Archer mit verschlüsselter Anmeldung (die meisten AX- und neueren AC-Modelle). Nach mehreren falschen Passwörtern
   sperrt TP-Link die Anmeldung einige Minuten.
 
+### Kameras und Rekorder (ONVIF)
+
+*Integrationen → + Kameras (ONVIF)* liest Überwachungskameras und Rekorder (NVR), die ONVIF sprechen – Reolink,
+Hikvision, Dahua, Axis, Amcrest, Annke, TP-Link Tapo/VIGI und viele mehr:
+
+- **Adressen**: eine oder mehrere, mit Komma getrennt. Läuft ONVIF nicht auf Port 80, den Port anhängen
+  (`192.168.1.61:8000` – **Reolink 8000**, Tapo 2020, manche 8080).
+- **ONVIF einschalten**: Reolink unter *Einstellungen → Netzwerk → Erweitert → Server-Einstellungen*, Hikvision unter
+  *Konfiguration → Netzwerk → Erweitert → Integrationsprotokoll* (dort ONVIF aktivieren und einen **eigenen
+  ONVIF-Benutzer** anlegen), Tapo in der App unter *Kameraeinstellungen → Erweitert → Kamerakonto*.
+- **Benutzer und Passwort**: für alle eingetragenen Kameras dieselben; am besten ein Benutzer nur mit Leserechten.
+
+díktyo liest je Kamera Hersteller, Modell, Seriennummer, Firmware (erscheint unter *Erreichbarkeit und Firmware*),
+MAC-Adresse, Hostname und die Zahl der Videokanäle (bei Rekordern mehrere). Kameras werden über MAC bzw. IP einem
+vorhandenen Gerät zugeordnet, sonst landen sie als Typ **Kamera** im Posteingang. Die Karte zeigt außerdem, ob die
+**Uhr der Kamera** stimmt – weicht sie mehr als zwei Minuten ab, tragen Aufnahmen eine falsche Zeit (NTP an der Kamera
+einschalten). Antwortet eine Adresse nicht, steht sie mit Grund unter der Tabelle; die übrigen werden trotzdem gelesen.
+Die Integration liest nur, sie holt keine Bilder und keine Aufnahmen.
+
 ### WLAN-Kanäle und Nachbarnetze (FRITZ!Box, ASUS)
 
 Im Reiter *Integrationen* erscheint unter den Karten die Tafel **WLAN-Kanäle**, sobald eine FRITZ!Box- oder
@@ -966,7 +985,7 @@ erlaubt – die `docker-compose.yml` dafür steht im Einrichtungsdialog (lesen: 
 erreichbar lassen. Container erscheinen als virtuelle Geräte am Docker-Host (Image als Modell, laufend = online);
 Starten, Stoppen und Neustarten über *Aktionen*. díktyo stoppt weder sich selbst noch den Socket-Proxy.
 
-**Hinweis:** OPNsense, OpenWrt, Docker, devolo, Speedport, Vodafone Station, TP-Link und die Netgear-Zusatzwerte sind nach der Dokumentation gebaut und gegen
+**Hinweis:** OPNsense, OpenWrt, Docker, devolo, ONVIF-Kameras, Speedport, Vodafone Station, TP-Link und die Netgear-Zusatzwerte sind nach der Dokumentation gebaut und gegen
 nachgebildete Geräte getestet, noch nicht an echter Hardware.
 
 ### Portfreigaben und UPnP

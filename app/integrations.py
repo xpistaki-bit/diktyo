@@ -282,6 +282,9 @@ def _slim_view(driver, res):
         return {k: res.get(k) for k in ("info", "volumes", "disks", "services", "problems")}
     if driver == "dhcpleases":
         return dict(info=res.get("info"), leases=[{k: x.get(k) for k in ("ip", "mac", "hostname", "expires")} for x in res.get("leases", [])][:300])
+    if driver == "onvif":
+        return dict(devices=[{k: d.get(k) for k in ("ip", "port", "mac", "vendor", "manufacturer", "model", "serial", "hostname", "channels", "drift_s", "firmware")}
+                             for d in res.get("devices", [])], errors=res.get("errors") or [])
     if driver == "shelly":
         return dict(info=res.get("info"), devices=[{k: d.get(k) for k in ("ip", "mac", "kind", "gen", "model", "name", "channels", "power_w", "energy_kwh",
                                                                           "rssi", "voltage", "firmware")} for d in res.get("devices", [])])
@@ -1372,6 +1375,30 @@ def apply_shelly(c, row, res):
     return dict(devices=len(res.get("devices", [])), new=new, power_w=round(sum(x.get("power_w") or 0 for x in res.get("devices", [])), 1))
 
 
+def apply_onvif(c, row, res):
+    """Kameras/Rekorder (ONVIF): Gerät per MAC/IP zuordnen oder neu in den Posteingang, Kurzfassung am Gerät (data.camera),
+    Hersteller/Modell (nur wenn leer), Firmware, online."""
+    from . import health
+    pid, new = row["profile_id"], 0
+    for x in res.get("devices", []):
+        did = _find_device(c, pid, x.get("mac"), x.get("ip"))
+        model = x.get("model") or ""
+        if not did:
+            name = x.get("hostname") or f"{x.get('vendor') or ''} {model}".strip() or x["ip"]
+            did = _new_device(c, pid, name, "camera", x.get("mac", ""), [x["ip"]], "onvif", model, x.get("vendor", ""))
+            new += 1
+        d = json.loads(c.execute("SELECT data FROM devices WHERE id=?", (did,)).fetchone()["data"] or "{}")
+        d["camera"] = dict(integration=row["id"], ip=x["ip"], port=x.get("port"), vendor=x.get("vendor", ""), model=model, serial=x.get("serial", ""),
+                           channels=x.get("channels"), drift_s=x.get("drift_s"), ts=now())
+        c.execute("UPDATE devices SET data=?, manufacturer=CASE WHEN manufacturer='' THEN ? ELSE manufacturer END, "
+                  "model=CASE WHEN model='' THEN ? ELSE model END, type=CASE WHEN type IN ('other','iot') THEN 'camera' ELSE type END WHERE id=?",
+                  (json.dumps(d, ensure_ascii=False), x.get("vendor", ""), model, did))
+        runner._set_online(c, did, 1, now(), "onvif")
+        if x.get("firmware"):
+            health.apply_firmware(c, pid, did, x["firmware"], "onvif")
+    return dict(cameras=len(res.get("devices", [])), new=new, errors=len(res.get("errors") or []))
+
+
 # ------------------------------------------------------------ devolo Powerline
 def apply_devolo(c, row, res):
     """Adapter anlegen und als Powerline-Netz verbinden (am Router angeschlossener Adapter ist die Wurzel), Geräte an den
@@ -1420,4 +1447,4 @@ def apply_devolo(c, row, res):
 
 APPLY = {"fritzbox": apply_fritz, "snmp": apply_snmp, "asuswrt": apply_asus, "netgear": apply_asus, "speedport": apply_asus, "vodafone": apply_asus, "tplink": apply_asus, "proxmox": apply_proxmox, "homeassistant": apply_ha,
          "omada": apply_controller, "unifi": apply_controller, "mikrotik": apply_mikrotik, "opnsense": apply_mikrotik, "openwrt": apply_mikrotik, "pfsense": apply_mikrotik, "docker": apply_docker,
-         "shelly": apply_shelly, "dnsfilter": apply_dnsfilter, "devolo": apply_devolo, "dhcpleases": apply_leases, "nas": apply_nas, "radio": apply_radio, "overlay": apply_overlay, "ntopng": apply_ntopng}
+         "shelly": apply_shelly, "onvif": apply_onvif, "dnsfilter": apply_dnsfilter, "devolo": apply_devolo, "dhcpleases": apply_leases, "nas": apply_nas, "radio": apply_radio, "overlay": apply_overlay, "ntopng": apply_ntopng}

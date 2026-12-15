@@ -391,6 +391,10 @@ The tab **Integrations** connects devices that díktyo queries directly (read-on
 - **Vodafone Station** (Sercomm and Technicolor firmware, detected automatically): model, firmware, serial number,
   internet status and attached devices (LAN, Wi-Fi, guest Wi-Fi). The station allows only one session: if someone is
   signed in, díktyo skips the query instead of signing them out, and it signs out after every query.
+- **Cameras / recorders (ONVIF)** – Reolink, Hikvision, Dahua, Axis, Tapo and others: several addresses per
+  integration (with port, e.g. Reolink 8000), manufacturer, model, serial number, firmware, MAC, host name, number of
+  video channels (NVR) and a warning when the camera clock is off. Cameras are matched by MAC/IP or land in the inbox as
+  type camera. Read-only – no images, no recordings.
 - **TP-Link Deco / Archer**: Deco mesh nodes with backhaul, attached devices with band, guest network and the Deco they
   use, WAN address and firmware; Archer routers with encrypted web login (most AX and newer AC models). Read-only.
 - **ASUS router with AiMesh** (for example ExpertWiFi EBM68): clients with name, IP, MAC, Wi-Fi band and the mesh
