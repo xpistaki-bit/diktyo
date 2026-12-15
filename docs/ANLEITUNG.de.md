@@ -633,13 +633,21 @@ Die Integration liest nur, sie holt keine Bilder und keine Aufnahmen.
 Im Reiter *Integrationen* erscheint unter den Karten die Tafel **WLAN-Kanäle**, sobald eine FRITZ!Box- oder
 ASUS-Integration ihre Funknetze meldet:
 
-- **Eigene Funknetze** je Gerät und Band mit Kanal (bei ASUS auch Kanalbreite), wie viele Nachbarnetze auf demselben
-  bzw. einem überlappenden Kanal funken, und ein **Vorschlag**, wenn ein anderer Kanal deutlich freier ist. 2,4 GHz:
+- **Ampel je eigenem Funknetz:** großer Kanal, Band, Breite und in Klartext *frei*, *kaum belegt*, *belegt*, *stark
+  belegt* oder *unbekannt* – mit Begründung („3 fremde Netze auf demselben Kanal, das stärkste mit −66 dBm“) und einem
+  **Vorschlag**, wenn ein anderer Kanal deutlich freier ist. *Unbekannt* heißt: Es liegen keine Nachbarnetze vor, also
+  kann díktyo nichts beurteilen – ein Kasten darüber sagt, wie du sie bekommst. 2,4 GHz:
   vorgeschlagen werden nur 1, 6, 11 und 13 (die einzigen ohne gegenseitige Überlappung); 5 GHz: je 80-MHz-Block der erste
   Kanal, Blöcke ohne DFS werden bevorzugt (DFS-Kanäle sind markiert, dort muss der Router bei Radar wechseln). Die
   Vorschläge für mehrere eigene Geräte werden aufeinander abgestimmt, damit sie sich nicht gegenseitig stören.
-- **Belegung je Kanal** als Balken (hell = alle Nachbarnetze, dunkel = kräftige ab −60 dBm), der eigene Kanal ist
-  umrandet; darunter die Liste der Nachbarnetze mit Signal und welcher Router sie gesehen hat.
+- **Spektrum je Band** wie in WLAN-Analyse-Apps: Jedes Funknetz ist ein Hügel, so breit wie der Kanal, den es belegt
+  (2,4 GHz: 20 MHz überdecken fünf Kanalnummern; 5 GHz: 20/40/80 MHz), und so hoch, wie stark es beim Router ankommt
+  (−40 dBm stark … −90 dBm schwach). Deine Funknetze sind farbig und beschriftet, Netze deiner anderen Geräte (z. B.
+  Gast- und IoT-SSIDs des Mesh, von der FRITZ!Box gesehen) gestrichelt, Nachbarn grau – die sechs stärksten mit Namen.
+  Wo dein Hügel sich mit hohen grauen Hügeln überdeckt, teilst du dir die Funkzeit. Auf dem Handy lässt sich das
+  Diagramm seitlich wischen. Darunter die Liste der Nachbarnetze mit Signal und welcher Router sie gesehen hat.
+- **Eigene Zusatz-Netze:** Gast- oder IoT-SSIDs desselben Access Points erkennt díktyo an der fast gleichen BSSID und
+  zählt sie nicht als fremde Nachbarn.
 - **Warnungen**: zwei eigene Geräte (z. B. FRITZ!Box und ASUS-Mesh) auf demselben Kanal (teilen sich die Sendezeit) oder
   – schlimmer – auf teilweise überlappenden Kanälen; ein 2,4-GHz-Kanal außerhalb 1/6/11/13; kräftige Nachbarnetze auf
   überlappenden 2,4-GHz-Kanälen; mehr als drei Nachbarnetze im selben 5-GHz-Block. Die roten Warnungen stehen auch in der
@@ -648,8 +656,10 @@ ASUS-Integration ihre Funknetze meldet:
 Woher die Daten kommen:
 
 - **FRITZ!Box:** eigene Funknetze über TR-064; die Nachbarnetze liest díktyo höchstens alle 15 Minuten von der Seite
-  *WLAN → Funkkanal* der Weboberfläche (dafür ist das Passwort der Integration nötig). Erkennt díktyo die Liste in einer
-  FRITZ!OS-Version nicht, steht ein Hinweis mit den gefundenen Feldnamen unter der Tafel – bitte melden.
+  *WLAN → Funkkanal* der Weboberfläche (dafür ist das Passwort der Integration nötig). Je FRITZ!OS steht die Liste an
+  anderer Stelle; díktyo probiert die bekannten Stellen und merkt sich die richtige. Findet es keine, steht im Kasten
+  oben der **Aufbau der Antworten** (nur Feldnamen und Listenlängen, keine Werte) – bitte melden, dann lässt sich die
+  Stelle ergänzen.
 - **ASUS:** Kanal, Breite und Band aus den Router-Einstellungen; steht der Kanal auf *Auto*, fragt díktyo alle 5 Minuten
   den tatsächlichen Kanal ab. Die **Nachbarsuche** ist am ASUS standardmäßig aus, weil ein Scan das WLAN kurz
   unterbrechen kann: in der Integration *Nachbarnetze suchen* auf „ja, alle 30 Minuten“ stellen.

@@ -58,7 +58,7 @@ def test_find_networks():
                                {"ssid": "", "mac": "bb:00:00:00:00:0a", "channel": "44/80", "quality": -71}],
                   "other": [{"foo": 1}]}}
     nb = wifichan.find_networks(j)
-    assert nb[0] == dict(ssid="Nachbar", bssid="BB:00:00:00:00:09", channel=6, band="", signal=-60, own=False)
+    assert nb[0] == dict(ssid="Nachbar", bssid="BB:00:00:00:00:09", channel=6, band="", signal=-60, own=False, width=None)
     assert nb[1]["channel"] == 44 and nb[1]["signal"] == -71
     assert wifichan.find_networks({"data": {"x": [1, 2]}}) == []
 
@@ -67,8 +67,7 @@ class Web:
     def __init__(self, j):
         self.j, self.n = j, 0
 
-    def page(self, name):
-        assert name == "chan"
+    def page(self, name, xhr="all"):
         self.n += 1
         if isinstance(self.j, Exception):
             raise self.j
@@ -87,7 +86,7 @@ def test_fritzbox_poll_wifi():
     assert web.n == 1 and nb2 == nb and ts2 == 10_000
     # unbekanntes Format -> Hinweis mit Feldnamen; Fehler -> Hinweis, alte Liste bleibt
     _, nb3, _, hint = fritzbox.poll_wifi(dict(password="x"), {}, wlan, Web({"data": {"band24": {}, "foo": 1}}), now=10_000)
-    assert nb3 == [] and "band24" in hint and "„chan“" in hint
+    assert nb3 == [] and "band24" in hint and "chan/all" in hint and "chan/environment" in hint
     st2 = dict(wifi_nb=nb)
     _, nb4, _, hint = fritzbox.poll_wifi(dict(password="x"), st2, wlan, Web(ValueError("x")), now=50_000)
     assert nb4 == nb and hint == "Nachbarnetze nicht lesbar: ValueError"

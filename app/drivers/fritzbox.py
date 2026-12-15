@@ -190,6 +190,10 @@ def _wlan(fc):
 WIFI_SCAN_S = 900  # Nachbarnetze höchstens alle 15 Minuten (jeder Abruf ist eine Anmeldung an der Weboberfläche)
 
 
+# Seiten/xhrId, unter denen FRITZ!OS die Nachbarnetze liefert (je Version verschieden)
+WIFI_SOURCES = (("chan", "all"), ("chan", "environment"), ("chan", "refresh"), ("chan", "first"), ("wlanEnvironment", "all"), ("wifiEnvironment", "all"))
+
+
 def poll_wifi(conf, state, wlan, web, now=None):
     """Eigene Funknetze aus TR-064 und Nachbarnetze der Seite „WLAN → Funkkanal“ (data.lua page=chan). Die Feldnamen
     der Seite unterscheiden sich je FRITZ!OS; gesucht wird tolerant (wifichan.find_networks). -> (radios, neighbors, ts, hint)"""
@@ -202,11 +206,27 @@ def poll_wifi(conf, state, wlan, web, now=None):
         return radios, state.get("wifi_nb") or [], state.get("wifi_ts"), state.get("wifi_hint")
     hint = None
     try:
-        j = web.page("chan")
-        nb = wifichan.find_networks(j) if j is not None else []
-        if not nb:
-            keys = sorted(((j or {}).get("data") or {}).keys()) if isinstance((j or {}).get("data"), dict) else []
-            hint = "Seite „chan“ ohne erkennbare Nachbarliste" + (f" (Felder: {', '.join(keys[:12])})" if keys else "")
+        nb, src, seen, err = [], None, [], None
+        # Die Nachbarliste steht je FRITZ!OS an anderer Stelle: zuerst die zuletzt erfolgreiche Quelle, dann die bekannten
+        cands = ([tuple(state["wifi_src"])] if state.get("wifi_src") else []) + [c for c in WIFI_SOURCES if list(c) != state.get("wifi_src")]
+        for page, xhr in cands:
+            try:
+                j = web.page(page, xhr)
+            except Exception as ex:  # noqa: BLE001 – unbekannte Seite: nächste probieren
+                err = ex
+                continue
+            nb = wifichan.find_networks(j) if j is not None else []
+            if nb:
+                src = [page, xhr]
+                break
+            if j is not None:
+                seen.append(f"{page}/{xhr}: " + " · ".join(wifichan.structure(j)[:12]))
+        if src:
+            state["wifi_src"] = src
+        elif not seen and err is not None:  # keine Seite lesbar: alte Liste behalten
+            nb, hint = state.get("wifi_nb") or [], f"Nachbarnetze nicht lesbar: {type(err).__name__}"
+        else:
+            hint = "Nachbarliste der FRITZ!Box nicht gefunden. Aufbau der Antworten: " + " | ".join(seen)[:900]
     except Exception as ex:  # noqa: BLE001 – Nachbarnetze sind eine Zugabe
         nb, hint = state.get("wifi_nb") or [], f"Nachbarnetze nicht lesbar: {type(ex).__name__}"
     state.update(wifi_ts=now, wifi_nb=nb[:300], wifi_hint=hint)
@@ -554,12 +574,12 @@ class WebSession:
     def __init__(self, conf):
         self.conf, self.cl, self.sid = conf, None, None
 
-    def page(self, name):
+    def page(self, name, xhr="all"):
         """data.lua-Seite als JSON (None, wenn die Box kein JSON liefert)."""
         if self.sid is None:
             self.cl = _web_client(self.conf)
             self.sid = _web_login(self.cl, self.conf)
-        r = self.cl.post("/data.lua", data={"xhr": "1", "sid": self.sid, "lang": "de", "page": name, "xhrId": "all", "no_sidrenew": ""})
+        r = self.cl.post("/data.lua", data={"xhr": "1", "sid": self.sid, "lang": "de", "page": name, "xhrId": xhr, "no_sidrenew": ""})
         r.raise_for_status()
         try:
             return r.json()

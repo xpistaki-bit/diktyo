@@ -1339,3 +1339,28 @@ tr:has(.cb-selmark)>td{background:rgba(255,62,165,.12)} tr:has(.cb-selmark)>td:f
 /* Internetanbieter: farbiges Kürzel bzw. eigenes Logo */
 .isp-badge{display:inline-flex;align-items:center;justify-content:center;border-radius:25%;font-weight:700;letter-spacing:-.02em;flex:none;line-height:1}
 .isp-logo{object-fit:contain;border-radius:4px;flex:none;background:#fff}
+
+/* WLAN-Spektrum und Bewertung je Funknetz */
+.ws-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch}
+.ws-svg{width:100%;height:auto;display:block;max-width:1100px;min-width:640px}
+.ws-grid{stroke:var(--line);stroke-width:1;opacity:.6}
+.ws-gap{stroke:var(--line);stroke-dasharray:2 4}
+.ws-base{stroke:var(--mute);stroke-width:1}
+.ws-ax{font-size:11px;fill:var(--mute)}
+.ws-ax.own{fill:currentColor;font-weight:700}
+.ws-zone{font-size:10px;fill:var(--mute);opacity:.7}
+.ws-hill{stroke-width:1.2}
+.ws-hill.fg{fill-opacity:.06;stroke-opacity:.55}
+.ws-hill.ow{fill-opacity:.08;stroke-width:1.5}
+.ws-hill.me{fill-opacity:.22;stroke-width:2.4}
+.ws-lab{font-size:11px}
+.ws-lab.own{font-weight:700}
+.wv-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:8px;margin:8px 0}
+.wv{display:flex;gap:12px;align-items:flex-start;border:1px solid var(--line);border-left:4px solid var(--mute);border-radius:8px;padding:8px 10px}
+.wv.ok{border-left-color:var(--ok)}.wv.warn{border-left-color:var(--warn)}.wv.err{border-left-color:var(--err)}
+.wv-ch{display:flex;flex-direction:column;align-items:center;min-width:52px}
+.wv-ch b{font-size:24px;line-height:1.1}.wv-ch small{font-size:10px;color:var(--mute)}
+.wv-word{font-weight:700}.wv.ok .wv-word{color:var(--ok)}.wv.warn .wv-word{color:var(--warn)}.wv.err .wv-word{color:var(--err)}.wv.mute .wv-word{color:var(--mute)}
+.wv-info{border:1px dashed var(--warn);border-radius:8px;padding:2px 10px;margin:8px 0}
+.wv-info p{margin:6px 0}
+.ws-none{font-size:13px;fill:var(--warn)}

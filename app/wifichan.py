@@ -58,6 +58,21 @@ def weight(sig):
     return 3 if sig >= -60 else 2 if sig >= -75 else 1
 
 
+def _hw(bssid):
+    """Mittlere vier Bytes einer BSSID (gleiche Funkhardware) oder None."""
+    p = re.split(r"[:-]", str(bssid or "").upper())
+    return ":".join(p[1:5]) if len(p) == 6 and all(len(x) == 2 for x in p) else None
+
+
+def _same_hw(a, b):
+    """Gleiche Funkhardware: mittlere vier Bytes gleich, letztes Byte höchstens 15 auseinander (z. B. E8:9C:…:B6:60 und
+    92:9C:…:B6:63 – Haupt- und Gast-SSID eines Access Points)."""
+    ha, hb = _hw(a), _hw(b)
+    if not ha or ha != hb or ha == "00:00:00:00":
+        return False
+    return abs(int(str(a)[-2:], 16) - int(str(b)[-2:], 16)) <= 15
+
+
 def relation(band, a, b):
     """same | overlap | none"""
     if a == b:
@@ -79,8 +94,14 @@ def analyze(radios, neighbors):
         b = band_of(n.get("channel"), n.get("band"))
         if not b or not n.get("channel"):
             continue
-        own = str(n.get("bssid") or "").upper() in own_bssids or (n.get("ssid") and n["ssid"] in own_ssids)
+        own = str(n.get("bssid") or "").upper() in own_bssids or (n.get("ssid") and n["ssid"] in own_ssids) or bool(n.get("own"))
         nb.append(dict(n, band=b, channel=int(n["channel"]), own=bool(own)))
+    # Zusatz-Netze derselben Hardware (Gast-, IoT-SSIDs): BSSIDs unterscheiden sich nur im ersten und letzten Byte
+    # (lokal verwaltete Varianten der Geräte-MAC) – sie gehören zu den eigenen Netzen, nicht zu den Nachbarn
+    ref = [str(x) for x in own_bssids] + [str(n.get("bssid") or "") for n in nb if n["own"]]
+    for n in nb:
+        if not n["own"] and any(_same_hw(n.get("bssid"), x) for x in ref):
+            n["own"] = True
     # dieselbe BSSID von mehreren Routern gesehen: nur einmal zählen (stärkstes Signal)
     best = {}
     for n in nb:
@@ -95,6 +116,9 @@ def analyze(radios, neighbors):
             continue
         rad.append(dict(r, band=b, channel=int(r["channel"])))
     warnings, per_radio = [], []
+    nb_bands = {}
+    for n in nb:  # je Band: gibt es überhaupt Nachbardaten? Ohne sie ist „passt“ keine Aussage
+        nb_bands[n["band"]] = nb_bands.get(n["band"], 0) + 1
     # eigene Funknetze gegeneinander (verschiedene Geräte)
     for i, a in enumerate(rad):
         for b in rad[i + 1:]:
@@ -118,7 +142,11 @@ def analyze(radios, neighbors):
         sug = sug if sug and sug["channel"] != r["channel"] and sug["cost"] < cur_score - 1 else None
         if sug:
             planned[idx] = sug["channel"]
-        per_radio.append(dict(r, same=len(same), overlap=len(over), score=score, suggest=sug))
+        sigs = [n.get("signal") for n in same + over if n.get("signal") is not None]
+        known = bool(nb_bands.get(r["band"]))
+        verdict = "unknown" if not known else "good" if score == 0 else "ok" if score <= 3 else "busy" if score <= 8 else "bad"
+        per_radio.append(dict(r, same=len(same), overlap=len(over), score=score, suggest=sug if known else None,
+                              strongest=max(sigs) if sigs else None, verdict=verdict))
         strong_over = [n for n in over if weight(n.get("signal")) >= 2]
         if r["band"] == "2.4" and r["channel"] not in CH24:
             warnings.append(dict(level="warn", band="2.4", kind="odd_channel", a=r.get("device"), channel_a=r["channel"]))
@@ -128,7 +156,7 @@ def analyze(radios, neighbors):
         if r["band"] == "5" and len(same) + len(over) >= 4:
             warnings.append(dict(level="warn", band="5", kind="crowded", a=r.get("device"), channel_a=r["channel"], count=len(same) + len(over)))
     return dict(radios=per_radio, neighbors=sorted(nb, key=lambda n: (n["band"], n["channel"], -(n.get("signal") or -999))),
-                warnings=warnings, usage=usage(nb, rad))
+                warnings=warnings, usage=usage(nb, rad), neighbor_bands=nb_bands)
 
 
 def _cost(band, ch, others):
@@ -173,14 +201,16 @@ def usage(nb, rad):
 def collect(c, pid):
     """Eigene Funknetze und Nachbarnetze aus den Integrationen des Profils (Felder wifi_radios / wifi_neighbors)."""
     radios, neighbors, sources = [], [], []
-    for r in c.execute("SELECT id, name, driver, device_id, state FROM integrations WHERE profile_id=? AND enabled=1", (pid,)):
+    for r in c.execute("SELECT id, name, driver, device_id, state, options FROM integrations WHERE profile_id=? AND enabled=1", (pid,)):
         res = (json.loads(r["state"] or "{}").get("result") or {})
+        opts = json.loads(r["options"] or "{}")
         if not (res.get("wifi_radios") or res.get("wifi_neighbors")):
             continue
         dev = c.execute("SELECT name FROM devices WHERE id=?", (r["device_id"],)).fetchone() if r["device_id"] else None
         name = dev["name"] if dev else r["name"]
         sources.append(dict(id=r["id"], name=r["name"], driver=r["driver"], radios=len(res.get("wifi_radios") or []),
-                            neighbors=len(res.get("wifi_neighbors") or []), scan_ts=res.get("wifi_scan_ts"), hint=res.get("wifi_scan_hint")))
+                            neighbors=len(res.get("wifi_neighbors") or []), scan_ts=res.get("wifi_scan_ts"), hint=res.get("wifi_scan_hint"),
+                            scan_off=r["driver"] == "asuswrt" and opts.get("wifi_scan") != "yes"))
         for x in res.get("wifi_radios") or []:
             radios.append(dict(x, source=r["name"], device=x.get("device") or name, device_id=r["device_id"]))
         for x in res.get("wifi_neighbors") or []:
@@ -196,10 +226,35 @@ def report(c, pid):
 
 
 # ------------------------------------------------------------ Hilfen für die Treiber
-SSID_KEYS = ("ssid", "SSID", "name", "Name", "networkName")
-CH_KEYS = ("channel", "Channel", "chan", "kanal", "Kanal", "ch")
+SSID_KEYS = ("ssid", "SSID", "name", "Name", "networkName", "ssidName")
+CH_KEYS = ("channel", "Channel", "chan", "kanal", "Kanal", "ch", "channelNumber", "chanNr")
 SIG_KEYS = ("rssi", "RSSI", "signal", "Signal", "quality", "strength", "level", "signalStrength")
-MAC_KEYS = ("bssid", "BSSID", "mac", "MAC", "macaddr")
+MAC_KEYS = ("bssid", "BSSID", "mac", "MAC", "macaddr", "macAddress")
+WIDTH_KEYS = ("bandwidth", "width", "channelWidth", "chanWidth")
+
+
+def structure(obj, path="", depth=0, out=None):
+    """Aufbau einer JSON-Antwort ohne Werte – für Hinweise, wenn eine Liste nicht gefunden wird:
+    „data.24ghz{channel,mode} · data.list[23]{ssid,channel}“."""
+    out = [] if out is None else out
+    if depth > 4 or len(out) > 40:
+        return out
+    if isinstance(obj, dict):
+        scal = [k for k, v in obj.items() if not isinstance(v, (dict, list))]
+        if path:
+            out.append(f"{path}{{{','.join(scal[:8])}{',…' if len(scal) > 8 else ''}}}")
+        for k, v in obj.items():
+            if isinstance(v, (dict, list)):
+                structure(v, f"{path}.{k}" if path else str(k), depth + 1, out)
+    elif isinstance(obj, list):
+        first = next((x for x in obj if isinstance(x, dict)), None)
+        keys = ",".join(list(first.keys())[:8]) if first else ""
+        out.append(f"{path}[{len(obj)}]{{{keys}}}" if first else f"{path}[{len(obj)}]")
+        if first:
+            for k, v in first.items():
+                if isinstance(v, (dict, list)):
+                    structure(v, f"{path}[].{k}", depth + 1, out)
+    return out
 
 
 def _pick(d, keys):
@@ -225,9 +280,13 @@ def find_networks(obj, depth=0):
             except (TypeError, ValueError):
                 ch = None
             if ch and (_pick(x, SSID_KEYS) is not None or _pick(x, MAC_KEYS)):
+                try:
+                    width = int(re.sub(r"\D", "", str(_pick(x, WIDTH_KEYS) or "")) or 0) or None
+                except ValueError:
+                    width = None
                 hits.append(dict(ssid=str(_pick(x, SSID_KEYS) or ""), bssid=str(_pick(x, MAC_KEYS) or "").upper(), channel=ch,
                                  band=str(x.get("band") or x.get("frequency") or ""), signal=dbm(_pick(x, SIG_KEYS)),
-                                 own=bool(x.get("isOwn") or x.get("own") or x.get("is_own"))))
+                                 own=bool(x.get("isOwn") or x.get("own") or x.get("is_own")), width=width if width in (20, 40, 80, 160, 320) else None))
         if hits and len(hits) >= max(1, len(rows) // 2):
             return hits
         for x in obj:

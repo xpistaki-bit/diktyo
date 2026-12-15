@@ -1428,36 +1428,92 @@ function wifiWarnText(w) {
   if (w.kind === 'crowded') return t('{a} (Kanal {c}, 5 GHz): {n} Nachbarnetze im selben 80-MHz-Block', { a: h(w.a), c: w.channel_a, n: w.count });
   return h(w.kind);
 }
-function wifiChart(band, use) {
-  const chs = band === '2.4' ? [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13] : Object.keys(use).map(Number).sort((a, b) => a - b);
-  if (!chs.length) return '';
-  const max = Math.max(1, ...chs.map(c => (use[c]?.n || 0)));
-  const W = Math.max(260, chs.length * 34), H = 90, bw = W / chs.length;
-  const bars = chs.map((c, i) => { const u = use[c] || { n: 0, strong: 0, own: 0 }, x = i * bw;
-    const hn = (u.n / max) * (H - 40), hs = (u.strong / max) * (H - 40);
-    return `<g><rect x="${x + bw * 0.18}" y="${H - 18 - hn}" width="${bw * 0.64}" height="${hn}" fill="${cssv('--c3')}" opacity=".45"/>
-      <rect x="${x + bw * 0.18}" y="${H - 18 - hs}" width="${bw * 0.64}" height="${hs}" fill="${cssv('--c3')}"/>
-      ${u.own ? `<rect x="${x + bw * 0.1}" y="4" width="${bw * 0.8}" height="${H - 22}" fill="none" stroke="${cssv('--c2')}" stroke-width="1.5" rx="3"/>` : ''}
-      ${u.n ? `<text x="${x + bw / 2}" y="${H - 21 - hn}" text-anchor="middle" font-size="10" fill="${cssv('--mute')}">${u.n}</text>` : ''}
-      <text x="${x + bw / 2}" y="${H - 5}" text-anchor="middle" font-size="10" fill="${cssv('--mute')}">${c}</text></g>`; }).join('');
-  return `<svg viewBox="0 0 ${W} ${H}" style="width:100%;max-width:${W * 1.4}px;height:auto">${bars}</svg>`;
+// Spektrum wie in WLAN-Analyse-Apps: jedes Funknetz als „Hügel“ über seiner Kanalbreite, Höhe = Signalstärke.
+// Eigene Funknetze farbig und beschriftet, eigene Netze anderer Geräte (z. B. Mesh, vom Router gesehen) gestrichelt,
+// fremde grau. Ohne Signalangabe: flacher, gestrichelter Hügel.
+const WIFI_CH5 = [36, 40, 44, 48, 52, 56, 60, 64, 100, 104, 108, 112, 116, 120, 124, 128, 132, 136, 140, 144, 149, 153, 157, 161, 165];
+function wifiSpectrum(band, radios, neighbors) {
+  const is24 = band === '2.4';
+  const chs = is24 ? [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13] : WIFI_CH5;
+  const pos = ch => is24 ? ch : (() => { const i = WIFI_CH5.indexOf(ch); if (i >= 0) return i; let k = 0; while (k < WIFI_CH5.length - 1 && WIFI_CH5[k + 1] <= ch) k++; return k + (ch - WIFI_CH5[k]) / 4; })();
+  const lo = is24 ? -1.5 : -1, hi = is24 ? 15.5 : WIFI_CH5.length;
+  const W = 900, H = 230, L = 46, R = 52, T = 14, B = 34, pw = W - L - R, ph = H - T - B;
+  const X = p => L + (p - lo) / (hi - lo) * pw, Y = d => T + ph - Math.max(0, Math.min(1, (d + 95) / 65)) * ph;
+  // halbe Breite in Achsen-Einheiten: 2,4 GHz 20 MHz = ±2 Kanäle; 5 GHz 20 MHz = ±0,5 Schritt (ein Schritt = 20 MHz)
+  const half = (w, ch) => is24 ? (w >= 40 ? 4 : 2) : (w || 20) / 40;
+  const center = (ch, w) => {
+    if (is24 || !w || w <= 20) return pos(ch);
+    const blk = w >= 160 ? [[36, 64], [100, 128], [149, 177]] : w >= 80 ? [[36, 48], [52, 64], [100, 112], [116, 128], [132, 144], [149, 161]] : [[36, 40], [44, 48], [52, 56], [60, 64], [100, 104], [108, 112], [116, 120], [124, 128], [132, 136], [140, 144], [149, 153], [157, 161]];
+    const b = blk.find(([a, z]) => a <= ch && ch <= z);
+    return b ? (pos(b[0]) + pos(Math.min(b[1], 165))) / 2 : pos(ch);
+  };
+  const hill = (ch, w, dBm, cls, col, dashed) => {
+    const c = center(ch, w), hw = half(w, ch), y = Y(dBm ?? -82), base = Y(-95);
+    const x0 = X(c - hw), x1 = X(c - hw * 0.55), x2 = X(c + hw * 0.55), x3 = X(c + hw);
+    return `<path d="M${x0},${base} C${x0 + (x1 - x0) * 0.6},${base} ${x0 + (x1 - x0) * 0.4},${y} ${x1},${y} L${x2},${y} C${x2 + (x3 - x2) * 0.6},${y} ${x2 + (x3 - x2) * 0.4},${base} ${x3},${base}"
+      class="${cls}" style="stroke:${col};fill:${col}" ${dashed ? 'stroke-dasharray="4 3"' : ''}/>`;
+  };
+  const devs = [...new Set(radios.map(r => r.device))];
+  const devCol = d => cssv(`--c${(devs.indexOf(d) % 6) + 1}`) || '#4aa3ff';
+  const foreign = neighbors.filter(n => !n.own), ownSeen = neighbors.filter(n => n.own);
+  const ownSig = r => { const s = ownSeen.filter(n => n.ssid === r.ssid && n.channel === r.channel).map(n => n.signal).filter(v => v != null); return s.length ? Math.max(...s) : -40; };
+  const grid = [-90, -80, -70, -60, -50, -40].map(d => `<line x1="${L}" x2="${W - R}" y1="${Y(d)}" y2="${Y(d)}" class="ws-grid"/><text x="${L - 6}" y="${Y(d) + 3}" text-anchor="end" class="ws-ax">${d}</text>`).join('');
+  const zones = `<text x="${W - R + 6}" y="${Y(-45) + 3}" class="ws-zone">${t('stark')}</text><text x="${W - R + 6}" y="${Y(-68) + 3}" class="ws-zone">${t('mittel')}</text><text x="${W - R + 6}" y="${Y(-86) + 3}" class="ws-zone">${t('schwach')}</text>`;
+  const xax = chs.map(c => `<text x="${X(pos(c))}" y="${H - B + 16}" text-anchor="middle" class="ws-ax${radios.some(r => r.channel === c) ? ' own' : ''}">${c}</text>`).join('')
+    + (is24 ? '' : [[7.5], [19.5]].map(([p]) => `<line x1="${X(p)}" x2="${X(p)}" y1="${T}" y2="${H - B}" class="ws-gap"/>`).join(''));
+  const fh = foreign.map(n => hill(n.channel, n.width || 20, n.signal, 'ws-hill fg', cssv('--mute') || '#888', n.signal == null)).join('');
+  const oh = ownSeen.filter(n => !radios.some(r => r.ssid === n.ssid && r.channel === n.channel)).map(n => hill(n.channel, n.width || 20, n.signal, 'ws-hill ow', cssv('--c4') || '#c8f', true)).join('');
+  const rh = radios.map(r => hill(r.channel, r.width || (is24 ? 20 : 20), ownSig(r), 'ws-hill me', devCol(r.device), false)).join('');
+  // Beschriftung: eigene Netze immer, fremde nur die 6 stärksten (gegen Gedränge)
+  const labs = [...radios.map(r => ({ ch: r.channel, w: r.width, d: ownSig(r), s: `${r.ssid} · ${r.device}`, col: devCol(r.device), own: true })),
+    ...foreign.filter(n => n.signal != null).sort((a, b) => b.signal - a.signal).slice(0, 6).map(n => ({ ch: n.channel, w: n.width, d: n.signal, s: n.ssid || t('(versteckt)'), col: cssv('--mute'), own: false }))];
+  const used = [];
+  const lab = labs.map(l => {
+    const x = X(center(l.ch, l.w)); let y = Y(l.d) - 5;
+    while (used.some(u => Math.abs(u.x - x) < 70 && Math.abs(u.y - y) < 11)) y -= 11;
+    used.push({ x, y });
+    return `<text x="${x}" y="${Math.max(T + 8, y)}" text-anchor="middle" class="ws-lab${l.own ? ' own' : ''}" style="fill:${l.col}">${h(l.s.length > 28 ? l.s.slice(0, 27) + '…' : l.s)}</text>`;
+  }).join('');
+  return `${!neighbors.length ? `<p class="warnc small" style="margin:2px 0">${t('Keine Nachbarnetze bekannt – nur deine eigenen Funknetze sind eingezeichnet')}</p>` : ''}<div class="ws-wrap"><svg viewBox="0 0 ${W} ${H}" class="ws-svg" role="img" aria-label="${h(t('WLAN-Spektrum {b}', { b: BAND_NAME[band] }))}">${grid}${zones}${fh}${oh}${rh}${lab}
+    <line x1="${L}" x2="${W - R}" y1="${H - B}" y2="${H - B}" class="ws-base"/>${xax}
+    <text x="${L}" y="${H - 3}" class="ws-ax">${t('Kanal')}</text><text x="12" y="${T + ph / 2}" class="ws-ax" transform="rotate(-90 12 ${T + ph / 2})" text-anchor="middle">dBm</text></svg></div>`;
+}
+const WIFI_VERDICT = { good: ['ok', 'frei'], ok: ['ok', 'kaum belegt'], busy: ['warn', 'belegt'], bad: ['err', 'stark belegt'], unknown: ['mute', 'unbekannt'] };
+function wifiVerdictText(x) {
+  if (x.verdict === 'unknown') return t('Ohne Nachbarnetze kann díktyo nicht beurteilen, ob dieser Kanal frei ist.');
+  if (x.verdict === 'good') return t('Kein fremdes Netz auf diesem oder einem überlappenden Kanal.');
+  const parts = [];
+  if (x.same) parts.push(t(x.same === 1 ? '1 fremdes Netz auf demselben Kanal' : '{n} fremde Netze auf demselben Kanal', { n: x.same }));
+  if (x.overlap) parts.push(t(x.overlap === 1 ? '1 Netz auf einem überlappenden Kanal' : '{n} Netze auf überlappenden Kanälen', { n: x.overlap }));
+  return '· ' + parts.join(', ') + (x.strongest != null ? ` – ${t('das stärkste mit {d} dBm', { d: x.strongest })}` : '') + '.';
+}
+function wifiPanelHtml(r) {
+  const bands = ['2.4', '5', '6'].filter(b => r.radios.some(x => x.band === b) || r.neighbors.some(n => n.band === b));
+  const missing = r.sources.filter(s => !s.neighbors);
+  const cards = r.radios.map(x => {
+    const [cls, word] = WIFI_VERDICT[x.verdict] || WIFI_VERDICT.unknown;
+    return `<div class="wv ${cls}"><div class="wv-ch"><small>${BAND_NAME[x.band]}</small><b>${x.channel}</b>${x.width ? `<small>${x.width} MHz</small>` : ''}</div>
+      <div class="wv-txt"><b>${h(x.ssid)}</b> <span class="muted small">${h(x.device)}</span><br><span class="wv-word">${t(word)}</span> <span class="small">${wifiVerdictText(x)}</span>
+      ${x.suggest ? `<br><span class="small">${t('Besser: Kanal {c}', { c: x.suggest.channel })}${x.suggest.dfs ? ` <span class="muted">(DFS – ${t('kann kurz unterbrechen, wenn Radar erkannt wird')})</span>` : ''}</span>` : ''}</div></div>`;
+  }).join('');
+  return `<div class="panel"><div class="row between"><h3 style="margin:0">${t('WLAN-Kanäle')}</h3>
+      <span class="muted small">${r.sources.map(s => `${h(s.name)}: ${s.scan_off ? t('Nachbarsuche aus') : t('{n} Nachbarnetze', { n: s.neighbors })}${s.scan_ts && !s.scan_off ? ' · ' + h(ago(new Date(s.scan_ts * 1000).toISOString())) : ''}`).join(' · ')}</span></div>
+    ${missing.length ? `<div class="wv-info small">${missing.map(s => s.scan_off
+      ? `<p>${t('{n}: Die Nachbarsuche ist ausgeschaltet. Einschalten unter Integrationen → {n} → Bearbeiten → „Nachbarnetze suchen“.', { n: h(s.name) })}</p>`
+      : `<p>${t('{n}: liefert noch keine Nachbarnetze.', { n: h(s.name) })}${s.hint ? ` <span class="muted">${h(ts(s.hint))}</span>` : ''}</p>`).join('')}</div>` : ''}
+    ${r.warnings.length ? `<ul class="small" style="margin:6px 0">${r.warnings.map(w => `<li class="${w.level === 'bad' ? 'errtxt' : 'warnc'}">${wifiWarnText(w)}</li>`).join('')}</ul>` : ''}
+    <div class="wv-grid">${cards}</div>
+    ${bands.map(b => `<h4 style="margin:14px 0 2px">${BAND_NAME[b]}</h4>${wifiSpectrum(b, r.radios.filter(x => x.band === b), r.neighbors.filter(n => n.band === b))}`).join('')}
+    <p class="muted small">${t('So liest du das Diagramm: Jeder Hügel ist ein Funknetz, so breit wie der Kanal, den es belegt, und so hoch, wie stark es bei deinem Router ankommt. Farbig = deine Funknetze, gestrichelt = deine anderen Geräte (z. B. Mesh), grau = Nachbarn. Wo sich dein Hügel mit hohen grauen Hügeln überdeckt, teilst du dir die Funkzeit.')}</p>
+    ${r.neighbors.filter(n => !n.own).length ? `<details><summary class="small">${t('Nachbarnetze')} (${r.neighbors.filter(n => !n.own).length})</summary><div class="table-wrap"><table class="compact"><thead><tr><th>SSID</th><th>${t('Kanal')}</th><th>${t('Signal')}</th><th>${t('gesehen von')}</th></tr></thead><tbody>
+      ${r.neighbors.filter(n => !n.own).slice(0, 150).map(n => `<tr><td>${h(n.ssid || t('(versteckt)'))}</td><td class="mono small">${n.channel} <span class="muted">${BAND_NAME[n.band] || ''}</span></td>
+        <td class="mono small">${n.signal != null ? n.signal + ' dBm' : '–'}</td><td class="small">${h(n.seen_by || '')}</td></tr>`).join('')}</tbody></table></div></details>` : ''}
+    ${r.sources.filter(s => s.hint && s.neighbors).map(s => `<p class="muted small">${h(s.name)}: ${h(ts(s.hint))}</p>`).join('')}
+    <p class="muted small">${t('Kanalwechsel nimmst du am Router vor (FRITZ!Box: WLAN → Funkkanal; ASUS: Drahtlos → Allgemein). Steht der Kanal auf „Auto“, wählt der Router selbst – die Warnung zeigt dann den aktuellen Stand.')}</p></div>`;
 }
 async function wifiPanel(ctx, el) {
   let r;
   try { r = await api('GET', `/api/profiles/${ctx.pid}/wifi`); } catch { el.innerHTML = ''; return; }
   if (!r.sources.length) { el.innerHTML = ''; return; }
-  const bands = ['2.4', '5', '6'].filter(b => r.radios.some(x => x.band === b) || r.usage[b]);
-  el.innerHTML = `<div class="panel"><div class="row between"><h3 style="margin:0">${t('WLAN-Kanäle')}</h3>
-      <span class="muted small">${r.sources.map(s => `${h(s.name)}: ${t('{n} Nachbarnetze', { n: s.neighbors })}${s.scan_ts ? ' · ' + h(ago(new Date(s.scan_ts * 1000).toISOString())) : ''}`).join(' · ')}</span></div>
-    ${r.warnings.length ? `<ul class="small" style="margin:6px 0">${r.warnings.map(w => `<li class="${w.level === 'bad' ? 'errtxt' : 'warnc'}">${wifiWarnText(w)}</li>`).join('')}</ul>` : `<p class="okc small" style="margin:6px 0">${t('Keine Überlappungen erkannt.')}</p>`}
-    <div class="table-wrap"><table class="compact"><thead><tr><th>${t('Gerät')}</th><th>SSID</th><th>${t('Band')}</th><th>${t('Kanal')}</th><th>${t('Nachbarn gleich / überlappend')}</th><th>${t('Vorschlag')}</th></tr></thead><tbody>
-      ${r.radios.map(x => `<tr><td>${h(x.device)}</td><td>${h(x.ssid)}</td><td class="small">${BAND_NAME[x.band] || x.band}</td>
-        <td class="mono">${x.channel}${x.width ? ` <span class="muted small">${x.width} MHz</span>` : ''}</td><td class="mono small">${x.same} / ${x.overlap}</td>
-        <td class="small">${x.suggest ? `${t('Kanal {c}', { c: x.suggest.channel })}${x.suggest.dfs ? ` <span class="muted">(DFS)</span>` : ''}` : `<span class="muted">${t('passt')}</span>`}</td></tr>`).join('')}</tbody></table></div>
-    ${bands.map(b => r.usage[b] ? `<p class="muted small" style="margin:8px 0 0">${BAND_NAME[b] || b}: ${t('Nachbarnetze je Kanal (dunkel = kräftig), eigener Kanal umrandet')}</p>${wifiChart(b, r.usage[b])}` : '').join('')}
-    ${r.neighbors.filter(n => !n.own).length ? `<details><summary class="small">${t('Nachbarnetze')} (${r.neighbors.filter(n => !n.own).length})</summary><div class="table-wrap"><table class="compact"><thead><tr><th>SSID</th><th>${t('Kanal')}</th><th>${t('Signal')}</th><th>${t('gesehen von')}</th></tr></thead><tbody>
-      ${r.neighbors.filter(n => !n.own).slice(0, 150).map(n => `<tr><td>${h(n.ssid || t('(versteckt)'))}</td><td class="mono small">${n.channel} <span class="muted">${BAND_NAME[n.band] || ''}</span></td>
-        <td class="mono small">${n.signal != null ? n.signal + ' dBm' : '–'}</td><td class="small">${h(n.seen_by || '')}</td></tr>`).join('')}</tbody></table></div></details>` : ''}
-    ${r.sources.filter(s => s.hint).map(s => `<p class="muted small">${h(s.name)}: ${h(ts(s.hint))}</p>`).join('')}
-    <p class="muted small">${t('Kanalwechsel nimmst du am Router vor (FRITZ!Box: WLAN → Funkkanal; ASUS: Drahtlos → Allgemein). Steht der Kanal auf „Auto“, wählt der Router selbst – die Warnung zeigt dann den aktuellen Stand.')}</p></div>`;
+  el.innerHTML = wifiPanelHtml(r);
 }
