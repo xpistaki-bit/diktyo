@@ -6,7 +6,7 @@ const NOTIFY_KIND = {
   firmware_update: 'Firmware-Update', action_undo_failed: 'Zurückschalten fehlgeschlagen', schedule_failed: 'Zeitplan fehlgeschlagen',
   speed_slow: 'Internet langsam', backup_failed: 'Konfigurations-Backup fehlgeschlagen', integration_failed: 'Integration gestört', line_degraded: 'Leitung verschlechtert (DSL/Kabel)', port_forward_new: 'Neue Portfreigabe (auch UPnP)', security_finding: 'Sicherheits-Check: neuer Befund (hoch/mittel)', ip_conflict: 'IP-Konflikt (doppelte IP-Adresse)', mac_conflict: 'Doppelte MAC-Adresse',
   check_down: 'Dienst-Prüfung gestört (HTTP/TCP)', check_up: 'Dienst-Prüfung wieder in Ordnung', cert_expiring: 'TLS-Zertifikat läuft bald ab', net_quality: 'Verbindungsqualität verschlechtert (Latenz/Paketverlust)', rule_fired: 'Regel ausgelöst (z. B. PoE neu gestartet)', nas_problem: 'NAS: Volume, Laufwerk oder Warnung', vpn_key_expiring: 'VPN: Schlüssel eines Teilnehmers läuft ab', anomaly: 'Auffälligkeit (ungewöhnlicher Messwert, Gerät zu ungewohnter Zeit, neue Ports, anderer Fingerabdruck)',
-  watch_change: 'Wachliste: Ausfall oder Änderung',
+  watch_change: 'Wachliste: Ausfall oder Änderung', supply_low: 'Drucker: Toner/Tinte knapp', ups_power: 'USV: Stromausfall, Akku schwach, Strom zurück',
 };
 
 async function notifySettings(ctx, el) {

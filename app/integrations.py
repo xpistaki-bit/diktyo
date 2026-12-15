@@ -282,6 +282,9 @@ def _slim_view(driver, res):
         return {k: res.get(k) for k in ("info", "volumes", "disks", "services", "problems")}
     if driver == "dhcpleases":
         return dict(info=res.get("info"), leases=[{k: x.get(k) for k in ("ip", "mac", "hostname", "expires")} for x in res.get("leases", [])][:300])
+    if driver == "printer":
+        return dict(printers=[{k: p.get(k) for k in ("ip", "mac", "name", "model", "vendor", "serial", "state", "device_state", "pages", "supplies", "alerts")}
+                              for p in res.get("printers", [])], errors=res.get("errors") or [])
     if driver == "onvif":
         return dict(devices=[{k: d.get(k) for k in ("ip", "port", "mac", "vendor", "manufacturer", "model", "serial", "hostname", "channels", "drift_s", "firmware")}
                              for d in res.get("devices", [])], errors=res.get("errors") or [])
@@ -904,7 +907,7 @@ def _publish_ha(c, row, conf):
         name="Ereignis", unique_id=f"diktyo_{pid}_events", state_topic=f"{base}/event", device=hub, icon="mdi:bell-ring",
         event_types=["device_offline", "device_online", "new_device", "action_undo_failed", "quarantined", "schedule_failed",
                      "firmware_update", "speed_slow", "backup_failed", "integration_failed", "line_degraded", "port_forward_new", "security_finding", "ip_conflict", "mac_conflict",
-                     "check_down", "check_up", "cert_expiring", "net_quality", "rule_fired", "nas_problem", "vpn_key_expiring", "anomaly"]), True))
+                     "check_down", "check_up", "cert_expiring", "net_quality", "rule_fired", "nas_problem", "vpn_key_expiring", "anomaly", "supply_low", "ups_power"]), True))
     evs = c.execute("SELECT * FROM events WHERE profile_id=? AND delivered='' ORDER BY id LIMIT 200", (pid,)).fetchall()
     for e in evs:
         d = json.loads(e["data"] or "{}")
@@ -1399,6 +1402,36 @@ def apply_onvif(c, row, res):
     return dict(cameras=len(res.get("devices", [])), new=new, errors=len(res.get("errors") or []))
 
 
+def apply_printer(c, row, res):
+    """Drucker (Printer-MIB): Gerät per MAC/IP zuordnen oder neu (Typ Drucker), Kurzfassung am Gerät (data.printer),
+    knappes Verbrauchsmaterial einmal melden (Ereignis supply_low; erneut erst nach Wechsel und erneutem Absinken)."""
+    from .drivers import printer as prn
+    pid, new = row["profile_id"], 0
+    st = json.loads(row["state"] or "{}")
+    known, first, now_low = set(st.get("supply_known") or []), "supply_known" not in st, []
+    for p in res.get("printers", []):
+        did = _find_device(c, pid, p.get("mac"), p.get("ip"))
+        if not did:
+            did = _new_device(c, pid, p.get("name") or p.get("model") or p["ip"], "printer", p.get("mac", ""), [p["ip"]], "printer", p.get("model", ""), p.get("vendor", ""))
+            new += 1
+        r = c.execute("SELECT name, data FROM devices WHERE id=?", (did,)).fetchone()
+        d = json.loads(r["data"] or "{}")
+        d["printer"] = dict(integration=row["id"], ip=p["ip"], model=p.get("model", ""), serial=p.get("serial", ""), state=p.get("state", ""),
+                            device_state=p.get("device_state", ""), pages=p.get("pages"), supplies=p.get("supplies") or [], alerts=p.get("alerts") or [], ts=now())
+        c.execute("UPDATE devices SET data=?, manufacturer=CASE WHEN manufacturer='' THEN ? ELSE manufacturer END, "
+                  "model=CASE WHEN model='' THEN ? ELSE model END, type=CASE WHEN type IN ('other','iot') THEN 'printer' ELSE type END WHERE id=?",
+                  (json.dumps(d, ensure_ascii=False), p.get("vendor", ""), p.get("model", ""), did))
+        runner._set_online(c, did, 1, now(), "printer")
+        for name, pct in prn.low(p):
+            key = f"{p['ip']}|{name}"
+            now_low.append(key)
+            if key not in known and not first:
+                runner.event(c, pid, "supply_low", did, name=r["name"], supply=name, level=pct)
+    st["supply_known"] = now_low
+    c.execute("UPDATE integrations SET state=? WHERE id=?", (json.dumps(st, ensure_ascii=False), row["id"]))
+    return dict(printers=len(res.get("printers", [])), new=new, low=len(now_low), errors=len(res.get("errors") or []))
+
+
 # ------------------------------------------------------------ devolo Powerline
 def apply_devolo(c, row, res):
     """Adapter anlegen und als Powerline-Netz verbinden (am Router angeschlossener Adapter ist die Wurzel), Geräte an den
@@ -1447,4 +1480,4 @@ def apply_devolo(c, row, res):
 
 APPLY = {"fritzbox": apply_fritz, "snmp": apply_snmp, "asuswrt": apply_asus, "netgear": apply_asus, "speedport": apply_asus, "vodafone": apply_asus, "tplink": apply_asus, "proxmox": apply_proxmox, "homeassistant": apply_ha,
          "omada": apply_controller, "unifi": apply_controller, "mikrotik": apply_mikrotik, "opnsense": apply_mikrotik, "openwrt": apply_mikrotik, "pfsense": apply_mikrotik, "docker": apply_docker,
-         "shelly": apply_shelly, "onvif": apply_onvif, "dnsfilter": apply_dnsfilter, "devolo": apply_devolo, "dhcpleases": apply_leases, "nas": apply_nas, "radio": apply_radio, "overlay": apply_overlay, "ntopng": apply_ntopng}
+         "shelly": apply_shelly, "onvif": apply_onvif, "printer": apply_printer, "dnsfilter": apply_dnsfilter, "devolo": apply_devolo, "dhcpleases": apply_leases, "nas": apply_nas, "radio": apply_radio, "overlay": apply_overlay, "ntopng": apply_ntopng}

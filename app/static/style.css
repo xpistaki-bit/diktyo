@@ -1329,3 +1329,9 @@ button.unmask{margin-left:4px;padding:0 4px;font-size:12px;vertical-align:middle
 tr:has(.cb-selmark)>td{background:rgba(255,62,165,.12)} tr:has(.cb-selmark)>td:first-child{box-shadow:inset 3px 0 0 #FF3EA5}
 @media (prefers-reduced-motion:reduce){.cb-wires .w.flow,.pp-port.sel{animation:none}}
 @media (max-width:700px){.pp-grid.os{grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}.os-card{width:auto}}
+
+/* Drucker: Füllstände */
+.prn{padding:8px 0;border-top:1px solid var(--line)}.prn:first-of-type{border-top:0}
+.supplies{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:6px 14px;margin-top:6px}
+.supply{display:grid;grid-template-columns:minmax(0,1fr) 70px 78px;gap:8px;align-items:center}.supply>span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sbar{height:8px;border-radius:4px;background:rgba(127,127,127,.22);overflow:hidden}.sbar i{display:block;height:100%;border-radius:4px}

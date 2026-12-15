@@ -564,6 +564,22 @@ Alle drei Integrationen lesen nur.
   Archer mit verschlüsselter Anmeldung (die meisten AX- und neueren AC-Modelle). Nach mehreren falschen Passwörtern
   sperrt TP-Link die Anmeldung einige Minuten.
 
+### Drucker (SNMP)
+
+*Integrationen → + Drucker* liest Netzwerkdrucker über die Drucker-Schnittstelle von SNMP (Printer-MIB) – Brother, HP,
+Canon, Epson, Kyocera, Lexmark, Xerox, Ricoh und andere:
+
+- **Adressen**: eine oder mehrere, mit Komma getrennt. **Community**: meist `public` (ab Werk eingeschaltet, nur lesen).
+  Sonst SNMP in der Weboberfläche des Druckers einschalten (Brother *Netzwerk → Protokoll → SNMP*, HP *Netzwerk →
+  Erweitert → SNMP* „SNMPv1/v2 nur lesen“, Canon *Einstellungen → Netzwerk → SNMP*, Epson *Netzwerk → Protokoll*).
+- Je Drucker: Modell, Seriennummer, Zustand (bereit, druckt, Warnung, gestört), **Seitenzähler**, **Füllstände** von
+  Toner bzw. Tinte, Trommel und Resttonerbehälter (dort als freier Platz) als farbige Balken sowie die aktuellen
+  Meldungen des Druckers (z. B. „Toner Low“, Papierstau). Meldet der Drucker nur „noch etwas vorhanden“, steht dort
+  *vorhanden* statt einer Prozentzahl.
+- Drucker werden über MAC bzw. IP zugeordnet, sonst landen sie als Typ **Drucker** im Posteingang.
+- Sinkt ein Verbrauchsmaterial auf **10 % oder darunter**, gibt es einmal die Benachrichtigung *Drucker: Toner/Tinte
+  knapp* – erneut erst, wenn es gewechselt wurde und wieder absinkt.
+
 ### Kameras und Rekorder (ONVIF)
 
 *Integrationen → + Kameras (ONVIF)* liest Überwachungskameras und Rekorder (NVR), die ONVIF sprechen – Reolink,
@@ -1195,6 +1211,8 @@ kommt. Die Testnachricht hat `"test": true` und keine Ereignisse.
 | Zurückschalten / Zeitplan fehlgeschlagen | bei Schaltaktionen |
 | VPN: Schlüssel eines Teilnehmers läuft ab | Tailscale/Headscale: der Schlüssel eines Geräts läuft in höchstens 14 Tagen ab |
 | NAS: Volume, Laufwerk oder Warnung | ein neues Problem eines NAS (Synology, QNAP, TrueNAS, Unraid): Volume beschädigt oder fast voll, Laufwerk mit Fehler oder heiß, Warnung des NAS |
+| Drucker: Toner/Tinte knapp | ein Verbrauchsmaterial eines Druckers (Integration *Drucker*) ist auf 10 % oder darunter gesunken |
+| USV: Stromausfall, Akku schwach, Strom zurück | die USV (Integration *USV (NUT)*) läuft auf Akku, der Akku ist schwach, oder der Strom ist zurück |
 | Regel ausgelöst | eine Regel hat eine Aktion ausgeführt (mit Ergebnis), z. B. PoE neu gestartet, weil die Kamera offline war |
 | Internet langsam | Speedtest unter der Hälfte der Leitung (laut FRITZ!Box) |
 | Konfigurations-Backup fehlgeschlagen | beim automatischen Backup |
