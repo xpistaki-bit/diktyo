@@ -2062,6 +2062,8 @@ Object.assign(window.I18N_EN, {
   '{n} Verbindungen': '{n} connections',
   'Wohin deine Geräte verbinden (z. B. Alexa zu Amazon, Fernseher zu Netflix), sieht díktyo nur mit einer Quelle für Verbindungen: bei der MikroTik- oder OPNsense-Integration „Verbindungen für die Weltkarte lesen“ einschalten oder ntopng einrichten.': 'Where your devices connect to (e.g. Alexa to Amazon, TV to Netflix) díktyo only sees with a source for connections: switch on “Read connections for the world map” in the MikroTik or OPNsense integration, or set up ntopng.',
   'Noch keine Gegenstellen – nach der nächsten Abfrage erscheinen sie hier (MikroTik/OPNsense lesen die Verbindungstabelle alle 5 Minuten; ntopng muss den Internetverkehr sehen).': 'No remote hosts yet – they appear here after the next poll (MikroTik/OPNsense read the connection table every 5 minutes; ntopng has to see the internet traffic).',
+  'Drucken': 'Print',
+  'Switches und Router': 'Switches and routers',
   'Kabel-Etiketten': 'Cable labels', 'Kabel suchen …': 'Search cables …', 'Kein Kabel passt.': 'No cable matches.',
   'je Kabelende ein Etikett (nennt die Gegenstelle)': 'one label per cable end (names the far end)',
   'Noch keine Kabelnummern. Trage sie im Reiter Verkabelung bei den Kabelwegen ein (Patchkabel, Verlegekabel, Anschlusskabel).': 'No cable numbers yet. Enter them for the cable runs in the Cabling tab (patch cable, installation cable, device cable).',

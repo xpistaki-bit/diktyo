@@ -1296,8 +1296,9 @@ button.unmask{margin-left:4px;padding:0 4px;font-size:12px;vertical-align:middle
 /* Verkabelung: Schaubild mit Switch, Patchfeldern, Dosen und Kabeln */
 .pp-grid.sw{margin-bottom:4px}
 .pp-grid>.pp-card.wide{grid-column:1/-1}
-.pp-row.one{flex-wrap:nowrap} .pp-row.one .pp-port{flex:1 1 0;min-width:22px;max-width:34px}
-.pp-card.sw-card .pp-port{width:30px;height:26px}
+/* alle Port-Kästchen gleich groß – Switch, Router, Patchfeld und Dose */
+.pp-row.one{flex-wrap:nowrap}
+.pp-ports .pp-port{flex:0 0 32px;width:32px;height:28px;min-width:32px;max-width:32px}
 .pp-grid.os{grid-template-columns:repeat(auto-fill,176px);gap:12px}
 .os-card{display:flex;flex-direction:column;gap:6px;width:176px;height:132px;padding:10px 12px;overflow:hidden}
 .os-h{display:flex;align-items:center;gap:6px;min-width:0} .os-h b{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:13px}
@@ -1402,3 +1403,34 @@ tr:has(.cb-selmark)>td{background:rgba(255,62,165,.12)} tr:has(.cb-selmark)>td:f
 .wm-crow{cursor:pointer} .wm-crow.on td{background:rgba(var(--acc-rgb),.12)}
 .wm-bad td:first-child{box-shadow:inset 3px 0 0 var(--err)}
 @media (prefers-reduced-motion:reduce){.wm-arc,.wm-pulse{animation:none}.wm-pulse{display:none}}
+
+/* Verkabelung drucken (A4 quer, hell) */
+.cab-print-head{display:none}
+body.cab-print #tab{width:1040px;max-width:none}
+@media print{
+  @page{size:A4 landscape;margin:8mm}
+  body.cab-print{background:#fff!important;color:#111}
+  body.cab-print .bar,body.cab-print .tabs,body.cab-print #toast,body.cab-print #tab .toolbar,body.cab-print .cb-show,body.cab-print .cb-tip,
+  body.cab-print .cb-selbar,body.cab-print #tab button:not(.pp-port),body.cab-print #tab input,body.cab-print .tbl-tools{display:none!important}
+  body.cab-print main,body.cab-print .page{padding:0!important;margin:0!important;overflow:visible!important;height:auto!important;background:#fff!important}
+  body.cab-print *{-webkit-print-color-adjust:exact;print-color-adjust:exact;box-shadow:none!important;text-shadow:none!important;animation:none!important}
+  body.cab-print .cab-print-head{display:flex;justify-content:space-between;font-size:15px;margin:0 0 8px;padding-bottom:4px;border-bottom:1.5px solid #333}
+  body.cab-print #tab h2{color:#111;font-size:14px;margin:10px 0 6px}
+  body.cab-print .panel{background:#fff!important;border:1px solid #888!important;break-inside:avoid;color:#111}
+  body.cab-print .panel .hud-h{background:#eef2f6!important;border-bottom:1px solid #aaa!important}
+  body.cab-print .panel .hud-h h3,body.cab-print .os-h b{color:#111!important}
+  body.cab-print .panel em,body.cab-print .hint,body.cab-print .muted,body.cab-print .os-loc{color:#555!important}
+  body.cab-print .pp-ports{background:#f6f7f9!important;border-color:#aaa!important}
+  body.cab-print .pp-port{background:#fff!important;color:#333!important;border:1px solid #777!important;opacity:1!important;outline:none!important}
+  body.cab-print .pp-port.used{background:#9fe3f2!important;border-color:#0a7d96!important;color:#000!important}
+  body.cab-print .pp-port.used.ok{background:#b5ecc0!important;border-color:#1f8a3a!important}
+  body.cab-print .pp-port.used.warn{background:#ffd99a!important;border-color:#b06d00!important}
+  body.cab-print .cb-wires .w{opacity:.9!important} body.cab-print .cb-wires .w.patch{stroke:#0a7d96} body.cab-print .cb-wires .w.inst{stroke:#c77800}
+  body.cab-print .cb-wires .w.flow{display:none} body.cab-print .cb-wires .w.dim,body.cab-print .cb-wires .plug.dim{opacity:.9!important}
+  body.cab-print .cb-wires .plug rect{fill:#fff} body.cab-print .cb-wires .plug.patch rect{stroke:#0a7d96} body.cab-print .cb-wires .plug.patch .boot{fill:#0a7d96}
+  body.cab-print .cb-wires .plug.inst rect{stroke:#c77800} body.cab-print .cb-wires .plug.inst .boot{fill:#c77800}
+  body.cab-print table{color:#111} body.cab-print th{background:#eef2f6!important;color:#333!important} body.cab-print td{border-color:#ccc!important;background:#fff!important}
+  body.cab-print .cw-node{background:#f1f4f7!important;color:#111!important;border-color:#999!important}
+  body.cab-print #cbb{break-after:page}
+  body.cab-print .cw-cab b{background:#fff!important;color:#111!important;border:1px solid #888!important}
+}

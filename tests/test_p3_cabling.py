@@ -18,6 +18,7 @@ def test_cabling(monkeypatch):
     assert (pp["kind"], pp["ports"], dose["ports"]) == ("panel", 24, 2)
     o = cl.get(f"{P}/cabling").json()
     assert [s["name"] for s in o["switches"]] == ["Switch"]
+    assert o["switches"][0]["type"] == "switch"  # Beschriftung der Karte (Switch, Router, Mesh …)
     assert next(p for p in o["switches"][0]["ports"] if p["no"] == 5)["peers"] == ["Fernseher"]
     # Kabelweg Switch-Port 5 -> PP1/12 -> Dose WZ-2/1 -> Fernseher: passt zum Netz
     run = dict(switch_id=d["sw"], switch_port=5, cable_a="P-05", panel_id=pp["id"], panel_port=12, cable_b="K-012", outlet_id=dose["id"], outlet_port=1,

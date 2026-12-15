@@ -1784,7 +1784,10 @@ Gerät führt – mit den Nummern auf den Kabeln.
    Scan oder von Hand): **✓** passt, **⚠** laut Netz hängt dort etwas anderes (das Gerät wird genannt), **–** nicht
    prüfbar. Belegte Ports im Patchfeld sind grün (passt), gelb (Abweichung) oder cyan (nicht prüfbar).
 
-**Schaubild:** Oben stehen die **Switches** mit Kabelwegen, darunter Patchfelder und Dosen. Die Kabel sind als Linien
+**Schaubild:** Oben stehen die **Switches und Router** mit Kabelwegen, darunter Patchfelder und Dosen. Ein Gerät
+erscheint dort, sobald ein Kabelweg an einem seiner Ports beginnt (Feld *Switch / Router* im Kabelweg) – z. B. ein
+Mesh-Router, dessen LAN-Port direkt auf ein Patchfeld geht; neben dem Namen steht sein Gerätetyp. Geräte mit Ports,
+aber ohne Kabelweg, stehen nicht im Schaubild. Alle Port-Kästchen sind gleich groß. Die Kabel sind als Linien
 mit Steckern in den Ports eingezeichnet – Patchkabel türkis, Verlegekabel orange. Unter *Anzeigen* lässt sich jeder
 Switch, die Patchfelder, die Dosen und die Kabel einzeln aus- und einblenden (z. B. nur Patchfeld ↔ Dose ohne Switch);
 die Auswahl merkt sich der Browser je Profil. Ein Klick auf einen belegten Port oder auf einen Kabelweg in der Liste
@@ -1792,6 +1795,11 @@ hebt die Verbindung pink hervor, mit laufendem Fluss im Kabel; die Leiste oben n
 Bearbeiten. Bei Patchfeldern legt *Bearbeiten → Anordnung der Ports* fest, ob die Ports **alle nebeneinander** (eine
 Reihe, wie bei den meisten Patchfeldern), in zwei Reihen oder automatisch (ab 13 Ports zwei Reihen) stehen. Dosen
 sind gleich große Kacheln; lange Namen werden gekürzt und stehen vollständig im Tooltip.
+
+**Drucken:** Der Knopf *Drucken* gibt das Schaubild so aus, wie es dargestellt ist – hell, A4 quer, mit Profilname
+und Datum; ist es höher als eine Seite, wird es auf eine Seite verkleinert. Ausgeblendete Switches, Patchfelder oder
+Kabel bleiben auch im Druck weg, eine Auswahl wird nicht hervorgehoben. Die Liste der Kabelwege folgt auf der nächsten
+Seite. Über den Druckdialog des Browsers lässt es sich auch als PDF speichern.
 
 Im **Gerätedialog** stehen die Kabelwege des Geräts (beim Switch alle seine Ports). Im PDF (*Ausgabe*) gibt es den
 Abschnitt *Verkabelung* mit allen Kabelwegen und Patchfeldern. Die Sicherung enthält alles.

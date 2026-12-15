@@ -160,11 +160,11 @@ def overview(c, pid):
                 panels[pnl]["used"][str(pp)] = dict(run=r["id"], check=x["check"], label=_short(x))
         runs.append(x)
     switches = []
-    for d in c.execute("""SELECT d.id, d.name FROM devices d WHERE d.profile_id=? AND d.status='confirmed'
+    for d in c.execute("""SELECT d.id, d.name, d.type FROM devices d WHERE d.profile_id=? AND d.status='confirmed'
                           AND EXISTS(SELECT 1 FROM interfaces i WHERE i.device_id=d.id AND i.role='port') ORDER BY d.name COLLATE NOCASE""", (pid,)):
         ports = [dict(no=p["port_no"], name=p["name"] or str(p["port_no"]), peers=[x["name"] for x in _peers(c, d["id"], p["port_no"])])
                  for p in c.execute("SELECT port_no, name FROM interfaces WHERE device_id=? AND role='port' ORDER BY port_no", (d["id"],))]
-        switches.append(dict(id=d["id"], name=d["name"], ports=ports))
+        switches.append(dict(id=d["id"], name=d["name"], type=d["type"], ports=ports))
     devices = [dict(id=r["id"], name=r["name"]) for r in
                c.execute("SELECT id, name FROM devices WHERE profile_id=? AND status='confirmed' ORDER BY name COLLATE NOCASE", (pid,))]
     return dict(panels=list(panels.values()), runs=runs, switches=switches, devices=devices)

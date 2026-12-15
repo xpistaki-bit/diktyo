@@ -517,6 +517,12 @@ The integration "VPN network" reads the members of a Tailscale tailnet (API), a 
 added; unknown members become devices at a "<service> network" device with the new link type "VPN". Expiring node keys
 show up on the overview and are reported once.
 
+## Cabling print
+
+The cabling tab has a "Print" button: the board is printed as shown (light, A4 landscape, fitted to one page with the
+cables still on their ports), followed by the list of cable runs. All port boxes have the same size; cards show the
+device type (e.g. mesh router) instead of always "Switch".
+
 ## World map
 
 The tab "World map" shows where the connections of your network are, as a dot map with animated arcs from your own
