@@ -564,6 +564,18 @@ Alle drei Integrationen lesen nur.
   Archer mit verschlüsselter Anmeldung (die meisten AX- und neueren AC-Modelle). Nach mehreren falschen Passwörtern
   sperrt TP-Link die Anmeldung einige Minuten.
 
+### Ubiquiti EdgeRouter und Synology Router (SRM)
+
+- **+ EdgeRouter** (EdgeOS 1.10 und 2.x, z. B. ER-X, ER-4, ER-12): Adresse, Benutzer und Passwort der Weboberfläche –
+  am besten ein eigener Benutzer mit der Stufe *Operator* (*System → Users*). díktyo liest Modell, Hostname, die
+  Schnittstellen mit Beschreibung und Adresse, die **DHCP-Leases** und festen Zuordnungen (als Clients in den
+  Posteingang) und die verfügbare Firmware mit Update-Hinweis. Den Port-Status liefert EdgeOS über diesen Weg nicht;
+  dafür den EdgeRouter zusätzlich per *+ Switch (SNMP)* einbinden. Nach jeder Abfrage meldet sich díktyo ab.
+- **+ Synology Router** (SRM 1.2/1.3: RT2600ac, RT6600ax, WRX560; MR2200ac als Mesh-Punkt): Adresse (HTTPS Port 8001
+  oder HTTP Port 8000) und ein Konto der Gruppe *administrators* ohne 2-Schritt-Bestätigung. díktyo liest Router und
+  Mesh-Punkte (Modell, Firmware), alle Geräte mit LAN/WLAN, Band, Signal, Gastnetz und dem Mesh-Punkt, mit dem sie
+  verbunden sind, sowie den Internet-Status – übernommen wie bei ASUS und Netgear.
+
 ### Drucker (SNMP)
 
 *Integrationen → + Drucker* liest Netzwerkdrucker über die Drucker-Schnittstelle von SNMP (Printer-MIB) – Brother, HP,
@@ -1001,7 +1013,7 @@ erlaubt – die `docker-compose.yml` dafür steht im Einrichtungsdialog (lesen: 
 erreichbar lassen. Container erscheinen als virtuelle Geräte am Docker-Host (Image als Modell, laufend = online);
 Starten, Stoppen und Neustarten über *Aktionen*. díktyo stoppt weder sich selbst noch den Socket-Proxy.
 
-**Hinweis:** OPNsense, OpenWrt, Docker, devolo, ONVIF-Kameras, Speedport, Vodafone Station, TP-Link und die Netgear-Zusatzwerte sind nach der Dokumentation gebaut und gegen
+**Hinweis:** OPNsense, OpenWrt, Docker, devolo, ONVIF-Kameras, EdgeRouter, Synology Router, Speedport, Vodafone Station, TP-Link und die Netgear-Zusatzwerte sind nach der Dokumentation gebaut und gegen
 nachgebildete Geräte getestet, noch nicht an echter Hardware.
 
 ### Portfreigaben und UPnP

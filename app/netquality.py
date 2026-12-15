@@ -65,7 +65,7 @@ def _dns_server():
 
 def defaults(c, pid):
     out = []
-    r = c.execute("""SELECT host FROM integrations WHERE profile_id=? AND enabled=1 AND driver IN ('fritzbox','opnsense','pfsense','mikrotik','asuswrt','openwrt','unifi','netgear','speedport','vodafone','tplink')
+    r = c.execute("""SELECT host FROM integrations WHERE profile_id=? AND enabled=1 AND driver IN ('fritzbox','opnsense','pfsense','mikrotik','asuswrt','openwrt','unifi','netgear','speedport','vodafone','tplink','edgeos','srm')
                      ORDER BY driver<>'fritzbox', id LIMIT 1""", (pid,)).fetchone()
     gw = (r["host"] if r else None) or _default_gateway()
     if gw:

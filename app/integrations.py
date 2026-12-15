@@ -243,9 +243,9 @@ def _slim(driver, res):
     return out
 
 
-CONSUMER_ROUTERS = ("netgear", "speedport", "vodafone", "tplink")  # Router mit Client-Liste über die Weboberfläche (gemeinsame Karte und Übernahme)
-VENDORS = {"asuswrt": "ASUS", "netgear": "NETGEAR", "speedport": "Telekom", "vodafone": "Vodafone", "tplink": "TP-Link"}
-NODE_NAMES = {"asuswrt": "AiMesh-Knoten", "netgear": "Orbi-Satellit", "tplink": "Deco"}
+CONSUMER_ROUTERS = ("netgear", "speedport", "vodafone", "tplink", "srm")  # Router mit Client-Liste über die Weboberfläche (gemeinsame Karte und Übernahme)
+VENDORS = {"asuswrt": "ASUS", "netgear": "NETGEAR", "speedport": "Telekom", "vodafone": "Vodafone", "tplink": "TP-Link", "srm": "Synology"}
+NODE_NAMES = {"asuswrt": "AiMesh-Knoten", "netgear": "Orbi-Satellit", "tplink": "Deco", "srm": "Mesh-Punkt"}
 
 
 def _slim_view(driver, res):
@@ -293,8 +293,8 @@ def _slim_view(driver, res):
                                                                           "rssi", "voltage", "firmware")} for d in res.get("devices", [])])
     if driver == "docker":
         return dict(info=res.get("info"), containers=[{k: x[k] for k in ("name", "image", "state", "status", "ports", "ips")} for x in res.get("containers", [])])
-    if driver in ("mikrotik", "opnsense", "openwrt", "pfsense"):
-        return dict(info=res.get("info"), wan=res.get("wan"), ports=res.get("ports"), wifi=res.get("wifi"), wifi_menu=res.get("wifi_menu"), gateways=res.get("gateways"),
+    if driver in ("mikrotik", "opnsense", "openwrt", "pfsense", "edgeos"):
+        return dict(info=res.get("info"), wan=res.get("wan"), ports=res.get("ports"), firmware=res.get("firmware"), wifi=res.get("wifi"), wifi_menu=res.get("wifi_menu"), gateways=res.get("gateways"),
                     clients=len(res.get("clients", [])), online=sum(1 for x in res.get("clients", []) if x["online"]),
                     wlan=sum(1 for x in res.get("clients", []) if x["medium"] == "wlan"), fdb_size=res.get("fdb_size"))
     if driver in CONTROLLERS:
@@ -603,7 +603,7 @@ def apply_snmp(c, row, res):
 
 def live_ports(c, did):
     """Port-Status aus der letzten SNMP-Abfrage eines Geräts bzw. vom Controller (UniFi) -> {port_no: {...}}"""
-    r = c.execute("SELECT state FROM integrations WHERE device_id=? AND driver IN ('snmp','mikrotik','opnsense','openwrt','pfsense') ORDER BY id LIMIT 1", (did,)).fetchone()
+    r = c.execute("SELECT state FROM integrations WHERE device_id=? AND driver IN ('snmp','mikrotik','opnsense','openwrt','pfsense','edgeos') ORDER BY id LIMIT 1", (did,)).fetchone()
     if r:
         st = json.loads(r["state"] or "{}")
         return {p["port_no"]: p for p in (st.get("result") or {}).get("ports") or []}
@@ -992,7 +992,7 @@ def apply_controller(c, row, res):
 
 # ------------------------------------------------------------ MikroTik
 def apply_mikrotik(c, row, res):
-    """Router mit Ports, Clients und Nachbarn (MikroTik, OPNsense, OpenWrt, pfSense)."""
+    """Router mit Ports, Clients und Nachbarn (MikroTik, OPNsense, OpenWrt, pfSense, EdgeRouter)."""
     pid, info = row["profile_id"], res.get("info") or {}
     src = row["driver"]
     vendor = info.get("vendor") or "MikroTik"
@@ -1479,5 +1479,5 @@ def apply_devolo(c, row, res):
 
 
 APPLY = {"fritzbox": apply_fritz, "snmp": apply_snmp, "asuswrt": apply_asus, "netgear": apply_asus, "speedport": apply_asus, "vodafone": apply_asus, "tplink": apply_asus, "proxmox": apply_proxmox, "homeassistant": apply_ha,
-         "omada": apply_controller, "unifi": apply_controller, "mikrotik": apply_mikrotik, "opnsense": apply_mikrotik, "openwrt": apply_mikrotik, "pfsense": apply_mikrotik, "docker": apply_docker,
+         "omada": apply_controller, "unifi": apply_controller, "mikrotik": apply_mikrotik, "opnsense": apply_mikrotik, "openwrt": apply_mikrotik, "pfsense": apply_mikrotik, "edgeos": apply_mikrotik, "srm": apply_asus, "docker": apply_docker,
          "shelly": apply_shelly, "onvif": apply_onvif, "printer": apply_printer, "dnsfilter": apply_dnsfilter, "devolo": apply_devolo, "dhcpleases": apply_leases, "nas": apply_nas, "radio": apply_radio, "overlay": apply_overlay, "ntopng": apply_ntopng}
