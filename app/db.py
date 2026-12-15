@@ -734,6 +734,19 @@ MIGRATIONS = [
     """
     ALTER TABLE patch_panels ADD COLUMN rows INTEGER NOT NULL DEFAULT 0;
     """,
+    # Weltkarte: Zugriffe auf díktyo je Absender (zusammengefasst, 30 Tage)
+    """
+    CREATE TABLE access_sources(
+        ip TEXT NOT NULL,
+        kind TEXT NOT NULL,
+        agent TEXT NOT NULL DEFAULT '',
+        cc TEXT NOT NULL DEFAULT '',
+        hits INTEGER NOT NULL DEFAULT 0,
+        fails INTEGER NOT NULL DEFAULT 0,
+        first REAL NOT NULL,
+        last REAL NOT NULL,
+        PRIMARY KEY(ip, kind, agent));
+    """,
 ]
 
 

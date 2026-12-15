@@ -3,6 +3,8 @@ import json
 import socket
 import threading
 
+import time
+
 import pytest
 
 from app import integrations
@@ -72,6 +74,10 @@ def test_poll_and_errors():
     assert u["name"] == "eaton" and u["desc"] == 'Eaton "Rack" USV' and u["state"] == "am Netz, lädt" and not u["on_battery"]
     assert (u["charge"], u["runtime_s"], u["load"], u["power_w"], u["input_v"]) == (100, 1800, 23, 207, 231)
     assert u["model"] == "Ellipse PRO 1600" and u["battery_date"] == "2023/05/01" and m == {"ups": 1, "on_battery": 0}
+    for _ in range(50):  # der Testserver liest LOGOUT in seinem eigenen Thread – kurz warten statt Wettlauf
+        if d.seen and d.seen[-1] == "LOGOUT":
+            break
+        time.sleep(.02)
     assert d.seen[-1] == "LOGOUT"
     with pytest.raises(DriverError, match="Passwort abgelehnt"):
         nut.poll({**conf, "password": "x"}, {})

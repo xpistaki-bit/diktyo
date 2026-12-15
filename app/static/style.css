@@ -729,7 +729,9 @@ button .pin-ic{margin-right:2px} .pinbtn .pin-ic{margin:0}
 .panel.watch.alarm>.hud-h{background:linear-gradient(180deg,rgba(var(--err-rgb),.24),rgba(var(--err-rgb),.10));border-bottom-color:rgba(var(--err-rgb),.45)}
 
 /* Anmeldeseite: eigener Hintergrund (Glasfaser vor HUD-Ringen) */
-.auth{background:#01050f url(/login-bg.svg) center/cover no-repeat}
+.auth{background:#01050f url(/login-bg.svg) center/cover no-repeat;position:relative;overflow:hidden}
+.auth-net{position:absolute;inset:0;width:100%;height:100%;display:block}
+.auth>.panel{position:relative;z-index:1}
 .auth .panel{background:rgba(var(--shade-rgb),.78);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
 @media (max-width:700px){.auth{background-position:70% center}}
 /* Kopfband auch für Kacheln mit schlichter Überschrift (Integrationen, Einstellungen, Profile …) */
@@ -1364,3 +1366,39 @@ tr:has(.cb-selmark)>td{background:rgba(255,62,165,.12)} tr:has(.cb-selmark)>td:f
 .wv-info{border:1px dashed var(--warn);border-radius:8px;padding:2px 10px;margin:8px 0}
 .wv-info p{margin:6px 0}
 .ws-none{font-size:13px;fill:var(--warn)}
+
+/* Weltkarte */
+.errc{color:var(--err)}
+.wm-head{flex-wrap:wrap;gap:8px}
+.wm-legend{gap:6px;flex-wrap:wrap}
+.wm-chip{display:inline-flex;align-items:center;gap:6px;padding:3px 10px;border:1px solid var(--line);border-radius:999px;font-size:13px;cursor:pointer;margin:0}
+.wm-chip input{margin:0;width:auto}
+.wm-dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px;vertical-align:0;box-shadow:0 0 6px currentColor}
+.wm-dot.vpn{background:var(--cyan);color:var(--cyan)} .wm-dot.traffic{background:#b388ff;color:#b388ff} .wm-dot.access{background:var(--warn);color:var(--warn)}
+.wm-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch;margin:6px -6px 0;border-radius:8px;
+  background:radial-gradient(ellipse at 50% 40%,rgba(var(--acc-rgb),.07),transparent 70%)}
+.wm-wrap .wm-svg{width:100%;min-width:680px;max-width:none;height:auto;display:block}
+.wm-land{fill:none;stroke:rgba(var(--acc-rgb),.30);stroke-width:2.6;stroke-linecap:round}
+.wm-grat{fill:none;stroke:rgba(var(--acc-rgb),.08);stroke-width:1;stroke-dasharray:2 6}
+.wm-arc{fill:none;stroke-width:1.3;stroke-dasharray:3 6;opacity:.75;animation:wmflow 1.4s linear infinite}
+.wm-arc.vpn{stroke:var(--cyan)} .wm-arc.traffic{stroke:#b388ff;animation-direction:normal} .wm-arc.access{stroke:var(--warn)} .wm-arc.bad{stroke:var(--err)}
+@keyframes wmflow{to{stroke-dashoffset:-18}}
+.wm-pkt{filter:drop-shadow(0 0 4px currentColor)} .wm-pkt.vpn{fill:var(--cyan);color:var(--cyan)} .wm-pkt.traffic{fill:#d4bbff;color:#b388ff}
+.wm-pkt.access{fill:var(--warn);color:var(--warn)} .wm-pkt.bad{fill:var(--err);color:var(--err)}
+.wm-pt{cursor:pointer;outline:none}
+.wm-core{stroke-width:1.5;fill-opacity:.35}
+.wm-pt.vpn .wm-core{fill:var(--cyan);stroke:var(--cyan)} .wm-pt.traffic .wm-core{fill:#b388ff;stroke:#b388ff}
+.wm-pt.access .wm-core{fill:var(--warn);stroke:var(--warn)} .wm-pt.bad .wm-core{fill:var(--err);stroke:var(--err)}
+.wm-pt:hover .wm-core,.wm-pt:focus .wm-core,.wm-pt.sel .wm-core{fill-opacity:.8;stroke-width:2.5}
+.wm-pulse{fill:none;stroke-width:1.2;transform-box:fill-box;transform-origin:center;animation:wmpulse 2.4s ease-out infinite}
+.wm-pt.vpn .wm-pulse{stroke:var(--cyan)} .wm-pt.traffic .wm-pulse{stroke:#b388ff} .wm-pt.access .wm-pulse{stroke:var(--warn)} .wm-pt.bad .wm-pulse{stroke:var(--err)}
+@keyframes wmpulse{0%{transform:scale(.8);opacity:.9}100%{transform:scale(2.8);opacity:0}}
+.wm-lab{font-size:10.5px;fill:var(--ink);paint-order:stroke;stroke:rgba(0,0,0,.65);stroke-width:3px;pointer-events:none}
+.wm-lab.home{fill:var(--ok);font-weight:600}
+.wm-home-core{fill:var(--ok)} .wm-home-ring{fill:none;stroke:var(--ok);stroke-width:1.5;opacity:.7}
+.wm-foot{gap:10px;flex-wrap:wrap;align-items:center;margin-top:6px}
+.wm-grid{margin-top:14px;gap:14px}
+.wm-tab td{vertical-align:top}
+.wm-crow{cursor:pointer} .wm-crow.on td{background:rgba(var(--acc-rgb),.12)}
+.wm-bad td:first-child{box-shadow:inset 3px 0 0 var(--err)}
+@media (prefers-reduced-motion:reduce){.wm-arc,.wm-pulse{animation:none}.wm-pulse{display:none}}

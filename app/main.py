@@ -9,6 +9,7 @@ from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 from . import catalog, mailer, msg_en, oidc, selfupdate, twofa, routes_actions, routes_backup, routes_catalog, routes_integrations, routes_inventory, routes_scan, routes_speed, routes_cabling, routes_locplan, routes_vlans, routes_prometheus, routes_oidc, routes_tokens, routes_security, routes_report, routes_checks, routes_netq, routes_dhcp, routes_devrules, routes_wifi, routes_anomaly, security, users, isp
+from . import accesslog, worldmap
 from .scan import ident
 from .auth import (COOKIE, ROLES, bearer, client_ip, current_user, lang_of, profile_access, rate_limit, require_admin, require_user,
                    start_session, text, touch)
@@ -64,6 +65,7 @@ app.include_router(routes_dhcp.router)
 app.include_router(routes_devrules.router)
 app.include_router(routes_wifi.router)
 app.include_router(routes_anomaly.router)
+app.include_router(worldmap.router)
 
 
 def owner_count(c, pid):
@@ -95,6 +97,25 @@ async def csrf_guard(request: Request, call_next):
         msg = "Fehlender Request-Header"
         return JSONResponse({"error": msg_en.en(msg) if lang_of(request) == "en" else msg}, status_code=403)
     return await call_next(request)
+
+
+@app.middleware("http")
+async def access_note(request: Request, call_next):
+    """Zählt Zugriffe je Absender für die Weltkarte (zusammengefasst, ohne Pfade/Inhalte)."""
+    resp = await call_next(request)
+    try:
+        accesslog.note(request, resp.status_code, bearer(request) is not None)
+        if accesslog.due():
+            from fastapi.concurrency import run_in_threadpool
+            await run_in_threadpool(_access_flush)
+    except Exception:  # Zählen darf nie eine Anfrage stören
+        pass
+    return resp
+
+
+def _access_flush():
+    with db() as c:
+        accesslog.flush(c)
 
 
 # ------------------------------------------------------------------ MCP-Server für KI-Assistenten (nur lesend, nur mit API-Token)

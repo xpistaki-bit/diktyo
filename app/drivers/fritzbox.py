@@ -159,6 +159,12 @@ def _wan(fc):
             r = _call(fc, svc, "GetStatusInfo")
             out["connected"] = r.get("NewConnectionStatus") == "Connected"
             out["uptime"] = int(r.get("NewUptime") or 0)
+            try:
+                ip = _call(fc, svc, "GetExternalIPAddress").get("NewExternalIPAddress") or ""
+                if ip and ip != "0.0.0.0":
+                    out["ip"] = ip
+            except Exception:
+                pass
             break
         except Exception:
             continue

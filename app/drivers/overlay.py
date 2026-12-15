@@ -89,6 +89,12 @@ def _node(key, name, hostname="", ips=(), os_="", version="", online=None, last_
                 exit_node=any(r in EXIT for r in ena), exit_pending=any(r in EXIT for r in adv) and not any(r in EXIT for r in ena))
 
 
+def _public_ep(ep):
+    from ..geoip import public
+    from ..worldmap import host_of
+    return public(host_of(ep))
+
+
 # ------------------------------------------------------------ Tailscale API
 def _tailscale(conf):
     tn = (conf.get("network") or "-").strip() or "-"
@@ -106,8 +112,10 @@ def _tailscale(conf):
         seen = _ts(d.get("lastSeen"))
         online = d.get("connectedToControl") if "connectedToControl" in d else (seen is not None and time.time() - seen < ONLINE_S)
         cc = d.get("clientConnectivity") or {}
+        pref = [k for k, v in (cc.get("latency") or {}).items() if isinstance(v, dict) and v.get("preferred")]
         nodes.append(_node(f"ts-{d.get('nodeId') or d.get('id')}", d.get("name"), d.get("hostname"), d.get("addresses") or [], d.get("os"),
-                           (d.get("clientVersion") or "").split("-")[0], online, seen, None, cc.get("derp", ""), "",
+                           (d.get("clientVersion") or "").split("-")[0], online, seen, None, cc.get("derp", "") or (pref[0] if pref else ""),
+                           next((e for e in cc.get("endpoints") or [] if _public_ep(e)), ""),
                            None if d.get("keyExpiryDisabled") else _ts(d.get("expires")), d.get("updateAvailable"), d.get("user"), d.get("tags"),
                            d.get("advertisedRoutes") or [], d.get("enabledRoutes") if "enabledRoutes" in d else None))
     return dict(kind="tailscale", network=tn), nodes

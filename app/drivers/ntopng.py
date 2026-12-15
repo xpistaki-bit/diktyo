@@ -5,7 +5,7 @@ REST-API v2: /lua/rest/v2/get/ntopng/interfaces.lua (Schnittstellen), /lua/rest/
 (aktive Hosts). Anmeldung mit API-Token („Authorization: Token …“, ntopng: Benutzer → API-Token) oder Benutzer/Passwort.
 Live-Raten je Richtung entstehen aus den Byte-Zählern zwischen zwei Abfragen (aus Sicht des Hosts: empfangen = Download).
 Ergebnis: info, clients (mac, ip, name, down_bps, up_bps – wie bei den Router-Integrationen, damit Topologie und
-„Gerade aktiv“ sie nutzen), hosts (Top-Talker mit Bytes, Flows, Alarmen).
+„Gerade aktiv“ sie nutzen), hosts (Top-Talker mit Bytes, Flows, Alarmen), remote (Gegenstellen im Internet mit Land – Weltkarte).
 """
 import ipaddress
 import time
@@ -26,6 +26,7 @@ FIELDS = [
 ]
 CAN_BACKUP = False
 MAX_HOSTS = 2000
+MAX_REMOTE = 300  # Gegenstellen im Internet für die Weltkarte
 
 
 def _get(cl, path, **params):
@@ -73,7 +74,8 @@ def parse_hosts(rows):
         out.append(dict(ip=ip, mac=norm_mac(h.get("mac") or ""), name=str(h.get("name") or ""), sent=_num(b.get("sent", h.get("bytes.sent"))),
                         rcvd=_num(b.get("recvd", h.get("bytes.rcvd"))), bps=_num(th.get("bps", h.get("thpt"))),
                         flows=int(_num(fl.get("total") if isinstance(fl, dict) else fl)),
-                        alerts=int(_num(h.get("num_alerts", h.get("alerts")))), local=bool(h.get("is_localhost", _local(ip)))))
+                        alerts=int(_num(h.get("num_alerts", h.get("alerts")))), local=bool(h.get("is_localhost", _local(ip))),
+                        country=str(h.get("country") or "")[:2].upper()))
     return out
 
 
@@ -110,7 +112,9 @@ def poll(conf, state):
     top = sorted([h for h in hosts if h["local"]], key=lambda x: -(x["sent"] + x["rcvd"]))[:30]
     info = dict(interfaces=[i.get("ifname") for i in ifs if isinstance(i, dict)], hosts=len(hosts), local=sum(1 for h in hosts if h["local"]),
                 alerts=sum(h["alerts"] for h in hosts if h["local"]))
-    return dict(info=info, clients=clients, hosts=top), {"hosts": info["hosts"], "alerts": info["alerts"]}, state
+    remote = [dict(ip=h["ip"], name=h["name"] if h["name"] != h["ip"] else "", country=h["country"], bytes=int(h["sent"] + h["rcvd"]))
+              for h in sorted([h for h in hosts if not h["local"] and not _local(h["ip"])], key=lambda x: -(x["sent"] + x["rcvd"]))[:MAX_REMOTE]]
+    return dict(info=info, clients=clients, hosts=top, remote=remote), {"hosts": info["hosts"], "alerts": info["alerts"]}, state
 
 
 def test(conf):

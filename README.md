@@ -517,6 +517,16 @@ The integration "VPN network" reads the members of a Tailscale tailnet (API), a 
 added; unknown members become devices at a "<service> network" device with the new link type "VPN". Expiring node keys
 show up on the overview and are reported once.
 
+## World map
+
+The tab "World map" shows where the connections of your network are, as a dot map with animated arcs from your own
+location: VPN members (Tailscale/Headscale/ZeroTier, located by their public address or approximately by the relay),
+remote hosts from ntopng (e.g. Alexa → Amazon data centres) and – for administrators – accesses to díktyo itself (MCP,
+API token, browser, sign-ins; failed ones in red), with country list and network operator. Locations come from a local
+GeoIP file (`.mmdb`, own reader): an existing system file, your own file in `data/geoip`, or DB-IP Lite downloaded with
+one click (CC BY 4.0). Access counting is aggregated per sender and program, kept 30 days and can be switched off.
+The sign-in page now has an animated network background (own canvas code, still with "reduce motion").
+
 ## Zigbee2MQTT / Z-Wave JS / Matter (Thread)
 
 The integration "Zigbee2MQTT / Z-Wave JS / Matter (Thread)" reads the radio devices through the MQTT broker (e.g. Mosquitto in Home

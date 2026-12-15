@@ -1114,6 +1114,38 @@ Kameras …). díktyo liest nur, am Router ändert sich nichts.
 - Kann eine Quelle ihre Liste nicht lesen (fehlendes Benutzerrecht, Box ohne diese TR-064-Abfrage), steht der Grund oben im
   Reiter. Nach dem Ändern der Rechte dauert es bis zu 5 Minuten, bis díktyo es erneut versucht.
 
+### Weltkarte (VPN, Gegenstellen, Zugriffe auf díktyo)
+
+Der Reiter **Weltkarte** zeigt, wo die Verbindungen deines Netzes liegen – als Punktkarte mit leuchtenden Punkten und
+animierten Bögen von deinem Standort aus:
+
+- **VPN-Teilnehmer** (türkis) aus der VPN-Integration (Tailscale, Headscale, ZeroTier). Der Ort kommt aus der öffentlichen
+  Adresse des Geräts (Tailscale-API: `clientConnectivity.endpoints`, per SSH: die direkte Verbindung). Ist keine bekannt,
+  steht der Punkt ungefähr beim genutzten Tailscale-Relay (z. B. Frankfurt) und hat einen gestrichelten Rand.
+- **Gegenstellen** (violett) aus **ntopng**: mit welchen Servern im Internet deine Geräte reden, z. B. Alexa mit
+  Amazon-Rechenzentren oder der Fernseher mit Netflix. Ohne ntopng sieht díktyo diese Verbindungen nicht – Router geben
+  sie nicht heraus.
+- **Zugriffe auf díktyo** (orange, nur für Administratoren): wer díktyo über MCP, API-Token, Browser oder die Anmeldung
+  anspricht, zusammengefasst je Absender-Adresse und Programm (keine Pfade, keine Inhalte, 30 Tage). Fehlgeschlagene
+  Anmeldungen und abgewiesene Token sind **rot**. Die Zählung lässt sich unten im Reiter ausschalten bzw. leeren.
+
+Ein Klick auf einen Punkt oder ein Land zeigt die Einträge mit Netzbetreiber (z. B. „Anthropic, PBC“, „Amazon.com“),
+Ort und Zugriffen. Den **eigenen Standort** nimmt díktyo aus der Internet-Adresse der FRITZ!Box; bei DS-Lite oder ohne
+FRITZ!Box wählst du das Land unter der Karte.
+
+**Woher die Orte kommen:** aus einer **GeoIP-Datei** auf deinem Server – díktyo fragt dafür keinen Online-Dienst. Es
+nutzt die neueste Datei aus `data/geoip/`, `/usr/share/GeoIP/` oder `/var/lib/GeoIP/` (Format `.mmdb`, z. B. MaxMind
+GeoLite2 oder DB-IP Lite). Fehlt sie, lädt ein Administrator sie im Reiter mit einem Klick von DB-IP (Länder ca. 8 MB,
+Netzbetreiber ca. 10 MB, Lizenz CC BY 4.0; einmal im Monat neu laden hält sie aktuell). Ohne Datei bleiben nur
+ungefähre Orte (Tailscale-Relay, Länderkürzel von ntopng oder Cloudflare).
+
+**Claude, Alexa & Co.:** Claude Code oder Claude Desktop auf deinem Rechner sprechen díktyo aus deinem eigenen Netz an –
+das zählt als „eigenes Netz“, nicht als USA. Aus den USA kommen Anfragen nur, wenn ein Dienst im Internet díktyo direkt
+aufruft (z. B. ein Connector in claude.ai über einen Tunnel). Alexa und andere Geräte bauen Verbindungen *nach außen*
+auf; die erscheinen als Gegenstellen, sobald ntopng den Internetverkehr sieht. Steht díktyo hinter einem Reverse-Proxy
+oder Cloudflare-Tunnel, wertet es `X-Forwarded-For`, `X-Real-IP` bzw. `CF-Connecting-IP` aus – aber nur, wenn der Proxy
+selbst im eigenen Netz steht.
+
 ### Sicherheits-Check
 
 Der Reiter **Sicherheit** bewertet das Netz mit einer **Punktzahl von 0 bis 100** – aus dem, was díktyo ohnehin weiß

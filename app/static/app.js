@@ -158,9 +158,10 @@ window.addEventListener('hashchange', route);
 
 /* ---------------------------------------------------------------- Anmeldung */
 function authFrame(title, sub, body) {
-  app.innerHTML = `<div class="auth"><div class="panel">
+  app.innerHTML = `<div class="auth"><canvas class="auth-net" aria-hidden="true"></canvas><div class="panel">
     <div class="logo"><img src="/logo.svg" alt="" width="44" height="44"><div><b>díktyo</b><small>${t('Netzwerk-Dokumentation für dein Heimnetz')}</small></div></div>
     <h3>${h(title)}</h3>${sub ? `<p class="sub">${sub}</p>` : ''}${body}</div></div>`;
+  try { netBg($('.auth-net', app)); } catch { }  // nur Schmuck: ohne Canvas bleibt das ruhige Hintergrundbild
 }
 const pwHint = () => t('Mindestens {n} Zeichen', { n: STATE.min_pw });
 
@@ -395,7 +396,7 @@ function profileDialog(title, p, ok, save) {
     { ok, onOk: f => save(fd(f)) });
 }
 
-const TABS = [['uebersicht', 'Übersicht'], ['geraete', 'Geräte'], ['topologie', 'Topologie'], ['topologie-b', 'Topologie B'], ['verlauf', 'Verlauf'], ['posteingang', 'Posteingang'], ['netzscan', 'Netzscan'], ['integrationen', 'Integrationen'], ['ipam', 'IPAM'], ['vlanplan', 'VLAN-Plan'], ['portfreigaben', 'Portfreigaben'], ['sicherheit', 'Sicherheit'], ['standorte', 'Standorte'], ['verkabelung', 'Verkabelung'], ['ausgabe', 'Ausgabe'], ['aktionen', 'Aktionen']];
+const TABS = [['uebersicht', 'Übersicht'], ['geraete', 'Geräte'], ['topologie', 'Topologie'], ['topologie-b', 'Topologie B'], ['verlauf', 'Verlauf'], ['posteingang', 'Posteingang'], ['netzscan', 'Netzscan'], ['integrationen', 'Integrationen'], ['ipam', 'IPAM'], ['vlanplan', 'VLAN-Plan'], ['portfreigaben', 'Portfreigaben'], ['weltkarte', 'Weltkarte'], ['sicherheit', 'Sicherheit'], ['standorte', 'Standorte'], ['verkabelung', 'Verkabelung'], ['ausgabe', 'Ausgabe'], ['aktionen', 'Aktionen']];
 async function viewProfile(pid, tab, sub, keep = null) {
   if (tab === 'freigabe') { location.replace(`#/konto/${pid}`); return; }  // Freigabe liegt jetzt unter „Mein Konto“
   if (!TABS.some(x => x[0] === tab)) tab = 'uebersicht';
