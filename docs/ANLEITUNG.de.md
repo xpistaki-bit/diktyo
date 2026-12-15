@@ -467,7 +467,8 @@ automatisch), **+ Cisco Switch** (Profil Cisco, Anleitung für IOS und Cisco Bus
 - **Cisco:** Catalyst (IOS/IOS-XE) im Konfigurationsmodus `snmp-server community diktyo RO` (v2c) bzw. eine
   SNMPv3-Gruppe mit Benutzer, dann `write memory`; Cisco Business/Small Business (CBS, SG) im Web-Menü unter *SNMP*.
   Weil Catalyst die MAC-Tabelle nur je VLAN liefert, fragt díktyo sie VLAN für VLAN ab (v2c „Community@VLAN“, v3
-  Kontext „vlan-ID“). VLANs und Trunks kommen aus der Cisco-VTP-MIB (Zugangs-VLAN, native und erlaubte VLANs),
+  Kontext „vlan-ID“ – dafür in der Gruppe zusätzlich
+  `snmp-server group DIKTYO v3 priv context vlan- match prefix`). VLANs und Trunks kommen aus der Cisco-VTP-MIB (Zugangs-VLAN, native und erlaubte VLANs),
   Nachbarn auch per **CDP**, dazu Temperatur und CPU-Last. Backup per SSH mit `show running-config`.
 - **Generischer Switch:** für managed Switches ohne eigenes Profil – Ports, Traffic, MAC-Tabelle, VLANs (Q-BRIDGE)
   und LLDP. Zählt díktyo zu viele Ports, am Gerät das passende Katalogmodell wählen. **Unmanaged Switches** haben

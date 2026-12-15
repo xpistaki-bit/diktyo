@@ -39,7 +39,7 @@ const DRIVER_STEPS = {
     'Für Konfigurations-Backups SSH einrichten (díktyo liest „show running-config“): mit <b>Benutzer und Passwort</b> oder ohne Passwort mit <b>Schlüssel</b> – „Schlüssel von díktyo“ zeigt einen öffentlichen Schlüssel, den du am Switch hinterlegst (Zyxel: <b>Maintenance → SSH Authorized Keys</b> → Import, dann Save).',
   ],
   snmp_cisco: [
-    '<b>Catalyst (IOS/IOS-XE)</b>: im Konfigurationsmodus <pre>snmp-server community diktyo RO\nend\nwrite memory</pre> Für <b>SNMPv3</b>: <pre>snmp-server group DIKTYO v3 priv\nsnmp-server user diktyo DIKTYO v3 auth sha … priv aes 128 …</pre>',
+    '<b>Catalyst (IOS/IOS-XE)</b>: im Konfigurationsmodus <pre>snmp-server community diktyo RO\nend\nwrite memory</pre> Für <b>SNMPv3</b>: <pre>snmp-server group DIKTYO v3 priv\nsnmp-server group DIKTYO v3 priv context vlan- match prefix\nsnmp-server user diktyo DIKTYO v3 auth sha … priv aes 128 …</pre> (die Zeile mit <b>context vlan-</b> erlaubt die MAC-Tabelle je VLAN)',
     '<b>Cisco Business / Small Business</b> (CBS250/350, SG300/350): im Web-Menü <b>Security → TCP/UDP Services</b> SNMP einschalten, dann unter <b>SNMP → Communities</b> (v2c) bzw. <b>SNMP → Users</b> (v3) einen Zugang mit Leserecht anlegen.',
     'díktyo liest Ports, Traffic, MAC-Tabelle (bei Catalyst je VLAN), VLANs (auch Trunks aus der VTP-MIB), LLDP- bzw. <b>CDP</b>-Nachbarn, Temperatur und CPU.',
     'Konfigurations-Backup per SSH mit <b>show running-config</b> (Benutzer mit privilege 15 oder „enable“-freiem Zugang).',
