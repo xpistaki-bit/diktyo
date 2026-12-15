@@ -409,10 +409,7 @@ async function viewProfile(pid, tab, sub, keep = null) {
   const p = r.profile, isOwner = p.role === 'owner', canEdit = p.role !== 'view';
   crumbs([[t('Profile'), '#/'], [p.name]]);
   app.innerHTML = `<div class="page full">
-    <div class="row between top">
-      <div class="ph-title">${p.photo ? profileAvatar(p, 'sm') : ''}<div><h1>${h(p.name)}</h1>${p.description ? `<p class="sub">${h(p.description)}</p>` : ''}</div></div>
-    </div>
-    <nav class="tabs">${TABS.map(([k, n]) => `<a href="#/p/${pid}/${k}" class="${k === tab ? 'on' : ''}">${t(n)}${k === 'posteingang' && r.inbox ? ` <span class="count">${r.inbox}</span>` : ''}</a>`).join('')}</nav>
+    <nav class="tabs" aria-label="${h(p.name)}">${TABS.map(([k, n]) => `<a href="#/p/${pid}/${k}" class="${k === tab ? 'on' : ''}">${t(n)}${k === 'posteingang' && r.inbox ? ` <span class="count">${r.inbox}</span>` : ''}</a>`).join('')}</nav>
     <div id="tab"></div></div>`;
   // Neu laden (nach dem Speichern, automatische Aktualisierung) ohne Sprung nach oben: Höhe halten, bis Diagramme da sind
   const scroller = () => document.querySelector('main') || document.scrollingElement;  // gescrollt wird <main>, nicht das Fenster

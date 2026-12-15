@@ -163,8 +163,13 @@ def _drop_plan(c, pid):
 
 
 def plan_discard(c, pid):
-    """Plan verwerfen; VLANs, die es nur im Plan gab, fallen weg."""
+    """Plan verwerfen; VLANs, die es nur im Plan gab, fallen weg – und mit ihnen ihre Subnetze, in denen noch kein Gerät liegt
+    (die gab es ebenfalls nur für die Planung; belegte Subnetze bleiben ohne VLAN erhalten)."""
+    from . import ipam
     _drop_plan(c, pid)
+    empty = [s["id"] for s in ipam.list_subnets(c, pid) if s["vlan_planned"] and not s["used"]]
+    if empty:
+        c.execute(f"DELETE FROM subnets WHERE profile_id=? AND id IN ({','.join('?' * len(empty))})", (pid, *empty))
     c.execute("DELETE FROM vlans WHERE profile_id=? AND planned=1", (pid,))
 
 

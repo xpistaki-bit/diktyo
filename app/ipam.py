@@ -87,7 +87,8 @@ def subnet_of(nets, ip):
 
 
 def _subnets(c, pid):
-    rows = c.execute("SELECT s.*, v.vid, v.name AS vlan_name FROM subnets s LEFT JOIN vlans v ON v.id=s.vlan_id WHERE s.profile_id=?", (pid,)).fetchall()
+    rows = c.execute("""SELECT s.*, v.vid, v.name AS vlan_name, COALESCE(v.planned, 0) AS vlan_planned FROM subnets s
+                        LEFT JOIN vlans v ON v.id=s.vlan_id WHERE s.profile_id=?""", (pid,)).fetchall()
     return rows, [(r["id"], ipaddress.ip_network(r["cidr"])) for r in rows]
 
 
@@ -103,7 +104,7 @@ def list_subnets(c, pid):
         net = ipaddress.ip_network(r["cidr"])
         dhcp = int(ipaddress.ip_address(r["dhcp_end"])) - int(ipaddress.ip_address(r["dhcp_start"])) + 1 if r["dhcp_start"] else 0
         out.append(dict(id=r["id"], cidr=r["cidr"], name=r["name"], gateway=r["gateway"], dns=r["dns"], dhcp_start=r["dhcp_start"],
-                        dhcp_end=r["dhcp_end"], vlan_id=r["vlan_id"], vid=r["vid"], vlan_name=r["vlan_name"] or "", description=r["description"],
+                        dhcp_end=r["dhcp_end"], vlan_id=r["vlan_id"], vid=r["vid"], vlan_name=r["vlan_name"] or "", vlan_planned=bool(r["vlan_planned"]), description=r["description"],
                         size=usable(net), used=len(count.get(r["id"], ())), dhcp_size=dhcp))
     return sorted(out, key=lambda s: (ipaddress.ip_network(s["cidr"]).version, ipaddress.ip_network(s["cidr"])))
 

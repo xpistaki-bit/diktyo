@@ -241,6 +241,8 @@ ERR_EN.update({
         "The FRITZ!Box requires a confirmation (second factor) for the export. This only works automatically with a stored authenticator key – otherwise start “Back up configuration” manually.",
     "FRITZ!Box hat keine Konfigurationsdatei geliefert": "The FRITZ!Box did not provide a configuration file", "fritzconnection ist nicht installiert": "fritzconnection is not installed",
     "Router liefert keine Daten (Sitzung abgelaufen oder Firmware ohne appGet)": "The router returns no data (session expired or firmware without appGet)",
+    "Router antwortet, aber ohne Inhalt (keine Client-Liste, kein Modell) – meist hat eine Anmeldung in der Weboberfläche oder der ASUS-App die Sitzung von díktyo verdrängt; „Diagnose“ auf der Karte zeigt Details":
+        "The router answers, but without content (no client list, no model) – usually a login in the web interface or the ASUS app pushed díktyo's session out; “Diagnose” on the card shows details",
     "Unerwartete Antwort beim Anmelden (ist das ein ASUS-Router?)": "Unexpected response when signing in (is this an ASUS router?)",
     "Unerwartete Antwort von Home Assistant": "Unexpected response from Home Assistant", "paho-mqtt ist nicht installiert": "paho-mqtt is not installed",
     "Token abgelehnt (Token-ID oder Secret falsch)": "Token rejected (token ID or secret wrong)", "Token-ID (benutzer@realm!name) und Token-Secret angeben": "Enter token ID (user@realm!name) and token secret",

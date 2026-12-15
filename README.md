@@ -109,8 +109,8 @@ Do not install Docker directly on a Proxmox host; use the LXC instead, or a VM.
   research, backup); every tile has the same header. Sharing, settings, renaming and deleting a profile are buttons on
   its card on the **Profiles** page. Ignored devices have their own collapsible tile in the inbox.
 - **Profile picture:** *Settings → Profile settings → Profile picture* takes a photo or logo (JPEG, PNG, WebP; cropped to
-  a square and scaled to 384 px in the browser, at most 600 KB). It is shown large on the profile card and next to the
-  name above the tabs; without a picture the card shows the initials. Stored in the database, so backups include it.
+  a square and scaled to 384 px in the browser, at most 600 KB). It is shown large on the profile card; without a
+  picture the card shows the initials. Inside a profile the page starts directly with the tabs. Stored in the database, so backups include it.
 - **Forgot password:** with SMTP configured (Settings → Sending e-mail) a reset link is sent. Without it, an
   administrator generates a new password in the account list, or on the server:
 
@@ -383,7 +383,8 @@ The tab **Integrations** connects devices that díktyo queries directly (read-on
 - **ASUS router with AiMesh** (for example ExpertWiFi EBM68): clients with name, IP, MAC, Wi-Fi band and the mesh
   node they are connected to, plus the mesh nodes with their backhaul (mesh or LAN). Sign in with the router's admin
   account (web interface, usually HTTPS port 8443). ASUS allows only one admin session at a time; díktyo keeps its
-  session open, and the default interval is 5 minutes. The Traffic Monitor (WAN, LAN and each Wi-Fi band, with WAN
+  session open, and the default interval is 5 minutes. If a login in the web UI or app pushes díktyo out and the router
+  answers with empty fields, díktyo logs in again and otherwise shows an error instead of silently reporting 0 clients. The Traffic Monitor (WAN, LAN and each Wi-Fi band, with WAN
   history) and, when enabled on the router, the Traffic Analyzer (data volume per client over the last 24 hours) are
   shown on the card, the overview, the device dialog and the topology. ASUS exposes no live rate per Wi-Fi client.
   "Diagnose" on the card checks step by step what the firmware returns. Actions: guest networks on/off (with

@@ -104,3 +104,31 @@ def test_asus_diagnose(monkeypatch):
     assert t["Client-Liste"]["ok"] and "curTx" in t["Client-Liste"]["detail"]
     assert t["Traffic Monitor (netdev)"]["ok"] and "WAN" in t["Traffic Monitor (netdev)"]["detail"]
     assert t["Traffic Analyzer (pro Client)"]["ok"] is False and "Nicht alle Daten" in r["summary"]
+
+
+def test_asus_hollow_answer_relogin(monkeypatch):
+    """Verdrängte Sitzung: der Router liefert die Felder leer statt einer Anmeldeseite. Erst neu anmelden, und wenn es leer
+    bleibt, als Fehler melden – nicht still als „0 Clients“ übernehmen."""
+    import pytest
+    DriverError = asuswrt.DriverError
+    state = {"hollow_for": "OLD"}
+
+    def h(req):
+        p = req.url.path
+        if p == "/login.cgi":
+            return httpx.Response(200, json={"asus_token": "NEW" if state["hollow_for"] == "OLD" else "OLD"})
+        tok = req.headers.get("cookie", "").split("asus_token=")[1].split(";")[0]
+        if p == "/appGet.cgi":
+            if tok == state["hollow_for"] or state["hollow_for"] == "ALL":
+                return httpx.Response(200, text=json.dumps({"productid": "", "firmver": "", "buildno": "", "get_clientlist": {}, "get_cfg_clientlist": []}))
+            return handler(httpx.Request("GET", req.url, headers={"cookie": "asus_token=TOK"}))
+        return httpx.Response(404, text="")
+    real = asuswrt._client
+    monkeypatch.setattr(asuswrt, "_client", lambda conf: httpx.Client(base_url=real(conf).base_url, transport=httpx.MockTransport(h)))
+    conf = dict(host="192.0.2.1", port=8443, https="yes", username="admin", password="x")
+    st = {"token": "OLD"}
+    res, _, st2 = asuswrt.poll(conf, st)
+    assert len(res["clients"]) == 2 and res["info"]["model"] == "EBM68" and res["firmware"]["installed"].startswith("3.0.0.6")
+    state["hollow_for"] = "ALL"
+    with pytest.raises(DriverError, match="ohne Inhalt"):
+        asuswrt.poll(conf, {"token": "OLD"})

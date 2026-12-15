@@ -81,9 +81,9 @@ díktyo dann beim DNS des Subnetzes ab (Gateway bzw. DNS-Angabe im IPAM), die MA
   verkleinert die Datei, die Datenbank ist dafür einige Sekunden gesperrt.
 - **Profil teilen, einstellen, umbenennen, löschen:** auf der Seite **Profile** hat jede Profilkarte die Knöpfe *Teilen*
   (bzw. *Mitglieder*), *Einstellungen*, *Bearbeiten* (Name, Beschreibung) und *Löschen* (nur Besitzer). Im geöffneten
-  Profil steht oben nur noch Name und Beschreibung.
+  Profil beginnt die Seite direkt mit den Reitern; der Profilname steht oben in der Kopfzeile.
 - **Profilbild:** *Einstellungen → Profil-Einstellungen → Profilbild → Foto wählen* (Bearbeiten-Recht). Ein Foto vom Haus
-  oder ein Logo erscheint groß auf der Profilkarte und klein neben dem Namen über den Reitern. díktyo schneidet es
+  oder ein Logo erscheint groß auf der Profilkarte (Seite *Profile*). díktyo schneidet es
   quadratisch zu (Mitte) und verkleinert es schon im Browser auf 384 × 384 Pixel; erlaubt sind JPEG, PNG und WebP bis
   600 KB. Ohne Foto zeigt die Karte die Anfangsbuchstaben in einer Farbe, die sich aus dem Namen ergibt. Das Bild liegt in
   der Datenbank und ist damit in jeder Sicherung enthalten.
@@ -343,7 +343,9 @@ Spalten ein, einfache eine.
   Stunden. Braucht das Recht `CAP_NET_RAW` für den Hintergrunddienst (richtet der Installer ein; fehlt es, steht das in
   der Tafel). Ausschalten: Häkchen *eingeschaltet* in der Tafel (Administratoren, gilt für alle Profile).
 - **IPAM:** Subnetze mit Gateway, DHCP-Bereich und VLAN, Belegung und freie Adressen. Hinweise (z. B. doppelte IP,
-  statische IP im DHCP-Bereich) lassen sich als gelesen markieren.
+  statische IP im DHCP-Bereich) lassen sich als gelesen markieren. IPAM zeigt den **produktiven Stand**: VLANs, die es
+  nur im VLAN-Plan gibt, und ihre noch leeren Subnetze erscheinen erst, wenn der Plan abgeschlossen ist (ein Hinweis
+  über der Tabelle nennt ihre Zahl). Ein Subnetz, in dem schon Geräte liegen, bleibt sichtbar – nur ohne das geplante VLAN.
 - **Standorte:** Baum aus Haus › Etage › Raum. Home Assistant kann seine Bereiche als Standorte liefern. Ein Klick auf
   einen Standort öffnet seinen **Grundriss** bzw. – bei der Art *Rack* – die **Rack-Ansicht** (siehe unten).
 - **Katalog:** ca. 80 gängige Geräte, eigene Einträge und CSV-Import; dort auch die *Erkennungsregeln* des Netzscans.
@@ -475,7 +477,11 @@ nach 15 Minuten kommt die Benachrichtigung *Integration gestört*. Endet die Abf
 
 - Adresse des Hauptrouters, meist HTTPS-Port 8443, Admin-Konto des Routers.
 - ASUS erlaubt nur **eine Admin-Sitzung**. díktyo hält seine Sitzung offen; wirft dich die Weboberfläche trotzdem
-  hinaus, das Abfrageintervall erhöhen.
+  hinaus, das Abfrageintervall erhöhen. Umgekehrt verdrängt eine Anmeldung in der Weboberfläche oder der ASUS-App die
+  Sitzung von díktyo – manche Firmwares antworten dann mit leeren Feldern statt mit einer Anmeldeseite. díktyo meldet
+  sich in dem Fall neu an; bleibt die Antwort leer, steht ein Fehler auf der Karte („Router antwortet, aber ohne
+  Inhalt“) statt still „0 Clients“ – sonst blieben WLAN-Geräte, die nicht auf Ping antworten (iPhone, MacBook im
+  Ruhezustand), fälschlich offline.
 - **Traffic Monitor:** Die Karte zeigt WAN, LAN und jedes WLAN-Band (aktuell und gesamt) und zeichnet den WAN-Verlauf
   auf. Er erscheint auch in der Übersicht und am Internet-Knoten der Topologie.
 - **Traffic Analyzer:** Ist er am Router eingeschaltet (*Traffic Analyzer → Statistik*), holt díktyo höchstens alle
@@ -1536,7 +1542,8 @@ Ist-Stand selbst ein. VLANs, die ein Gerät meldet, legt díktyo automatisch an 
 1. *Plan* → **Plan starten** (optional mit Stichwort, z. B. „IoT und Gäste trennen“). Der Plan beginnt als Kopie des
    produktiven Stands; der gelb gestreifte Balken zeigt, dass du im Plan arbeitest – am Netz ändert sich nichts.
 2. Neue VLANs mit **+ VLAN (geplant)** anlegen (ID, Name, Farbe). Subnetz und Gateway dazu unter *IPAM*, dann prüft
-   der Plan auch die Adressen.
+   der Plan auch die Adressen. Geplante VLANs und ihre leeren Subnetze zeigt IPAM erst nach *Plan abschließen*;
+   *Plan verwerfen* löscht sie wieder.
 3. Einen Port **anklicken** – es öffnet sich der Port-Dialog: je VLAN **kein Mitglied** (entspricht bei Zyxel & Co.
    *Forbidden*), **Untagged** (Zugangs-VLAN/PVID, nur eines je Port) oder **Tagged** (Trunk). Für mehrere Ports auf
    einmal mit **Strg-Klick** einzelne bzw. **Umschalt-Klick** einen Bereich wählen (*alle wählen* für ein ganzes Gerät),

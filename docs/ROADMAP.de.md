@@ -1,6 +1,6 @@
 # díktyo – Plan, Erweiterungen und Verbesserungen
 
-Stand: Version 0.79.0 (Dezember 2026). Ideen aus NetworkOptimizer, NetAlertX, homelable, reconYa, netronome,
+Stand: Version 0.80.0 (Dezember 2026). Ideen aus NetworkOptimizer, NetAlertX, homelable, reconYa, netronome,
 ZeroTier und ntop sind in Abschnitt 4 eingeordnet (nur Ideen, kein übernommener Code). Die ausführliche Bedienung steht in [ANLEITUNG.de.md](ANLEITUNG.de.md),
 der technische Aufbau in [architecture.md](architecture.md).
 
@@ -108,6 +108,7 @@ der technische Aufbau in [architecture.md](architecture.md).
 | Netgear-Router und Orbi | Eigene Integration über die SOAP-Schnittstelle der Netgear-App: Modell, Firmware mit Update-Hinweis, verbundene Geräte mit Band, Signal, SSID, Zugangspunkt und Sperre, Orbi-Satelliten als Mesh-Knoten; Port automatisch (5000/80/443); nur lesend | 0.77.0 |
 | QNAP und TrueNAS JSON-RPC | NAS-Integration: QNAP QTS/QuTS hero über die Web-API (Systeminfo, Volumes, Laufwerke mit SMART und Temperatur, Firmware-Hinweis); TrueNAS ab 25.04 über JSON-RPC (WebSocket), automatisch mit REST als Rückfall, Schlüssel nur über HTTPS | 0.78.0 |
 | pfSense | Neue Integration über das REST-API-Paket (pfrest v2): Schnittstellen mit Traffic, Gateways mit Status/Latenz/Verlust, Clients aus DHCP-Leases und ARP, Portfreigaben; API-Schlüssel oder Benutzer/Passwort; nur lesend | 0.79.0 |
+| IPAM ohne Planung, ASUS-Leerantworten, Kopfzeile | IPAM zeigt nur den produktiven Stand (geplante VLANs und leere Plan-Subnetze erst nach „Plan abschließen“, Verwerfen löscht leere Plan-Subnetze mit); ASUS: leere Antwort einer verdrängten Sitzung führt zu neuer Anmeldung bzw. sichtbarem Fehler statt „0 Clients“ (WLAN-Geräte blieben sonst offline), Firmware „__“ behoben; Profilname und -bild über den Reitern entfernt | 0.80.0 |
 | MikroTik und Sprache | MikroTik über die RouterOS-API (Port 8728/8729, RouterOS 6 und 7) als Standard, REST weiter wählbar, kein SSH-Backup mehr (RouterOS hat eigene Backups); alle Server-Meldungen, Aktionen, Diagnosen und gespeicherten Fehler auf Englisch, wenn Englisch gewählt ist (auch in Benachrichtigungen), Test gegen fehlende Übersetzungen; automatisch erzeugte Gerätenamen auf Englisch | 0.33.1 |
 | Netzplan-Export | Topologie als SVG, PNG (doppelte Auflösung), draw.io (Geräte mit IP/MAC/Typ/Modell/Standort als Eigenschaften) und Poster-PDF A4–A0 mit Schriftfeld, wahlweise auf A4 gekachelt mit Überlappung und Blattnummern; Gruppen aufklappbar; in Topologie und Ausgabe | 0.33 |
 

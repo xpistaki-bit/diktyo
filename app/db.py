@@ -719,6 +719,13 @@ MIGRATIONS = [
         expires REAL NOT NULL);
     ALTER TABLE users ADD COLUMN webauthn_handle TEXT NOT NULL DEFAULT '';
     """,
+    # VLANs, die nur für die Planung angelegt wurden (früher auch ohne „geplant“-Kennzeichen), aus IPAM heraushalten
+    """
+    UPDATE vlans SET planned=1 WHERE planned=0 AND vid<>1
+      AND json_extract((SELECT settings FROM profiles p WHERE p.id=vlans.profile_id), '$.vlan_plan') IS NOT NULL
+      AND id NOT IN (SELECT vlan_id FROM port_vlans)
+      AND description NOT LIKE 'vom Switch gelesen%' AND description NOT LIKE 'aus % gelesen';
+    """,
 ]
 
 

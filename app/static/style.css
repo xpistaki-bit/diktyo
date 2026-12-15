@@ -1284,7 +1284,6 @@ button.unmask{margin-left:4px;padding:0 4px;font-size:12px;vertical-align:middle
   color:hsl(var(--hue) 70% 78%);background:linear-gradient(135deg,hsl(var(--hue) 45% 22%),hsl(var(--hue) 40% 14%));border-color:hsl(var(--hue) 40% 32%)}
 .pav.lg{width:112px;height:112px;border-radius:18px} .pav.lg.ini{font-size:38px}
 .pav.sm{width:52px;height:52px;border-radius:10px}
-.ph-title{display:flex;align-items:center;gap:14px}
 @media (max-width:520px){.pcards{grid-template-columns:1fr}.pav{width:64px;height:64px}.pav.ini{font-size:22px}}
 
 /* Passkeys: Tabelle im Konto */

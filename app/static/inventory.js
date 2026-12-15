@@ -427,7 +427,12 @@ function conflictText(c) {
 
 async function tabIpam(ctx) {
   const P = `/api/profiles/${ctx.pid}`;
-  const [{ subnets, conflicts }, { vlans }] = await Promise.all([api('GET', `${P}/subnets`), api('GET', `${P}/vlans`)]);
+  const [{ subnets: allSubnets, conflicts }, { vlans: allVlans }] = await Promise.all([api('GET', `${P}/subnets`), api('GET', `${P}/vlans`)]);
+  // Geplantes gehört in den VLAN-Plan: geplante VLANs und ihre (noch leeren) Subnetze erscheinen erst, wenn der Plan umgesetzt ist.
+  // Belegte Subnetze gibt es wirklich – sie bleiben, nur ohne die geplante VLAN-Zuordnung.
+  const vlans = allVlans.filter(v => !v.planned);
+  const subnets = allSubnets.filter(s => !(s.vlan_planned && !s.used)).map(s => s.vlan_planned ? { ...s, vid: null, vlan_name: '' } : s);
+  const hiddenV = allVlans.length - vlans.length, hiddenS = allSubnets.length - subnets.length;
   const open = conflicts.filter(c => !c.acked), acked = conflicts.filter(c => c.acked);
   const showAcked = tabIpam.showAcked;
   const item = c => `<li class="${c.level}${c.acked ? ' acked' : ''}" data-key="${h(c.key)}"><span>${conflictText(c)}</span>${ctx.canEdit ? `<button type="button" class="link sm" data-ack="${c.acked ? 0 : 1}" title="${c.acked ? t('wieder einblenden') : t('als gelesen markieren')}">${c.acked ? t('einblenden') : '✓ ' + t('gelesen')}</button>` : ''}</li>`;
@@ -437,7 +442,9 @@ async function tabIpam(ctx) {
         ${acked.length ? `<button type="button" class="link sm" data-showacked>${showAcked ? t('gelesene ausblenden') : t('{n} gelesene anzeigen', { n: acked.length })}</button>` : ''}</span></div>
       ${open.length ? `<ul>${open.map(item).join('')}</ul>` : `<p class="muted small" style="margin:6px 0 0">${t('Keine offenen Hinweise.')}</p>`}
       ${showAcked && acked.length ? `<ul class="ackedlist">${acked.map(item).join('')}</ul>` : ''}</div>` : ''}
-    <div class="row between"><h2>${t('Subnetze')}</h2>${ctx.canEdit ? `<button class="pri sm" id="addsn">${t('+ Subnetz')}</button>` : ''}</div><div id="sn"></div>
+    <div class="row between"><h2>${t('Subnetze')}</h2>${ctx.canEdit ? `<button class="pri sm" id="addsn">${t('+ Subnetz')}</button>` : ''}</div>
+    ${hiddenV || hiddenS ? `<p class="muted small" style="margin:0 0 8px">${t('Geplant und hier noch nicht angezeigt: {v} VLANs, {s} Subnetze – sie stehen im <a href="#/p/{pid}/vlanplan">VLAN-Plan</a> und erscheinen hier, sobald der Plan abgeschlossen ist.', { v: hiddenV, s: hiddenS, pid: ctx.pid })}</p>` : ''}
+    <div id="sn"></div>
     <div class="row between"><h2>${t('VLANs')}</h2>${ctx.canEdit ? `<button class="pri sm" id="addvl">${t('+ VLAN')}</button>` : ''}</div><div id="vl"></div>`;
   sortTable($('#sn'), [
     { k: 'cidr', label: t('Netz'), cls: 'mono', val: s => ipNum(s.cidr.split('/')[0]) },
@@ -457,11 +464,14 @@ async function tabIpam(ctx) {
   const aa = $('[data-ackall]', ctx.el); if (aa) aa.onclick = () => ack(open.map(c => c.key), true);
   const sa = $('[data-showacked]', ctx.el); if (sa) sa.onclick = () => { tabIpam.showAcked = !tabIpam.showAcked; ctx.reload(); };
   const as = $('#addsn'); if (as) as.onclick = () => subnetForm(ctx, null, vlans);
+  tabIpam.allVlans = allVlans;
   const av = $('#addvl'); if (av) av.onclick = () => vlanDialog(ctx, null, vlans);
 }
 
 async function subnetForm(ctx, s, vlans) {
   s = s || {};
+  const keep = s.vlan_id && !vlans.some(v => v.id === s.vlan_id) ? (tabIpam.allVlans || []).find(v => v.id === s.vlan_id) : null;
+  if (keep) vlans = [...vlans, { ...keep, name: `${keep.name} (${t('geplant')})` }];
   const r = await dialog(s.id ? t('Subnetz bearbeiten') : t('Neues Subnetz'), `<div class="grid2">
       <div><label>${t('Netz (CIDR)')}</label><input name="cidr" class="mono" required value="${h(s.cidr || '')}" placeholder="192.168.178.0/24"></div>
       <div><label>${t('Name')}</label><input name="name" value="${h(s.name || '')}" placeholder="${t('z. B. Heimnetz')}"></div>
@@ -477,13 +487,15 @@ async function subnetForm(ctx, s, vlans) {
 
 async function subnetDialog(ctx, sid) {
   const P = `/api/profiles/${ctx.pid}`;
-  const [det, { vlans }] = await Promise.all([api('GET', `${P}/subnets/${sid}`), api('GET', `${P}/vlans`)]);
+  const [det, { vlans: allV }] = await Promise.all([api('GET', `${P}/subnets/${sid}`), api('GET', `${P}/vlans`)]);
+  const vlans = allV.filter(v => !v.planned);
   const s = det.subnet;
+  const vPlanned = allV.some(v => v.planned && v.id === s.vlan_id);
   const free = det.free;
   const html = `
     ${ctx.canEdit ? `<div class="dlg-actions"><button type="button" class="sm" data-edit>${t('Bearbeiten')}</button><button type="button" class="sm danger" data-del>${t('Löschen')}</button></div>` : ''}
     <div class="kv"><span>${t('Gateway')}: <b class="mono">${h(s.gateway || '–')}</b></span><span>${t('DHCP-Bereich')}: <b class="mono">${s.dhcp_start ? h(s.dhcp_start + ' – ' + s.dhcp_end) : '–'}</b></span>
-      <span>${t('VLAN')}: <b>${s.vid ? s.vid + ' ' + h(s.vlan_name) : '–'}</b></span><span>${t('Belegt')}: <b class="mono">${s.used} / ${s.size}</b></span>${s.dns ? `<span>DNS: <b class="mono">${h(s.dns)}</b></span>` : ''}</div>
+      <span>${t('VLAN')}: <b>${s.vid && !vPlanned ? s.vid + ' ' + h(s.vlan_name) : '–'}</b></span><span>${t('Belegt')}: <b class="mono">${s.used} / ${s.size}</b></span>${s.dns ? `<span>DNS: <b class="mono">${h(s.dns)}</b></span>` : ''}</div>
     ${s.description ? `<p class="muted">${h(s.description)}</p>` : ''}
     <h4>${t('Vergebene Adressen')}</h4>
     <div class="table-wrap"><table class="compact"><thead><tr><th>${t('IP')}</th><th>${t('Gerät')}</th><th>${t('MAC')}</th><th>${t('Art')}</th></tr></thead><tbody>

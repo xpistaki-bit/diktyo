@@ -1795,6 +1795,7 @@ Object.assign(window.I18N_EN, {
   "pfSense (REST-API-Paket)": "pfSense (REST API package)",
   "Benutzer (leer = API-Schlüssel)": "User (empty = API key)",
   "API-Schlüssel bzw. Passwort": "API key or password",
+  "Geplant und hier noch nicht angezeigt: {v} VLANs, {s} Subnetze – sie stehen im <a href=\"#/p/{pid}/vlanplan\">VLAN-Plan</a> und erscheinen hier, sobald der Plan abgeschlossen ist.": "Planned and not shown here yet: {v} VLANs, {s} subnets – they are in the <a href=\"#/p/{pid}/vlanplan\">VLAN plan</a> and appear here once the plan is completed.",
   'Kabel-Etiketten': 'Cable labels', 'Kabel suchen …': 'Search cables …', 'Kein Kabel passt.': 'No cable matches.',
   'je Kabelende ein Etikett (nennt die Gegenstelle)': 'one label per cable end (names the far end)',
   'Noch keine Kabelnummern. Trage sie im Reiter Verkabelung bei den Kabelwegen ein (Patchkabel, Verlegekabel, Anschlusskabel).': 'No cable numbers yet. Enter them for the cable runs in the Cabling tab (patch cable, installation cable, device cable).',

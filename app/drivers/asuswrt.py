@@ -77,9 +77,23 @@ def _fetch(conf, state, hook=None):
                        headers={"Referer": f"{_base(conf)}/index.asp"})
             txt = r.text.strip()
             if r.status_code == 200 and txt.startswith("{"):
-                return parse_json(txt), token
+                data = parse_json(txt)
+                if not _hollow(data, hook or HOOK):
+                    return data, token
+                if attempt:  # auch nach frischer Anmeldung ohne Inhalt
+                    raise DriverError("Router antwortet, aber ohne Inhalt (keine Client-Liste, kein Modell) – meist hat eine Anmeldung in der "
+                                      "Weboberfläche oder der ASUS-App die Sitzung von díktyo verdrängt; „Diagnose“ auf der Karte zeigt Details")
             state.pop("token", None)
         raise DriverError("Router liefert keine Daten (Sitzung abgelaufen oder Firmware ohne appGet)")
+
+
+def _hollow(data, hook):
+    """Antwort mit gültiger Form, aber leerem Inhalt? Bei ungültiger oder verdrängter Sitzung liefern manche Firmwares
+    die angefragten Felder leer zurück statt einer Anmeldeseite – das darf nicht als „0 Clients“ durchgehen."""
+    if "productid" not in hook or "get_clientlist" not in hook:
+        return False
+    cl = data.get("get_clientlist") or {}
+    return not str(data.get("productid") or "").strip() and not str(data.get("firmver") or "").strip() and not (cl.get("maclist") if isinstance(cl, dict) else None)
 
 
 def parse_json(txt):
@@ -467,7 +481,7 @@ def poll(conf, state):
                 res["forwards_cached"] = True
             res["forwards"] += state.get("upnp") or []
     flag = str(data.get("webs_state_flag", ""))
-    installed = fw_version(f'{data.get("firmver", "")}_{data.get("buildno", "")}_{data.get("extendno", "")}') or info["firmware"]
+    installed = fw_version(f'{data.get("firmver", "")}_{data.get("buildno", "")}_{data.get("extendno", "")}').strip("_") or info["firmware"]
     latest = fw_version(data.get("webs_state_info")) if flag in ("1", "2") else ""
     res["firmware"] = dict(installed=installed, latest=latest, update=flag in ("1", "2") if flag else None)
     control = state.get("wl_control")
