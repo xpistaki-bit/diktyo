@@ -114,7 +114,7 @@ def test_truenas_and_unraid(monkeypatch):
                 "/app": [{"name": "plex", "state": "RUNNING"}]}.get(p)
         return httpx.Response(200, json=data) if data is not None else httpx.Response(404)
     monkeypatch.setattr(nas.httpx, "Client", _client_factory(tn))
-    res, _, _ = nas.poll(dict(kind="truenas", host="192.0.2.21", password="KEY"), {})
+    res, _, _ = nas.poll(dict(kind="truenas", api="rest", host="192.0.2.21", password="KEY"), {})
     assert seen["auth"] == "Bearer KEY" and res["info"]["version"].startswith("TrueNAS-SCALE")
     assert res["volumes"][0]["healthy"] is False and res["disks"][0]["temp"] == 33
     assert res["services"] == [dict(name="cifs", running=True), dict(name="nfs", running=False), dict(name="App plex", running=True)]
@@ -122,7 +122,7 @@ def test_truenas_and_unraid(monkeypatch):
     assert {p["key"] for p in res["problems"]} == {"vol:tank:DEGRADED", "alert:a1"}
     monkeypatch.setattr(nas.httpx, "Client", _client_factory(lambda r: httpx.Response(401)))
     try:
-        nas.poll(dict(kind="truenas", host="192.0.2.21", password="x"), {})
+        nas.poll(dict(kind="truenas", api="rest", host="192.0.2.21", password="x"), {})
         raise AssertionError
     except DriverError as ex:
         assert "API-Schlüssel abgelehnt" in str(ex)

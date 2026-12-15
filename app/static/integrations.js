@@ -136,9 +136,9 @@ DRIVER_STEPS.radio = [
 DRIVER_HELP.nas = 'díktyo liest nur: Modell, Version, Auslastung, Volumes/Pools, Laufwerke mit Temperatur und Zustand, Dienste/Container und Warnungen. Probleme werden einmal gemeldet.';
 DRIVER_STEPS.nas = [
   '<b>Synology:</b> unter Systemsteuerung → Benutzer einen eigenen Benutzer „diktyo“ anlegen, Mitglied der Gruppe <i>administrators</i> (sonst liefert DSM keine Speicherdaten), <b>ohne</b> Zwei-Faktor-Anmeldung; bei „Anwendungen“ alles verweigern. Port 5001 (HTTPS) bzw. 5000 (HTTP).',
-  '<b>TrueNAS:</b> rechts oben Benutzer → <i>API Keys</i> → Schlüssel erzeugen und als Passwort eintragen. Seit TrueNAS 25.04 gilt die genutzte REST-Schnittstelle als veraltet, sie ist aber noch vorhanden.',
+  '<b>QNAP:</b> unter Systemsteuerung → Benutzer einen eigenen Benutzer „diktyo“ in der Gruppe <i>administrators</i> anlegen, <b>ohne</b> Zwei-Schritt-Bestätigung; bei den Freigabe- und Anwendungsrechten alles verweigern. HTTPS-Port meist 443 (HTTP 8080).',
+  '<b>TrueNAS:</b> rechts oben Benutzer → <i>API Keys</i> → Schlüssel erzeugen und als Passwort eintragen. „Schnittstelle: automatisch“ nutzt ab TrueNAS 25.04 JSON-RPC (WebSocket) und sonst REST. Unbedingt <b>HTTPS</b> eingeschaltet lassen – TrueNAS widerruft einen API-Schlüssel, der ohne Verschlüsselung gesendet wird.',
   '<b>Unraid (ab 7.2):</b> Einstellungen → Management Access → API-Schlüssel erzeugen (Rolle <i>viewer</i> genügt) und als Passwort eintragen. Ältere Versionen brauchen das Plugin „Unraid Connect“.',
-  'QNAP lässt sich bis auf Weiteres über die SNMP-Integration einbinden (SNMP in QTS einschalten).',
 ];
 DRIVER_HELP.dhcpleases = 'díktyo liest nur die vergebenen Adressen des DHCP-Servers: neue Geräte landen im Posteingang, IPs und Hostnamen bekannter Geräte bleiben aktuell.';
 DRIVER_STEPS.dhcpleases = [
@@ -941,9 +941,9 @@ function pollState(i) {
 
 function nasCard(i) {
   const r = i.result || {}, inf = r.info || {}, vols = r.volumes || [], disks = r.disks || [], svc = r.services || [], pr = r.problems || [];
-  const name = { synology: 'Synology', truenas: 'TrueNAS', unraid: 'Unraid' }[inf.kind] || 'NAS';
+  const name = { synology: 'Synology', qnap: 'QNAP', truenas: 'TrueNAS', unraid: 'Unraid' }[inf.kind] || 'NAS';
   const pct = v => v.total ? Math.round(v.used / v.total * 100) : null;
-  return `<div class="kv"><span>${h(name)} <b>${h(inf.version || '')}</b></span>${inf.model ? `<span>${t('Modell')}: <b>${h(inf.model)}</b></span>` : ''}
+  return `<div class="kv"><span>${h(name)} <b>${h(inf.version || '')}</b>${inf.api ? ` <small class="muted">${inf.api === 'jsonrpc' ? 'JSON-RPC' : 'REST'}</small>` : ''}</span>${inf.model ? `<span>${t('Modell')}: <b>${h(inf.model)}</b></span>` : ''}
       ${inf.uptime ? `<span>${t('läuft seit')}: <b>${fmtUptime(inf.uptime)}</b></span>` : ''}${inf.cpu != null ? `<span>CPU: <b>${Math.round(inf.cpu)} %</b></span>` : ''}
       ${inf.mem != null ? `<span>RAM: <b>${Math.round(inf.mem)} %</b></span>` : ''}${inf.temp != null ? `<span>${t('Temperatur')}: <b>${Math.round(inf.temp)} °C</b></span>` : ''}</div>
     ${pr.length ? `<ul class="small" style="margin:6px 0">${pr.map(x => `<li class="${x.level === 'warning' ? 'warnc' : 'errtxt'}">${h(ts(x.text))}</li>`).join('')}</ul>` : `<p class="okc small" style="margin:6px 0">${t('Keine Probleme gemeldet.')}</p>`}

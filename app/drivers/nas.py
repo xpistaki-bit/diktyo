@@ -5,8 +5,13 @@ Temperatur und Zustand, Dienste/Container, Warnungen. Nur lesend.
   SYNO.Core.System.Utilization, SYNO.Storage.CGI.Storage (load_info), SYNO.Core.Upgrade.Server (Update-Hinweis).
   Konten mit Zwei-Faktor-Anmeldung gehen nicht – eigenen Benutzer ohne 2FA anlegen (Administratorgruppe nötig für die
   Speicherdaten).
-- TrueNAS (SCALE/CORE, REST v2.0 mit API-Schlüssel): system/info, pool, disk, disk/temperatures, alert/list, service, app.
-  Seit TrueNAS 25.04 gilt die REST-API als veraltet (noch vorhanden); später folgt die JSON-RPC-Schnittstelle.
+- TrueNAS (SCALE/CORE mit API-Schlüssel): JSON-RPC 2.0 über WebSocket (wss://…/api/current, ab 25.04; Anmeldung
+  auth.login_with_api_key, dann system.info, pool.query, disk.query, disk.temperatures, alert.list, service.query,
+  app.query) oder REST v2.0 (veraltet, bis zur Abschaltung vorhanden). „automatisch“ nimmt JSON-RPC und fällt auf REST
+  zurück. TrueNAS widerruft API-Schlüssel, die ohne TLS gesendet werden – JSON-RPC daher nur über HTTPS.
+- QNAP QTS/QuTS hero (Web-API wie die QNAP-App): authLogin.cgi (Passwort Base64), manaRequest.cgi sysinfo, chartReq.cgi
+  disk_usage (Volumes), qsmart.cgi all_hd_data (Laufwerke mit Zustand und Temperatur), sysRequest.cgi firm_update;
+  Abmeldung danach. Konten mit Zwei-Schritt-Bestätigung gehen nicht – eigenen Benutzer anlegen.
 - Unraid (ab 7.2, offizielle GraphQL-API mit API-Schlüssel): info, array (Paritäts-, Daten- und Cache-Laufwerke), docker.
 Probleme (Volume beschädigt, Laufwerk nicht in Ordnung, Laufwerk heiß, Volume fast voll, Warnungen des NAS) stehen in
 res["problems"] mit festem Schlüssel; integrations.apply_nas meldet neue einmal (Ereignis nas_problem).
@@ -15,24 +20,26 @@ import httpx
 
 from .controller import DriverError
 
-NAME = "NAS (Synology, TrueNAS, Unraid)"
+NAME = "NAS (Synology, QNAP, TrueNAS, Unraid)"
 DEFAULT_INTERVAL = 300
 FIELDS = [
-    dict(key="kind", label="System", type="select", default="synology", options=[["synology", "Synology DSM"], ["truenas", "TrueNAS (SCALE/CORE)"],
-                                                                                 ["unraid", "Unraid (ab 7.2)"]]),
+    dict(key="kind", label="System", type="select", default="synology", options=[["synology", "Synology DSM"], ["qnap", "QNAP (QTS, QuTS hero)"],
+                                                                                 ["truenas", "TrueNAS (SCALE/CORE)"], ["unraid", "Unraid (ab 7.2)"]]),
     dict(key="host", label="Adresse", type="text", default="", required=True, placeholder="z. B. 192.168.1.20"),
-    dict(key="port", label="Port (leer = 5001 Synology, 443 TrueNAS/Unraid)", type="number", default=""),
+    dict(key="port", label="Port (leer = 5001 Synology, 443 QNAP/TrueNAS/Unraid)", type="number", default=""),
     dict(key="https", label="HTTPS", type="select", default="yes", options=[["yes", "ja (Zertifikat wird nicht geprüft)"], ["no", "nein"]]),
-    dict(key="username", label="Benutzer (Synology)", type="text", default="", placeholder="z. B. diktyo", show=dict(kind="synology")),
-    dict(key="password", label="Passwort (Synology) bzw. API-Schlüssel (TrueNAS, Unraid)", type="password", default="", secret=True),
+    dict(key="username", label="Benutzer (Synology, QNAP)", type="text", default="", placeholder="z. B. diktyo", show=dict(kind=["synology", "qnap"])),
+    dict(key="password", label="Passwort (Synology, QNAP) bzw. API-Schlüssel (TrueNAS, Unraid)", type="password", default="", secret=True),
+    dict(key="api", label="Schnittstelle (TrueNAS)", type="select", default="auto", show=dict(kind="truenas"),
+         options=[["auto", "automatisch (JSON-RPC, sonst REST)"], ["jsonrpc", "JSON-RPC (ab 25.04)"], ["rest", "REST (veraltet)"]]),
 ]
 CAN_BACKUP = False
 TEMP_WARN, FULL_WARN = 55, 90
 
 
-def _base(conf, default_port):
+def _base(conf, default_port, plain_port=None):
     https = conf.get("https", "yes") != "no"
-    port = int(conf.get("port") or (default_port if https else {5001: 5000, 443: 80}.get(default_port, 80)))
+    port = int(conf.get("port") or (default_port if https else plain_port or {5001: 5000, 443: 80}.get(default_port, 80)))
     return f"{'https' if https else 'http'}://{conf['host']}:{port}"
 
 
@@ -102,7 +109,61 @@ def _syno(conf):
 
 
 # ------------------------------------------------------------ TrueNAS
+class _NoJsonRpc(Exception):
+    """Unter /api/current antwortet kein WebSocket (TrueNAS vor 25.04)."""
+
+
+def _truenas_rpc(conf):
+    """JSON-RPC 2.0 über WebSocket -> dieselben Rohdaten wie die REST-Abfrage."""
+    from .wsclient import WebSocket, WSError
+    if conf.get("https", "yes") == "no":
+        raise DriverError("TrueNAS: JSON-RPC nur über HTTPS – ohne TLS widerruft TrueNAS den API-Schlüssel")
+    url = _base(conf, 443).replace("https://", "wss://", 1) + "/api/current"
+    try:
+        ws = WebSocket(url, timeout=20, verify=False)
+    except WSError as ex:
+        raise _NoJsonRpc(str(ex))  # „automatisch“ versucht dann REST (meldet selbst, wenn das NAS nicht erreichbar ist)
+    seq = [0]
+
+    def call(method, params=None, optional=False):
+        seq[0] += 1
+        ws.send({"jsonrpc": "2.0", "id": seq[0], "method": method, "params": params or []})
+        while True:
+            msg = ws.recv_json()
+            if isinstance(msg, dict) and msg.get("id") == seq[0]:
+                break  # Benachrichtigungen (ohne id) überspringen
+        if "error" in msg:
+            if optional:
+                return None
+            err = msg["error"] or {}
+            raise DriverError(f"TrueNAS: {method} – {(err.get('data') or {}).get('reason') or err.get('message') or 'Fehler'}")
+        return msg.get("result")
+    try:
+        if call("auth.login_with_api_key", [conf.get("password") or ""]) is not True:
+            raise DriverError("TrueNAS: API-Schlüssel abgelehnt (Einstellungen → API-Schlüssel)")
+        raw = dict(info=call("system.info") or {}, pools=call("pool.query") or [], disks=call("disk.query", optional=True) or [],
+                   temps=call("disk.temperatures", optional=True) or {}, alerts=call("alert.list", optional=True) or [],
+                   services=call("service.query", optional=True) or [], apps=call("app.query", optional=True) or [])
+    except WSError as ex:
+        raise DriverError(f"TrueNAS: Verbindung abgebrochen ({ex})")
+    finally:
+        ws.close()
+    return raw
+
+
 def _truenas(conf):
+    api = conf.get("api") or "auto"
+    if api in ("auto", "jsonrpc"):
+        try:
+            raw = _truenas_rpc(conf)
+            return _truenas_parse(raw, "jsonrpc")
+        except _NoJsonRpc as ex:
+            if api == "jsonrpc":
+                raise DriverError(f"TrueNAS: keine JSON-RPC-Schnittstelle ({ex}) – erst ab TrueNAS 25.04; sonst „REST“ wählen")
+    return _truenas_parse(_truenas_rest(conf), "rest")
+
+
+def _truenas_rest(conf):
     h = {"Authorization": f"Bearer {conf.get('password') or ''}"}
     with httpx.Client(base_url=_base(conf, 443) + "/api/v2.0", verify=False, timeout=20, headers=h) as cl:
         def get(path, optional=False, method="GET", body=None):
@@ -127,7 +188,12 @@ def _truenas(conf):
         alerts = get("/alert/list", optional=True) or []
         services = get("/service", optional=True) or []
         apps = get("/app", optional=True) or []
-    out = dict(info=dict(kind="truenas", model=info.get("system_product") or info.get("model") or "", version=info.get("version", ""),
+    return dict(info=info, pools=pools, disks=disks, temps=temps, alerts=alerts, services=services, apps=apps)
+
+
+def _truenas_parse(raw, via):
+    info, pools, disks, temps, alerts, services, apps = (raw[k] for k in ("info", "pools", "disks", "temps", "alerts", "services", "apps"))
+    out = dict(info=dict(kind="truenas", api=via, model=info.get("system_product") or info.get("model") or "", version=info.get("version", ""),
                          hostname=info.get("hostname", ""), uptime=int(_num(info.get("uptime_seconds"), 0)), temp=None, cpu=None,
                          mem=None), volumes=[], disks=[], services=[], alerts=[])
     for p in pools:
@@ -147,6 +213,100 @@ def _truenas(conf):
         if not a.get("dismissed") and str(a.get("level") or "").upper() in ("WARNING", "ERROR", "CRITICAL", "ALERT", "EMERGENCY"):
             out["alerts"].append(dict(level=str(a["level"]).lower(), text=str(a.get("formatted") or a.get("text") or "")[:300], key=a.get("uuid") or a.get("klass")))
     out["firmware"] = dict(installed=out["info"]["version"], latest="", update=False, info="")
+    return out
+
+
+# ------------------------------------------------------------ QNAP
+def _qx(text, *tags):
+    """Erster Wert eines der Tags (mit oder ohne CDATA) aus einer QNAP-XML-Antwort."""
+    import html as _h
+    import re
+    for tag in tags:
+        m = re.search(rf"<{tag}>\s*(?:<!\[CDATA\[(.*?)\]\]>|([^<]*))\s*</{tag}>", text or "", re.S)
+        if m:
+            return _h.unescape((m.group(1) if m.group(1) is not None else m.group(2)) or "").strip()
+    return ""
+
+
+def _qblocks(text, tag):
+    import re
+    return [m.group(1) for m in re.finditer(rf"<{tag}>(.*?)</{tag}>", text or "", re.S)]
+
+
+def _qsize(s):
+    """„3.64 TB“, „931.51 GB“ oder Bytes -> Bytes"""
+    import re
+    m = re.match(r"\s*([\d.]+)\s*([KMGTP]?)i?B?", str(s or ""), re.I)
+    if not m:
+        return None
+    return float(m.group(1)) * 1024 ** "KMGTP".find(m.group(2).upper()) * 1024 if m.group(2) else float(m.group(1))
+
+
+QNAP_BAD = ("warning", "error", "abnormal", "degraded", "failed", "crash", "not active", "rebuilding", "read only", "read-only")
+
+
+def _qnap(conf):
+    import base64
+    base = _base(conf, 443, plain_port=8080) + "/cgi-bin"
+    with httpx.Client(verify=False, timeout=20) as cl:
+        def get(path, params, optional=False):
+            try:
+                r = cl.get(base + path, params=params)
+            except httpx.HTTPError as ex:
+                raise DriverError(f"QNAP nicht erreichbar: {ex}")
+            if r.status_code >= 400:
+                if optional:
+                    return ""
+                raise DriverError(f"QNAP: HTTP {r.status_code} bei {path}")
+            return r.text
+        t = get("/authLogin.cgi", dict(user=conf.get("username") or "", pwd=base64.b64encode((conf.get("password") or "").encode()).decode(),
+                                       remme="0", serviceKey="1"))
+        if "QDocRoot" not in t:
+            raise DriverError("QNAP: keine QTS-Antwort – Adresse/Port prüfen (HTTPS meist 443, HTTP 8080)")
+        if _qx(t, "need_2sv") == "1":
+            raise DriverError("QNAP: Konto verlangt Zwei-Schritt-Bestätigung – für díktyo einen eigenen Benutzer ohne 2SV anlegen")
+        sid = _qx(t, "authSid")
+        if _qx(t, "authPassed") != "1" or not sid:
+            raise DriverError("QNAP: Benutzer oder Passwort falsch")
+        try:
+            si = get("/management/manaRequest.cgi", dict(subfunc="sysinfo", hd="no", multicpu="1", sid=sid))
+            vol = get("/management/chartReq.cgi", dict(chart_func="disk_usage", disk_select="all", include="all", sid=sid), optional=True)
+            hd = get("/disk/qsmart.cgi", dict(func="all_hd_data", sid=sid), optional=True)
+            fw = get("/sys/sysRequest.cgi", dict(subfunc="firm_update", sid=sid), optional=True)
+        finally:
+            try:
+                cl.get(base + "/authLogout.cgi", params=dict(sid=sid))
+            except httpx.HTTPError:
+                pass
+    if _qx(si, "authPassed") == "0":
+        raise DriverError("QNAP: keine Berechtigung (Administratorgruppe nötig)")
+    up = sum(int(_num(_qx(si, k), 0)) * f for k, f in (("uptime_day", 86400), ("uptime_hour", 3600), ("uptime_min", 60), ("uptime_sec", 1)))
+    tot, free = _num(_qx(si, "total_memory")), _num(_qx(si, "free_memory"))
+    cpu = _num((_qx(si, "cpu_usage") or "").replace("%", "").strip())
+    version = " ".join(x for x in (_qx(si, "version"), _qx(si, "build") and f"Build {_qx(si, 'build')}") if x)
+    out = dict(info=dict(kind="qnap", model=_qx(si, "displayModelName", "modelName", "internalModelName"), version=version,
+                         hostname=_qx(si, "server_name", "hostname"), uptime=up, temp=_num(_qx(si, "sys_tempc", "cpu_tempc")),
+                         cpu=round(cpu) if cpu is not None else None, mem=round((tot - free) / tot * 100) if tot and free is not None else None),
+               volumes=[], disks=[], services=[], alerts=[])
+    use = {}
+    for b in _qblocks(vol, "volumeUse"):
+        use[_qx(b, "volumeValue")] = (_num(_qx(b, "total_size")), _num(_qx(b, "free_size")))
+    for b in _qblocks(vol, "volume"):
+        vid = _qx(b, "volumeValue")
+        total, freeb = use.get(vid, (None, None))
+        status = _qx(b, "volumeStatus", "volumeStat", "status")
+        out["volumes"].append(dict(name=_qx(b, "volumeLabel") or f"Volume {vid}", status=status,
+                                   healthy=not any(w in status.lower() for w in QNAP_BAD) and status not in ("-1", "-2"),
+                                   total=total, used=(total - freeb) if total is not None and freeb is not None else None))
+    for b in _qblocks(hd, "entry"):
+        health = _qx(b, "Health")
+        name = _qx(b, "Disk_Alias") or f"Laufwerk {_qx(b, 'HDNo')}"
+        out["disks"].append(dict(name=name, model=_qx(b, "Model"), serial=_qx(b, "Serial", "SerialNo"), size=_qsize(_qx(b, "Capacity")),
+                                 temp=_num(_qx(b, "oC")), status=health if health.upper() not in ("OK", "GOOD", "") else "",
+                                 healthy=health.upper() in ("OK", "GOOD", "")))
+    newv = _qx(fw, "newVersion")
+    has = bool(newv) and newv.lower() not in ("none", "0", "")
+    out["firmware"] = dict(installed=_qx(si, "version"), latest=newv if has else "", update=has if fw else None, info="")
     return out
 
 
@@ -225,7 +385,7 @@ def problems(res):
 
 def poll(conf, state):
     kind = conf.get("kind") or "synology"
-    res = {"synology": _syno, "truenas": _truenas, "unraid": _unraid}.get(kind, _syno)(conf)
+    res = {"synology": _syno, "qnap": _qnap, "truenas": _truenas, "unraid": _unraid}.get(kind, _syno)(conf)
     res["problems"] = problems(res)
     metrics = {}
     for v in res["volumes"]:

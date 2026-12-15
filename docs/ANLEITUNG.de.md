@@ -809,7 +809,7 @@ der Knotennummer). Nur lesend.
   danach meldet ein neues Funkgerät *Neues Gerät*. Offline-Meldungen und Regeln (z. B. „Wassersensor offline → …“) gelten
   wie für andere Geräte.
 
-### NAS (Synology, TrueNAS, Unraid)
+### NAS (Synology, QNAP, TrueNAS, Unraid)
 
 *+ NAS*, System wählen, Adresse eintragen. díktyo liest nur – Modell, Version, Laufzeit, CPU/RAM, **Volumes bzw. Pools**
 mit Zustand und Belegung, **Laufwerke** mit Temperatur und Zustand (bei Synology auch SMART), Dienste bzw. Container und
@@ -818,12 +818,17 @@ die Warnungen des NAS.
 - **Synology DSM:** eigenen Benutzer „diktyo“ anlegen, Mitglied der Gruppe *administrators* (sonst gibt DSM keine
   Speicherdaten heraus), **ohne** Zwei-Faktor-Anmeldung; unter *Anwendungen* alles verweigern. Port 5001 (HTTPS) bzw. 5000.
   díktyo meldet sich nach jeder Abfrage wieder ab. Ein DSM-Update erscheint als Firmware-Hinweis.
-- **TrueNAS (SCALE/CORE):** rechts oben Benutzer → *API Keys* → Schlüssel erzeugen und als Passwort eintragen. Genutzt
-  wird die REST-Schnittstelle (seit TrueNAS 25.04 als veraltet markiert, noch vorhanden); gemeldet werden auch die
-  kritischen und Warn-Meldungen von TrueNAS selbst (ohne die quittierten).
+- **QNAP (QTS, QuTS hero):** eigenen Benutzer „diktyo“ in der Gruppe *administrators* anlegen, **ohne**
+  Zwei-Schritt-Bestätigung; Freigabe- und Anwendungsrechte verweigern. Port 443 (HTTPS) bzw. 8080. díktyo nutzt dieselbe
+  Web-Schnittstelle wie die QNAP-App (Systeminfo, Volumes, Laufwerke mit SMART-Zustand und Temperatur, Firmware-Prüfung)
+  und meldet sich nach jeder Abfrage wieder ab. Eine neue QTS-Version erscheint als Firmware-Hinweis.
+- **TrueNAS (SCALE/CORE):** rechts oben Benutzer → *API Keys* → Schlüssel erzeugen und als Passwort eintragen.
+  *Schnittstelle: automatisch* nutzt ab TrueNAS 25.04 die neue **JSON-RPC-Schnittstelle** (WebSocket) und fällt bei
+  älteren Versionen auf REST zurück; die Karte zeigt, welche verwendet wurde. **HTTPS eingeschaltet lassen:** TrueNAS
+  widerruft einen API-Schlüssel, der unverschlüsselt gesendet wird – díktyo schickt ihn deshalb per JSON-RPC nur über
+  HTTPS. Gemeldet werden auch die kritischen und Warn-Meldungen von TrueNAS selbst (ohne die quittierten).
 - **Unraid (ab 7.2):** Einstellungen → Management Access → API-Schlüssel (Rolle *viewer* genügt) als Passwort eintragen.
   Ältere Versionen brauchen das Plugin „Unraid Connect“.
-- **QNAP:** vorerst über die SNMP-Integration (SNMP in QTS einschalten).
 - **Probleme** – Volume/Pool nicht in Ordnung, Laufwerk mit Fehler, Laufwerk ab 55 °C, Volume ab 90 % belegt, Warnungen
   des NAS – stehen auf der Karte und in der Übersicht unter *Braucht Aufmerksamkeit*. Neue Probleme kommen einmal als
   Benachrichtigung *NAS: Volume, Laufwerk oder Warnung* (beim ersten Abruf gilt der Bestand als bekannt).
@@ -1100,7 +1105,7 @@ kommt. Die Testnachricht hat `"test": true` und keine Ereignisse.
 | Firmware-Update | wenn eine Integration ein Update meldet |
 | Zurückschalten / Zeitplan fehlgeschlagen | bei Schaltaktionen |
 | VPN: Schlüssel eines Teilnehmers läuft ab | Tailscale/Headscale: der Schlüssel eines Geräts läuft in höchstens 14 Tagen ab |
-| NAS: Volume, Laufwerk oder Warnung | ein neues Problem eines NAS (Synology, TrueNAS, Unraid): Volume beschädigt oder fast voll, Laufwerk mit Fehler oder heiß, Warnung des NAS |
+| NAS: Volume, Laufwerk oder Warnung | ein neues Problem eines NAS (Synology, QNAP, TrueNAS, Unraid): Volume beschädigt oder fast voll, Laufwerk mit Fehler oder heiß, Warnung des NAS |
 | Regel ausgelöst | eine Regel hat eine Aktion ausgeführt (mit Ergebnis), z. B. PoE neu gestartet, weil die Kamera offline war |
 | Internet langsam | Speedtest unter der Hälfte der Leitung (laut FRITZ!Box) |
 | Konfigurations-Backup fehlgeschlagen | beim automatischen Backup |

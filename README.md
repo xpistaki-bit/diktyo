@@ -529,9 +529,11 @@ and notified after 15 minutes.
 
 The integration "NAS" reads model, version, uptime, CPU/RAM, volumes/pools with state and usage, drives with temperature
 and state, services/containers and the NAS's own alerts – Synology DSM via its Web API (separate user in the
-administrators group, no 2FA), TrueNAS via the REST API with an API key, Unraid 7.2+ via its GraphQL API with an API key.
+administrators group, no 2FA), QNAP QTS/QuTS hero via its web API (same kind of user, no 2-step verification),
+TrueNAS with an API key via JSON-RPC over WebSocket (25.04+, HTTPS only, because TrueNAS revokes keys sent in clear
+text) or the REST API as fallback, Unraid 7.2+ via its GraphQL API with an API key.
 Problems (degraded volume, failing or hot drive, volume ≥ 90 % full, NAS alerts) are shown on the card and the overview
-and reported once as a notification; Prometheus metrics for usage and health. QNAP via SNMP for now.
+and reported once as a notification; Prometheus metrics for usage and health.
 
 ## DHCP leases (dnsmasq, ISC, Kea)
 

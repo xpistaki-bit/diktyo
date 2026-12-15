@@ -1,6 +1,6 @@
 # díktyo – Plan, Erweiterungen und Verbesserungen
 
-Stand: Version 0.77.0 (Dezember 2026). Ideen aus NetworkOptimizer, NetAlertX, homelable, reconYa, netronome,
+Stand: Version 0.78.0 (Dezember 2026). Ideen aus NetworkOptimizer, NetAlertX, homelable, reconYa, netronome,
 ZeroTier und ntop sind in Abschnitt 4 eingeordnet (nur Ideen, kein übernommener Code). Die ausführliche Bedienung steht in [ANLEITUNG.de.md](ANLEITUNG.de.md),
 der technische Aufbau in [architecture.md](architecture.md).
 
@@ -106,6 +106,7 @@ der technische Aufbau in [architecture.md](architecture.md).
 | Profilbild | Foto oder Logo je Profil (Profil-Einstellungen), größere Profilkarten mit Bild bzw. Initialen, kleines Bild neben dem Profilnamen; im Browser quadratisch zugeschnitten und verkleinert, nur JPEG/PNG/WebP | 0.75.0 |
 | Passkeys | Anmelden ohne Passwort mit Fingerabdruck, Gesicht oder Geräte-PIN (WebAuthn): Passkeys in *Mein Konto* anlegen, benennen, löschen; Knopf *Mit Passkey anmelden*; ersetzt Passwort und zweiten Faktor; ohne Zusatzbibliothek (ES256, EdDSA, RS256) | 0.76.0 |
 | Netgear-Router und Orbi | Eigene Integration über die SOAP-Schnittstelle der Netgear-App: Modell, Firmware mit Update-Hinweis, verbundene Geräte mit Band, Signal, SSID, Zugangspunkt und Sperre, Orbi-Satelliten als Mesh-Knoten; Port automatisch (5000/80/443); nur lesend | 0.77.0 |
+| QNAP und TrueNAS JSON-RPC | NAS-Integration: QNAP QTS/QuTS hero über die Web-API (Systeminfo, Volumes, Laufwerke mit SMART und Temperatur, Firmware-Hinweis); TrueNAS ab 25.04 über JSON-RPC (WebSocket), automatisch mit REST als Rückfall, Schlüssel nur über HTTPS | 0.78.0 |
 | MikroTik und Sprache | MikroTik über die RouterOS-API (Port 8728/8729, RouterOS 6 und 7) als Standard, REST weiter wählbar, kein SSH-Backup mehr (RouterOS hat eigene Backups); alle Server-Meldungen, Aktionen, Diagnosen und gespeicherten Fehler auf Englisch, wenn Englisch gewählt ist (auch in Benachrichtigungen), Test gegen fehlende Übersetzungen; automatisch erzeugte Gerätenamen auf Englisch | 0.33.1 |
 | Netzplan-Export | Topologie als SVG, PNG (doppelte Auflösung), draw.io (Geräte mit IP/MAC/Typ/Modell/Standort als Eigenschaften) und Poster-PDF A4–A0 mit Schriftfeld, wahlweise auf A4 gekachelt mit Überlappung und Blattnummern; Gruppen aufklappbar; in Topologie und Ausgabe | 0.33 |
 
@@ -141,6 +142,7 @@ der technische Aufbau in [architecture.md](architecture.md).
 | DHCP-Leases (SSH, Kea, HTTP; Pi-hole v6/AdGuard-Leases) | Formate gegen Beispieldateien getestet, SSH und Kea nachgebildet; Pfade und Rechte auf echten Servern (OpenWrt, pfSense/OPNsense, Kea) offen | Nutzer/Tester |
 | Regeln (Gerät offline / Dienst gestört → Aktion) | Auslösung, Bremsen und Zurückschalten gegen nachgebildete Switch-Aktionen getestet; im echten Netz offen, ob die Wartezeit von 3 min zu den Ausfällen passt | Nutzer |
 | NAS (Synology, TrueNAS, Unraid) | nach den Schnittstellen-Beschreibungen gegen nachgebildete Antworten getestet; Unraid-GraphQL-Felder je Version tolerant ausgewertet | Nutzer/Tester mit NAS |
+| NAS: QNAP (QTS-Web-API) und TrueNAS JSON-RPC | gegen nachgebildete Antworten nach den Schnittstellen-Beschreibungen getestet (QNAP-Feldnamen wie in der QNAP-App/qnapstats, Volumen-Status tolerant); an echten Geräten ungeprüft | Nutzer mit QNAP / TrueNAS 25.04+ |
 | Zigbee2MQTT / Z-Wave JS UI | Nachrichtenformate nach Doku gegen nachgebildete MQTT-Sitzung getestet; Netzkarten-Auswertung (relationship/LQI) und Z-Wave-Gateway-API am echten System offen | Nutzer (Mosquitto in HA vorhanden) |
 | VPN-Netze (Tailscale, Headscale, ZeroTier) | nach den API-Beschreibungen gegen nachgebildete Antworten getestet; Feldnamen je Version (Headscale node/machine) tolerant | Nutzer/Tester |
 | ntopng | REST-API v2 nach Doku gegen nachgebildete Antworten getestet; Feldnamen (bytes, num_alerts, is_localhost) je Version tolerant | Nutzer/Tester |
@@ -172,7 +174,7 @@ Einschätzung: Nutzen ★–★★★, Aufwand S/M/L.
 | Idee | Nutzen | Aufwand |
 |---|---|---|
 | pfSense: wartet auf Netgates offizielle REST-API (das Community-Paket „pfrest“ ist im Wartungsmodus und endet nach pfSense 26.10) | ★★ | M |
-| QNAP (eigene Schnittstelle statt SNMP); TrueNAS über JSON-RPC, sobald die REST-API entfällt | ★ | S |
+| ~~QNAP (eigene Schnittstelle)~~, ~~TrueNAS über JSON-RPC~~ (0.78) | ★ | S |
 | Erledigt: ~~OPNsense~~ (0.16), ~~Docker~~ (0.16), ~~Shelly/Tasmota~~ (0.22), ~~Aktionen UniFi/Omada~~ (0.22), ~~Pi-hole/AdGuard~~ (0.23), ~~Netgear (SNMP-Profile), devolo Powerline~~ (0.38), ~~VLANs aus MikroTik/OPNsense/UniFi/Omada~~ (0.39), ~~OpenWrt~~ (0.40), ~~ASUS: Aktionen und lesbarer Konfig-Vergleich~~ (0.42), ~~NAS: Synology, TrueNAS, Unraid~~ (0.59), ~~Zigbee2MQTT / Z-Wave JS über MQTT mit LQI~~ (0.60), ~~Tailscale, Headscale, ZeroTier~~ (0.61), ~~ntopng als Datenquelle~~ (0.62) | | |
 
 ### Wünsche aus dem Test
