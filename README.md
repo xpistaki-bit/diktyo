@@ -150,7 +150,8 @@ Each profile has tabs such as **Devices**, **History**, **Integrations**, **IPAM
   (PNG, JPEG, WebP, GIF) or use a grid, then drag devices, patch panels/outlets and sub-locations (as rectangles)
   onto it; dots show the online status and a click opens the device or room. A location of kind **rack** (with its
   number of rack units) shows a front view: mount devices, patch panels and other items (UPS, blank panel, shelf)
-  by dragging, with port usage per device. Both appear in the PDF section *Floor plans and racks* and in the backup.
+  by dragging, with port usage per device; items can be full or **half width** (two mini PCs side by side in one
+  unit). Both appear in the PDF section *Floor plans and racks* and in the backup.
 
 ## Topology
 
@@ -370,7 +371,10 @@ The tab **Integrations** connects devices that díktyo queries directly (read-on
   counters), MAC addresses learned per port and LLDP neighbours. Devices whose MAC address appears alone on a port
   are connected to that port automatically; on a port with many addresses the switch, access point or router behind
   it is chosen. Enable SNMP on the switch (Zyxel: Management → Access Control → SNMP) and set a community.
-  **Vendor profiles** (automatic by device ID: Netgear, Zyxel, TP-Link, generic) add model, serial number, firmware and
+  Separate entry points **+ Cisco switch** and **+ Generic switch** preset the profile. **Cisco** (Catalyst IOS/IOS-XE
+  and Cisco Business): MAC table per VLAN (community@VLAN or SNMPv3 context vlan-ID), VLANs and trunks from the VTP
+  MIB, CDP neighbours, temperature and CPU. **Generic** uses standard MIBs only, for no-name managed switches.
+  **Vendor profiles** (automatic by device ID: Netgear, Zyxel, TP-Link, Cisco, generic) add model, serial number, firmware and
   hardware revision from the ENTITY-MIB, plus temperature for Netgear and CPU load; the firmware appears in the firmware
   overview. Netgear Plus switches (GS105E, GS108E, GS305E, GS308E) have no SNMP and are documented by hand.
 - **devolo Powerline** (adapters managed by the devolo Home Network app, e.g. Magic series): enter one adapter, díktyo
@@ -624,6 +628,10 @@ with the numbers on the cables: switch port → patch cable → patch panel port
 cable → device (each part optional). Patch panels and outlets are shown as port grids; click a free port to add a
 cable run. Each run is checked against the connection detected on the switch port (✓ matches, ⚠ something else is
 connected there). Cable runs also appear in the device dialog, in the PDF ("Cabling" section) and in backups.
+The tab draws a **diagram**: switches on top, then patch panels and outlets, with the cables plugged into the ports
+(patch cables cyan, installed cables orange). Switches, patch panels, outlets and cables can each be shown or hidden;
+clicking a used port or a run in the list highlights the whole path with a flowing animation. Patch panels can show
+their ports in one row or two; outlets are tiles of equal size.
 
 ## Updates
 

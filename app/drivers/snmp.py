@@ -1,4 +1,4 @@
-"""Treiber SNMP (v2c, nur lesen) für managed Switches, z. B. Zyxel XGS1935.
+"""Treiber SNMP (v2c/v3, nur lesen) für managed Switches, z. B. Zyxel XGS1935, Netgear, TP-Link, Cisco und namenlose Geräte.
 
 Liest System, Ports (Status, Tempo, Traffic aus 64-Bit-Zählern), gelernte MAC-Adressen je Port (Q-BRIDGE, sonst BRIDGE-MIB)
 und LLDP-Nachbarn. Physische Ports sind die Ethernet-Schnittstellen in der Reihenfolge ihres ifIndex (Port 1, 2, …).
@@ -53,6 +53,13 @@ LLDP_NAME, LLDP_PORTID, LLDP_PORTDESC, LLDP_CHASSIS = ("1.0.8802.1.1.2.1.4.1.1.9
 QV_NAME, QV_EGRESS, QV_UNTAG = "1.3.6.1.2.1.17.7.1.4.3.1.1", "1.3.6.1.2.1.17.7.1.4.3.1.2", "1.3.6.1.2.1.17.7.1.4.3.1.4"
 QV_CUR_EGRESS, QV_CUR_UNTAG = "1.3.6.1.2.1.17.7.1.4.2.1.4", "1.3.6.1.2.1.17.7.1.4.2.1.5"
 QV_PVID = "1.3.6.1.2.1.17.7.1.4.5.1.1"
+# Cisco Catalyst (IOS/IOS-XE): VLANs aus CISCO-VTP-MIB/CISCO-VLAN-MEMBERSHIP-MIB, Nachbarn per CDP
+VTP_STATE, VTP_TYPE, VTP_NAME = "1.3.6.1.4.1.9.9.46.1.3.1.1.2", "1.3.6.1.4.1.9.9.46.1.3.1.1.3", "1.3.6.1.4.1.9.9.46.1.3.1.1.4"
+VM_VLAN = "1.3.6.1.4.1.9.9.68.1.2.2.1.2"                 # vmVlan.<ifIndex>: Zugangs-VLAN
+TRUNK_ENABLED = "1.3.6.1.4.1.9.9.46.1.6.1.1.4"           # vlanTrunkPortVlansEnabled (VLAN 0–1023, Bit 0 = VLAN 0)
+TRUNK_ENABLED_HI = ("1.3.6.1.4.1.9.9.46.1.6.1.1.17", "1.3.6.1.4.1.9.9.46.1.6.1.1.18", "1.3.6.1.4.1.9.9.46.1.6.1.1.19")
+TRUNK_NATIVE, TRUNK_STATUS = "1.3.6.1.4.1.9.9.46.1.6.1.1.5", "1.3.6.1.4.1.9.9.46.1.6.1.1.14"  # Status 1 = trunking
+CDP_DEVICE, CDP_PORT, CDP_ADDR = "1.3.6.1.4.1.9.9.23.1.2.1.1.6", "1.3.6.1.4.1.9.9.23.1.2.1.1.7", "1.3.6.1.4.1.9.9.23.1.2.1.1.4"
 PHYS_TYPES = {6, 62, 69, 117}  # ethernetCsmacd, fastEther, fastEtherFX, gigabitEthernet
 # Logische Schnittstellen, die manche Switches trotzdem als Ethernet melden (Trunk/LAG, VLAN, CPU, Management …)
 LOGICAL = re.compile(r"trunk|\blag|port-?channel|^po\d|^ae\d|vlan|cpu|mgmt|management|loopback|bond|^br\d|tunnel|stack|null|internal", re.I)
@@ -136,6 +143,84 @@ def read_vlans(c, ports, to_if):
         p["tagged"] = sorted(set(p["tagged"]) - {p["untagged"]})
     vlans = sorted({int(k) for k in egress if k.isdigit()})
     return dict(vlans=[dict(vid=v, name=snmplib.text(names.get(str(v))) or "") for v in vlans], ports=out)
+
+
+def _vbits(v, offset=0):
+    """Cisco-VLAN-Bitmaske: Bit 0 (höchstes Bit des ersten Bytes) = VLAN offset."""
+    return {offset + i * 8 + b for i, byte in enumerate(v) for b in range(8) if byte & (0x80 >> b)} if isinstance(v, (bytes, bytearray)) else set()
+
+
+def cisco_vlans(c):
+    """Ethernet-VLANs aus CISCO-VTP-MIB (Index Domäne.vid) -> {vid: name}"""
+    names, types, state = _col(c, VTP_NAME), _col(c, VTP_TYPE), _col(c, VTP_STATE)
+    out = {}
+    for k, v in names.items():
+        vid = int(k.split(".")[-1])
+        if types.get(k, 1) == 1 and state.get(k, 1) == 1 and 1 <= vid <= 4094:
+            out[vid] = snmplib.text(v)
+    return out
+
+
+def read_vlans_cisco(c, ports, vl=None):
+    """VLANs je Port bei Cisco Catalyst: Trunk -> native untagged + erlaubte VLANs tagged, sonst Zugangs-VLAN (vmVlan)."""
+    vl = vl if vl is not None else cisco_vlans(c)
+    if not vl:
+        return None
+    access, status, native = _col(c, VM_VLAN), _col(c, TRUNK_STATUS), _col(c, TRUNK_NATIVE)
+    enabled = {k: _vbits(v) for k, v in _col(c, TRUNK_ENABLED).items()}
+    for n, oid in enumerate(TRUNK_ENABLED_HI, start=1):
+        try:
+            for k, v in _col(c, oid).items():
+                enabled.setdefault(k, set()).update(_vbits(v, 1024 * n))
+        except snmplib.SNMPError:
+            break
+    out = {}
+    for p in ports:
+        k = str(p["ifindex"])
+        if status.get(k) == 1:
+            nat = native.get(k) if isinstance(native.get(k), int) else 1
+            out[p["port_no"]] = dict(untagged=nat, tagged=sorted((enabled.get(k, set()) & set(vl)) - {nat}))
+        elif isinstance(access.get(k), int):
+            out[p["port_no"]] = dict(untagged=access[k], tagged=[])
+        else:
+            out[p["port_no"]] = dict(untagged=None, tagged=[])
+    return dict(vlans=[dict(vid=v, name=vl[v]) for v in sorted(vl)], ports=out)
+
+
+def cisco_fdb(conf, c, vids, limit=64):
+    """MAC-Tabelle bei Catalyst: die BRIDGE-MIB gibt es nur je VLAN (v2c: Community „community@vid“, v3: Kontext „vlan-vid“).
+    -> [(mac, ifIndex, vid)]"""
+    out = []
+    for vid in sorted(vids)[:limit]:
+        if conf.get("version") == "v3":
+            c.context = f"vlan-{vid}".encode()
+            cl = c
+        else:
+            cl = snmplib.Client(conf["host"], f"{conf.get('password') or 'public'}@{vid}", int(conf.get("port") or 161), timeout=2.0, retries=0)
+        try:
+            bp = {int(k): int(v) for k, v in _col(cl, BASE_PORT_IF).items() if isinstance(v, int)}
+            for idx, port in _col(cl, FDB_PORT).items():
+                parts = idx.split(".")
+                if len(parts) == 6 and port:
+                    out.append((":".join(f"{int(x):02X}" for x in parts), bp.get(int(port), int(port)), vid))
+        except snmplib.SNMPError:
+            continue
+        finally:
+            if conf.get("version") == "v3":
+                c.context = b""
+    return out
+
+
+def cdp(c):
+    """CDP-Nachbarn (Index ifIndex.gerät) -> {ifIndex: dict(name, port, ip)}"""
+    dev, port, addr = _col(c, CDP_DEVICE), _col(c, CDP_PORT), _col(c, CDP_ADDR)
+    out = {}
+    for k, v in dev.items():
+        ifi = int(k.split(".")[0])
+        a = addr.get(k)
+        ip = ".".join(str(b) for b in a) if isinstance(a, (bytes, bytearray)) and len(a) == 4 else ""
+        out.setdefault(ifi, dict(name=snmplib.text(v).split("(")[0].strip(), port=snmplib.text(port.get(k)), ip=ip))
+    return out
 
 
 def _client(conf):
@@ -383,19 +468,27 @@ def poll(conf, state):
     bp = {int(k): int(v) for k, v in _col(c, BASE_PORT_IF).items() if isinstance(v, int)}
     to_if = lambda b: bp.get(b, b)  # noqa: E731  ohne Tabelle sind Bridge-Port und ifIndex meist gleich
     fdb = _col(c, QFDB_PORT)
-    entries = []
+    entries = []  # (mac, ifIndex, vlan)
     if fdb:
         for idx, port in fdb.items():
             parts = idx.split(".")
             if len(parts) >= 7 and port:
-                entries.append((":".join(f"{int(x):02X}" for x in parts[-6:]), int(port), int(parts[0])))
+                entries.append((":".join(f"{int(x):02X}" for x in parts[-6:]), to_if(int(port)), int(parts[0])))
     else:
         for idx, port in _col(c, FDB_PORT).items():
             parts = idx.split(".")
             if len(parts) == 6 and port:
-                entries.append((":".join(f"{int(x):02X}" for x in parts), int(port), None))
-    for mac, b, vlan in entries:
-        p = by_if.get(to_if(b))
+                entries.append((":".join(f"{int(x):02X}" for x in parts), to_if(int(port)), None))
+    cvl = {}
+    if profile == "cisco":
+        try:
+            cvl = cisco_vlans(c)
+        except snmplib.SNMPError:
+            cvl = {}
+        if not entries and cvl:  # Catalyst: Bridge-MIB nur je VLAN
+            entries = cisco_fdb(conf, c, cvl)
+    for mac, ifi, vlan in entries:
+        p = by_if.get(ifi)
         if p and mac not in p["macs"]:
             p["macs"].append(mac)
     # LLDP: Index = timeMark.localPort.remIndex
@@ -410,6 +503,14 @@ def poll(conf, state):
             ch = lch.get(idx)
             p["lldp"] = dict(name=snmplib.text(v), port=snmplib.text(lpdesc.get(idx)) or snmplib.text(lpid.get(idx)),
                              chassis=snmplib.mac(ch) if isinstance(ch, bytes) and len(ch) == 6 else snmplib.text(ch))
+    if profile == "cisco":  # Cisco spricht oft nur CDP statt LLDP
+        try:
+            for ifi, n in cdp(c).items():
+                p = by_if.get(ifi)
+                if p and not p["lldp"]:
+                    p["lldp"] = dict(name=n["name"], port=n["port"], chassis="", ip=n["ip"], proto="cdp")
+        except snmplib.SNMPError:
+            pass
     res = dict(info=info, ports=ports, fdb_size=len(entries))
     if info.get("firmware"):
         res["firmware"] = dict(installed=info["firmware"])
@@ -418,6 +519,8 @@ def poll(conf, state):
             metrics[k] = info[k]
     try:
         vl = read_vlans(c, ports, to_if)
+        if not vl and profile == "cisco":
+            vl = read_vlans_cisco(c, ports, cvl)
         if vl:
             res["vlans"] = vl
     except Exception:

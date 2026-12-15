@@ -19,31 +19,109 @@ function runChain(r) {
   return `<span class="cw">${idx.map((i, k) => st[i][1]() + (k < idx.length - 1 ? cab(cables.slice(i, idx[k + 1]).filter(Boolean).join(' / ')) : '')).join('')}</span>`;
 }
 
-function panelPorts(p, onEditCls) {
-  const n = p.ports, per = n > 12 && p.kind === 'panel' ? Math.ceil(n / 2) : n;
+// Ports in Reihen: rows 0 automatisch (ab 13 Ports zwei Reihen), 1 alle nebeneinander, 2 zwei Reihen
+function portRows(n, rows, box) {
+  const per = rows === 1 ? n : (rows === 2 || n > 12) ? Math.ceil(n / 2) : n;
+  const out = [];
+  for (let s = 1; s <= n; s += per) out.push(`<div class="pp-row ${rows === 1 ? 'one' : ''}">${Array.from({ length: Math.min(per, n - s + 1) }, (_, i) => box(s + i)).join('')}</div>`);
+  return `<div class="pp-ports">${out.join('')}</div>`;
+}
+
+function panelPorts(p, onEditCls, selRun = null) {
   const box = no => {
     const u = p.used[String(no)];
-    return `<button type="button" class="pp-port ${u ? 'used ' + (CHECK[u.check]?.[0] || '') : ''} ${onEditCls}" data-pp="${p.id}" data-port="${no}"
+    return `<button type="button" class="pp-port ${u ? 'used ' + (CHECK[u.check]?.[0] || '') : ''} ${u && u.run === selRun ? 'sel' : ''} ${onEditCls}" data-pp="${p.id}" data-port="${no}" data-end="p${p.id}:${no}"
       title="${h(u ? `${no}: ${u.label || t('belegt')}` : `${no}: ${t('frei')}`)}">${no}</button>`;
   };
-  const rows = [];
-  for (let s = 1; s <= n; s += per) rows.push(`<div class="pp-row">${Array.from({ length: Math.min(per, n - s + 1) }, (_, i) => box(s + i)).join('')}</div>`);
-  return `<div class="pp-ports">${rows.join('')}</div>`;
+  return portRows(p.ports, p.kind === 'panel' ? p.rows || 0 : 0, box);
 }
+
+// Ansicht im Reiter Verkabelung je Profil: ausgeblendete Switches, Patchfelder, Dosen, Kabel
+const CB_VIEW = 'dk_cabview';
+function cbView(pid) { try { return JSON.parse(localStorage.getItem(CB_VIEW) || '{}')[pid] || {}; } catch { return {}; } }
+function cbViewSave(pid, v) { try { const all = JSON.parse(localStorage.getItem(CB_VIEW) || '{}'); all[pid] = v; localStorage.setItem(CB_VIEW, JSON.stringify(all)); } catch { } }
 
 async function tabCabling(ctx) {
   const P = `/api/profiles/${ctx.pid}`;
   let o = await api('GET', `${P}/cabling`);
   const { locations } = await api('GET', `${P}/locations`);
-  let q = '';
+  let q = '', sel = null, ro = null;
+  const vp = cbView(ctx.pid);
+  vp.offSw = vp.offSw || [];
+
+  /* Kabel als SVG über den Karten: Stecker im Port, Kurve zur nächsten Station; die Auswahl leuchtet mit Fluss-Animation */
+  const wires = () => {
+    const b = $('#cbb', ctx.el), svg = $('#cbw', ctx.el);
+    if (!b || !svg) return;
+    const R = b.getBoundingClientRect();
+    svg.setAttribute('width', R.width); svg.setAttribute('height', R.height); svg.setAttribute('viewBox', `0 0 ${R.width} ${R.height}`);
+    if (vp.noCables) { svg.innerHTML = ''; return; }
+    const pt = key => {
+      const el = b.querySelector(`[data-end="${key}"]`);
+      if (!el) return null;
+      const r = el.getBoundingClientRect(), box = el.closest('.pp-ports').getBoundingClientRect();
+      if (r.right < box.left || r.left > box.right) return null;  // aus der Portleiste gescrollt
+      return { x: r.left - R.left + r.width / 2, top: r.top - R.top, bot: r.bottom - R.top };
+    };
+    const runs = [...o.runs].sort((x, y) => (x.id === sel) - (y.id === sel));  // Auswahl zuletzt = obenauf
+    let paths = '', plugs = '';
+    for (const r of runs) {
+      const ends = [r.switch_id && r.switch_port ? [`s${r.switch_id}:${r.switch_port}`, 'sw'] : null,
+        r.panel_id && r.panel_port ? [`p${r.panel_id}:${r.panel_port}`, 'pp'] : null,
+        r.outlet_id && r.outlet_port ? [`p${r.outlet_id}:${r.outlet_port}`, 'os'] : null].filter(Boolean);
+      for (let i = 0; i + 1 < ends.length; i++) {
+        let a = pt(ends[i][0]), z = pt(ends[i + 1][0]);
+        if (!a || !z) continue;  // eine Seite ausgeblendet
+        if (z.top < a.top) [a, z] = [z, a];
+        const kind = ends[i][1] === 'sw' && ends[i + 1][1] === 'pp' ? 'patch' : 'inst';
+        const st = sel ? (r.id === sel ? 'sel' : 'dim') : '';
+        const y1 = a.bot + 2, y2 = z.top - 2, dy = Math.max(26, (y2 - y1) / 2);
+        const d = `M${a.x.toFixed(1)},${y1.toFixed(1)} C${a.x.toFixed(1)},${(y1 + dy).toFixed(1)} ${z.x.toFixed(1)},${(y2 - dy).toFixed(1)} ${z.x.toFixed(1)},${y2.toFixed(1)}`;
+        paths += `<path class="w ${kind} ${st}" d="${d}"/>${r.id === sel ? `<path class="w flow" d="${d}"/>` : ''}`;
+        // Stecker: Gehäuse im Port, Knickschutz zum Kabel hin
+        const plug = (x, y, up) => `<g class="plug ${kind} ${st}"><rect x="${(x - 5).toFixed(1)}" y="${(up ? y - 6 : y - 2).toFixed(1)}" width="10" height="8" rx="1.5"/>`
+          + `<rect class="boot" x="${(x - 2.5).toFixed(1)}" y="${(up ? y + 2 : y - 6).toFixed(1)}" width="5" height="4" rx="1"/></g>`;
+        plugs += plug(a.x, a.bot - 1, true) + plug(z.x, z.top + 1, false);
+      }
+    }
+    svg.innerHTML = paths + plugs;
+  };
+
+  const select = (id, scroll) => {
+    sel = sel === id ? null : id;
+    draw();
+    if (sel && scroll) { const el = $('.pp-port.sel', ctx.el); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' }); }
+  };
+
   const draw = () => {
     const panels = o.panels.filter(p => p.kind === 'panel'), outlets = o.panels.filter(p => p.kind === 'outlet');
-    const card = p => `<div class="panel pp-card"><div class="hud-h"><h3>${h(p.name)}${p.location ? `<em>${h(p.location)}</em>` : ''}</h3>
+    const swRun = {};
+    o.runs.forEach(r => { if (r.switch_id && r.switch_port) swRun[`${r.switch_id}:${r.switch_port}`] = r; });
+    const switches = o.switches.filter(s => o.runs.some(r => r.switch_id === s.id));
+    const swShown = switches.filter(s => !vp.offSw.includes(s.id));
+    const card = p => `<div class="panel pp-card ${p.rows === 1 ? 'wide' : ''}"><div class="hud-h"><h3>${h(p.name)}${p.location ? `<em>${h(p.location)}</em>` : ''}</h3>
         <span class="row"><span class="hint">${Object.keys(p.used).length} / ${p.ports}</span>${ctx.canEdit ? `<button type="button" class="sm" data-ppedit="${p.id}">${t('Bearbeiten')}</button>` : ''}</span></div>
-        ${panelPorts(p, ctx.canEdit ? 'ed' : '')}${p.note ? `<p class="muted small">${h(p.note)}</p>` : ''}</div>`;
+        ${panelPorts(p, ctx.canEdit ? 'ed' : '', sel)}${p.note ? `<p class="muted small">${h(p.note)}</p>` : ''}</div>`;
+    // Dosen als Kacheln gleicher Größe: lange Namen werden gekürzt (voll im Tooltip)
+    const ocard = p => `<div class="panel pp-card os-card" title="${h(p.name)}${p.location ? ' · ' + h(p.location) : ''}${p.note ? '\n' + h(p.note) : ''}">
+        <div class="os-h"><b>${h(p.name)}</b>${ctx.canEdit ? `<button type="button" class="sm" data-ppedit="${p.id}" title="${h(t('Bearbeiten'))}" aria-label="${h(t('Bearbeiten'))}">✎</button>` : ''}</div>
+        <em class="os-loc">${h(p.location || '–')}</em>${panelPorts(p, ctx.canEdit ? 'ed' : '', sel)}<span class="hint">${Object.keys(p.used).length} / ${p.ports}</span></div>`;
+    const swCard = s => {
+      const used = s.ports.filter(p => swRun[`${s.id}:${p.no}`]).length;
+      const box = i => {
+        const p = s.ports[i - 1], r = swRun[`${s.id}:${p.no}`];
+        return `<button type="button" class="pp-port sw ${r ? 'used ' + (CHECK[r.check]?.[0] || '') : ''} ${r && r.id === sel ? 'sel' : ''} ${ctx.canEdit || r ? 'ed' : ''}" data-sw="${s.id}" data-port="${p.no}" data-end="s${s.id}:${p.no}"
+          title="${h(`${p.name}${r ? ': ' + (r.device || r.outlet || r.panel || t('belegt')) : p.peers.length ? ' → ' + p.peers.join(', ') : ': ' + t('frei')}`)}">${p.no}</button>`;
+      };
+      return `<div class="panel pp-card sw-card ${s.ports.length > 24 ? 'wide' : ''}"><div class="hud-h"><h3>${h(s.name)}<em>${t('Switch')}</em></h3><span class="hint">${used} / ${s.ports.length}</span></div>
+        ${portRows(s.ports.length, 0, box)}</div>`;
+    };
     const ql = q.toLowerCase();
     const runs = o.runs.filter(r => !ql || [r.switch, r.port_name, r.panel, r.outlet, r.device, r.cable_a, r.cable_b, r.cable_c, r.note].join(' ').toLowerCase().includes(ql));
     const ck = r => { const [cls, ic, txt] = CHECK[r.check]; return `<span class="ck ${cls}" title="${h(t(txt))}${r.check === 'mismatch' ? ': ' + h(r.peers.map(x => x.name).join(', ')) : ''}">${ic}${r.check === 'mismatch' ? ' ' + h(r.peers.map(x => x.name).join(', ')) : ''}</span>`; };
+    const chip = (attr, on, label) => `<label class="chk cb-chip ${on ? 'on' : ''}"><input type="checkbox" ${attr} ${on ? 'checked' : ''}> ${label}</label>`;
+    const sr = o.runs.find(r => r.id === sel);
+    const any = o.panels.length || switches.length;
     ctx.el.innerHTML = `<div class="toolbar"><input type="search" id="cq" placeholder="${h(t('Suchen: Port, Patchfeld, Dose, Kabelnummer, Gerät …'))}" value="${h(q)}">
         <span class="grow"></span>${o.runs.some(r => r.cable_a || r.cable_b || r.cable_c) ? `<button type="button" data-cablabels>${t('Kabel-Etiketten')}</button>` : ''}${ctx.canEdit ? `<button type="button" data-addpanel="panel">+ ${t('Patchfeld')}</button><button type="button" data-addpanel="outlet">+ ${t('Dose')}</button>
         <button type="button" class="pri" data-addrun>+ ${t('Kabelweg')}</button>` : ''}</div>
@@ -51,14 +129,24 @@ async function tabCabling(ctx) {
         <p>${t('Hier hältst du fest, welcher Switch-Port über welches Patchfeld und welche Netzwerkdose zu welchem Gerät führt – mit den Nummern auf den Kabeln.')}</p>
         <ol class="muted"><li>${t('Patchfelder und Dosen anlegen (Name, Standort, Anzahl Ports).')}</li><li>${t('Kabelwege eintragen: Switch-Port → Patchkabel → Patchfeld-Port → Verlegekabel → Dose → Anschlusskabel → Gerät. Jeder Teil ist optional.')}</li>
         <li>${t('díktyo vergleicht jeden Kabelweg mit der erkannten Verbindung am Switch-Port und markiert Abweichungen.')}</li></ol></div>` : ''}
-      ${panels.length ? `<h2>${t('Patchfelder')}</h2><div class="pp-grid">${panels.map(card).join('')}</div>` : ''}
-      ${outlets.length ? `<h2>${t('Netzwerkdosen')}</h2><div class="pp-grid os">${outlets.map(card).join('')}</div>` : ''}
+      ${any ? `<div class="cb-show"><span class="muted small">${t('Anzeigen')}:</span>
+          ${switches.map(s => chip(`data-vsw="${s.id}"`, !vp.offSw.includes(s.id), h(s.name))).join('')}
+          ${panels.length ? chip('data-vlay="noPanels"', !vp.noPanels, t('Patchfelder')) : ''}${outlets.length ? chip('data-vlay="noOutlets"', !vp.noOutlets, t('Netzwerkdosen')) : ''}
+          <span class="cb-sep"></span>${chip('data-vlay="noCables"', !vp.noCables, t('Kabel'))}
+          <span class="cb-legend small muted"><i class="lg patch"></i>${t('Patchkabel')} <i class="lg inst"></i>${t('Verlegekabel')}</span></div>
+        <p class="muted small cb-tip">${t('Klick auf einen belegten Port oder einen Kabelweg in der Liste hebt die Verbindung hervor.')}</p>` : ''}
+      ${sr ? `<div class="cb-selbar"><span class="cb-dot"></span>${runChain(sr)}<span class="grow"></span>${ctx.canEdit ? `<button type="button" class="sm" data-seledit>${t('Bearbeiten')}</button>` : ''}<button type="button" class="sm" data-selx title="${h(t('Auswahl aufheben'))}">×</button></div>` : ''}
+      <div class="cb-board ${sel ? 'has-sel' : ''}" id="cbb"><svg class="cb-wires" id="cbw" aria-hidden="true"></svg>
+        ${swShown.length ? `<h2>${t('Switches')}</h2><div class="pp-grid sw">${swShown.map(swCard).join('')}</div>` : ''}
+        ${panels.length && !vp.noPanels ? `<h2>${t('Patchfelder')}</h2><div class="pp-grid">${panels.map(card).join('')}</div>` : ''}
+        ${outlets.length && !vp.noOutlets ? `<h2>${t('Netzwerkdosen')}</h2><div class="pp-grid os">${outlets.map(ocard).join('')}</div>` : ''}</div>
       ${o.runs.length ? `<h2>${t('Kabelwege')} <small class="muted">(${o.runs.length})</small></h2><div id="runs"></div>` : ''}`;
     if ($('#runs', ctx.el)) sortTable($('#runs', ctx.el), [
-      { k: 'path', label: t('Weg'), val: r => `${r.switch} ${String(r.switch_port || 0).padStart(4, '0')} ${r.panel} ${String(r.panel_port || 0).padStart(4, '0')}`, html: runChain },
+      { k: 'path', label: t('Weg'), val: r => `${r.switch} ${String(r.switch_port || 0).padStart(4, '0')} ${r.panel} ${String(r.panel_port || 0).padStart(4, '0')}`, html: r => `${r.id === sel ? '<i class="cb-selmark"></i>' : ''}${runChain(r)}` },
       { k: 'check', label: t('Abgleich'), val: r => ({ mismatch: 0, unknown: 1, ok: 2 })[r.check], html: ck },
-      { k: 'note', label: t('Notiz'), html: r => `<span class="small muted">${h(r.note)}</span>` },
-    ], runs, { key: 'cab', initial: { k: 'path', dir: 1 }, onRow: r => ctx.canEdit && runDialog(r), empty: t('Kein Kabelweg passt zur Suche.') });
+      { k: 'note', label: t('Notiz'), html: r => `<span class="small muted">${h(r.note)}</span>${ctx.canEdit ? ` <button type="button" class="sm" data-runedit="${r.id}">${t('Bearbeiten')}</button>` : ''}` },
+    ], runs, { key: 'cab', initial: { k: 'path', dir: 1 }, onRow: r => select(r.id, true), empty: t('Kein Kabelweg passt zur Suche.') });
+    $$('[data-runedit]', ctx.el).forEach(b => b.onclick = () => runDialog(o.runs.find(r => r.id === +b.dataset.runedit)));
     const cq = $('#cq', ctx.el);
     cq.oninput = e => { q = e.target.value; const pos = e.target.selectionStart; draw(); const n = $('#cq', ctx.el); n.focus(); n.setSelectionRange(pos, pos); };
     $$('[data-addpanel]', ctx.el).forEach(b => b.onclick = () => panelDialog({ kind: b.dataset.addpanel }));
@@ -67,11 +155,36 @@ async function tabCabling(ctx) {
     if (cbl) cbl.onclick = () => cableLabelsDialog(ctx);
     const ar = $('[data-addrun]', ctx.el);
     if (ar) ar.onclick = () => runDialog({});
-    $$('.pp-port.ed', ctx.el).forEach(b => b.onclick = () => {
+    $$('[data-vsw]', ctx.el).forEach(cb => cb.onchange = () => {
+      const id = +cb.dataset.vsw;
+      vp.offSw = cb.checked ? vp.offSw.filter(x => x !== id) : [...vp.offSw, id];
+      cbViewSave(ctx.pid, vp); draw();
+    });
+    $$('[data-vlay]', ctx.el).forEach(cb => cb.onchange = () => { vp[cb.dataset.vlay] = !cb.checked; cbViewSave(ctx.pid, vp); draw(); });
+    const se = $('[data-seledit]', ctx.el); if (se) se.onclick = () => runDialog(sr);
+    const sx = $('[data-selx]', ctx.el); if (sx) sx.onclick = () => select(sel);
+    // Port anklicken: belegt -> Verbindung hervorheben, frei -> neuer Kabelweg ab diesem Port
+    $$('#cbb .pp-port', ctx.el).forEach(b => b.onclick = () => {
+      if (b.dataset.sw) {
+        const r = swRun[`${b.dataset.sw}:${b.dataset.port}`];
+        if (r) return select(r.id);
+        if (ctx.canEdit) runDialog({ switch_id: +b.dataset.sw, switch_port: +b.dataset.port });
+        return;
+      }
       const p = o.panels.find(x => x.id === +b.dataset.pp), u = p.used[b.dataset.port];
-      if (u) return runDialog(o.runs.find(r => r.id === u.run));
+      if (u) return select(u.run);
+      if (!ctx.canEdit) return;
       runDialog(p.kind === 'panel' ? { panel_id: p.id, panel_port: +b.dataset.port } : { outlet_id: p.id, outlet_port: +b.dataset.port });
     });
+    // Kabel neu zeichnen, sobald die Karten stehen bzw. sich Größe oder Bildlauf der Portleisten ändern
+    if (ro) ro.disconnect();
+    const board = $('#cbb', ctx.el);
+    if (board) {
+      ro = new ResizeObserver(() => wires());
+      ro.observe(board);
+      $$('.pp-ports', board).forEach(x => x.addEventListener('scroll', wires, { passive: true }));
+      requestAnimationFrame(wires);
+    }
   };
 
   const send = async (method, url, body, msg) => {
@@ -84,6 +197,7 @@ async function tabCabling(ctx) {
     const res = await dialog(title, `<label>${t('Name')}</label><input name="name" required maxlength="80" value="${h(p.name || '')}" placeholder="${h(outlet ? t('z. B. Dose Wohnzimmer 2') : t('z. B. PP1 Keller'))}">
       <div class="grid2"><div><label>${t('Ports')}</label><input name="ports" type="number" min="1" max="96" value="${p.ports || (outlet ? 2 : 24)}"></div>
         <div><label>${t('Standort')}</label><select name="location_id"><option value="">–</option>${locations.map(l => `<option value="${l.id}" ${l.id === p.location_id ? 'selected' : ''}>${h(l.path)}</option>`).join('')}</select></div></div>
+      ${outlet ? '' : `<label>${t('Anordnung der Ports')}</label><select name="rows">${[[0, 'automatisch (ab 13 Ports zwei Reihen)'], [1, 'alle nebeneinander (eine Reihe)'], [2, 'zwei Reihen']].map(([k, l]) => `<option value="${k}" ${(p.rows || 0) === k ? 'selected' : ''}>${t(l)}</option>`).join('')}</select>`}
       <label>${t('Notiz')}</label><input name="note" maxlength="500" value="${h(p.note || '')}">
       ${isNew ? '' : `<p style="margin-top:14px"><button type="button" class="sm danger" data-ppdel>${outlet ? t('Dose löschen') : t('Patchfeld löschen')}</button></p>`}`,
     {

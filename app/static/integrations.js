@@ -32,11 +32,23 @@ const DRIVER_STEPS = {
     '„Verbindung testen“ zeigt Modell, FRITZ!OS und ob die Anmeldung reicht.',
   ],
   snmp: [
-    '<b>Hersteller-Profil</b> „automatisch“ lassen: díktyo erkennt Netgear, Zyxel und TP-Link an der Kennung des Geräts und liest zusätzlich Modell, Seriennummer, Firmware (ENTITY-MIB) sowie bei Netgear Temperatur. Netgear: SNMP unter <b>System → SNMP</b> einschalten; die Plus-Switches (GS105E, GS108E, GS305E, GS308E) haben kein SNMP.',
+    '<b>Hersteller-Profil</b> „automatisch“ lassen: díktyo erkennt Netgear, Zyxel, TP-Link und Cisco an der Kennung des Geräts und liest zusätzlich Modell, Seriennummer, Firmware (ENTITY-MIB) sowie bei Netgear Temperatur. Netgear: SNMP unter <b>System → SNMP</b> einschalten; die Plus-Switches (GS105E, GS108E, GS305E, GS308E) haben kein SNMP.',
     'Am Switch SNMP einschalten, beim Zyxel unter <b>Management → Access Control → SNMP</b>: <b>v3</b> mit Benutzer (Sicherheitsstufe „priv“, SHA/AES, Gruppe „read-only“) oder <b>v2c</b> mit eigener Community.',
     'Unter <b>Service Access</b> muss SNMP erlaubt sein. Sind <b>Trusted Hosts</b> gesetzt, die Absenderadresse von díktyo erlauben – steht díktyo hinter einem Router, ist das dessen <b>WAN-Adresse</b>.',
     'Einstellungen am Switch mit <b>Save</b> dauerhaft speichern, dann hier Adresse, Version und Zugangsdaten eintragen.',
     'Für Konfigurations-Backups SSH einrichten (díktyo liest „show running-config“): mit <b>Benutzer und Passwort</b> oder ohne Passwort mit <b>Schlüssel</b> – „Schlüssel von díktyo“ zeigt einen öffentlichen Schlüssel, den du am Switch hinterlegst (Zyxel: <b>Maintenance → SSH Authorized Keys</b> → Import, dann Save).',
+  ],
+  snmp_cisco: [
+    '<b>Catalyst (IOS/IOS-XE)</b>: im Konfigurationsmodus <pre>snmp-server community diktyo RO\nend\nwrite memory</pre> Für <b>SNMPv3</b>: <pre>snmp-server group DIKTYO v3 priv\nsnmp-server user diktyo DIKTYO v3 auth sha … priv aes 128 …</pre>',
+    '<b>Cisco Business / Small Business</b> (CBS250/350, SG300/350): im Web-Menü <b>Security → TCP/UDP Services</b> SNMP einschalten, dann unter <b>SNMP → Communities</b> (v2c) bzw. <b>SNMP → Users</b> (v3) einen Zugang mit Leserecht anlegen.',
+    'díktyo liest Ports, Traffic, MAC-Tabelle (bei Catalyst je VLAN), VLANs (auch Trunks aus der VTP-MIB), LLDP- bzw. <b>CDP</b>-Nachbarn, Temperatur und CPU.',
+    'Konfigurations-Backup per SSH mit <b>show running-config</b> (Benutzer mit privilege 15 oder „enable“-freiem Zugang).',
+  ],
+  snmp_generic: [
+    'Für <b>namenlose managed Switches</b> (Web-Smart, „Easy Smart“, Billig-Switches mit SNMP): SNMP im Web-Menü einschalten (oft unter <b>System → SNMP</b>) und eine Community mit Leserecht anlegen.',
+    'díktyo nutzt nur Standard-MIBs: Ports, Traffic, MAC-Tabelle (BRIDGE/Q-BRIDGE), VLANs (Q-BRIDGE) und LLDP – das können fast alle managed Switches.',
+    'Zählt díktyo zu viele Ports (Uplinks, LAG, CPU-Port), im Gerät das passende <b>Katalogmodell</b> wählen – dann übernimmt díktyo nur so viele Ports, wie das Modell hat.',
+    '<b>Unmanaged Switches</b> (ohne Weboberfläche) haben keine Schnittstelle: als Gerät vom Typ Switch anlegen und Ports von Hand verkabeln – der Port eines Geräts ergibt sich dann aus der Verkabelung.',
   ],
   netgear: [
     'Adresse des Routers bzw. der <b>Orbi-Basis</b> eintragen, z. B. <b>192.168.1.1</b>.',
@@ -267,7 +279,7 @@ async function tabIntegrations(ctx) {
         <p class="muted small">${t('Messwerte werden {n} Tage aufbewahrt (Einstellungen → Erkennung).', { n: r.metrics_days })}</p></form>
       <div class="panel"><h3>${t('Integrationen')}</h3>
         <p class="muted small" style="margin-top:0">${t('Geräte, die díktyo direkt abfragt. Die FRITZ!Box liefert alle angeschlossenen Geräte mit MAC-Adresse (auch aus Netzen hinter einem Router) und den WAN-Traffic; ein Switch per SNMP liefert Port-Status, Traffic und welches Gerät an welchem Port hängt.')}</p>
-        ${ctx.canEdit ? `<div class="row"><button class="pri" data-add="fritzbox">${t('+ FRITZ!Box')}</button><button class="pri" data-add="snmp">${t('+ Switch (SNMP)')}</button>
+        ${ctx.canEdit ? `<div class="row"><button class="pri" data-add="fritzbox">${t('+ FRITZ!Box')}</button><button class="pri" data-add="snmp">${t('+ Switch (SNMP)')}</button><button class="pri" data-add="snmp" data-variant="cisco">${t('+ Cisco Switch')}</button><button class="pri" data-add="snmp" data-variant="generic">${t('+ Generischer Switch')}</button>
           <button class="pri" data-add="asuswrt">${t('+ ASUS (AiMesh)')}</button><button class="pri" data-add="netgear">${t('+ Netgear / Orbi')}</button><button class="pri" data-add="proxmox">${t('+ Proxmox')}</button><button class="pri" data-add="homeassistant">${t('+ Home Assistant')}</button>
           <button class="pri" data-add="omada">${t('+ Omada')}</button><button class="pri" data-add="unifi">${t('+ UniFi')}</button>
           <button class="pri" data-add="mikrotik">${t('+ MikroTik')}</button><button class="pri" data-add="opnsense">${t('+ OPNsense')}</button><button class="pri" data-add="pfsense">${t('+ pfSense')}</button><button class="pri" data-add="openwrt">${t('+ OpenWrt')}</button>
@@ -305,7 +317,7 @@ async function tabIntegrations(ctx) {
     const v = fd(mon);
     try { await api('PUT', `${P}/monitor`, { enabled: !!v.enabled, interval_s: +v.interval_s }); toast(t('gespeichert')); } catch (e) { toast(e.message, true); }
   };
-  $$('[data-add]', ctx.el).forEach(b => b.onclick = () => integrationDialog(ctx, null, drv[b.dataset.add]));
+  $$('[data-add]', ctx.el).forEach(b => b.onclick = () => integrationDialog(ctx, null, b.dataset.variant ? snmpVariant(drv[b.dataset.add], b.dataset.variant) : drv[b.dataset.add]));
   const waits = [];  // Diagramme und Zusatzbereiche: erst fertig, dann zeigen (kein Flackern beim Aktualisieren)
   for (const card of $$('.integ', ctx.el)) {
     const i = r.integrations.find(x => x.id === +card.dataset.id);
@@ -982,13 +994,19 @@ function haCard(i) {
       ${s.messages != null ? `<span>MQTT: <b>${t('{n} Geräte gemeldet', { n: s.published })}, ${t('{n} Ereignisse', { n: s.events })}</b></span>` : ''}</div>`;
 }
 
+// Voreinstellungen des SNMP-Treibers: Cisco bzw. generischer (namenloser) managed Switch – derselbe Treiber, anderes Profil und eigene Anleitung
+const SNMP_VARIANTS = { cisco: 'Cisco Switch (SNMP)', generic: 'Generischer Switch (SNMP)' };
+function snmpVariant(d, v) {
+  return { ...d, name: SNMP_VARIANTS[v], variant: v, fields: d.fields.map(f => f.key === 'profile' ? { ...f, default: v } : f) };
+}
+
 async function integrationDialog(ctx, i, drv) {
   const P = `/api/profiles/${ctx.pid}`;
   const { devices } = await api('GET', `${P}/devices`);
   i = i || { driver: drv.key, interval_s: drv.interval, enabled: true, port: drv.fields.find(f => f.key === 'port')?.default };
   const val = f => f.secret ? (i.secrets?.[f.key] || (i.id ? '' : f.default ?? '')) : (i[f.key] ?? i.options?.[f.key] ?? (i.id && f.type !== 'select' ? '' : f.default ?? ''));
   const show = f => f.show ? `data-show="${h(JSON.stringify(f.show))}"` : '';
-  const steps = DRIVER_STEPS[drv.key];
+  const steps = DRIVER_STEPS[drv.variant ? `snmp_${drv.variant}` : drv.key];
   const fields = drv.fields.map(f => `<div ${show(f)} ${f.wide ? 'style="grid-column:1/-1"' : ''}><label>${t(f.label)}</label>${f.type === 'select'
     ? `<select name="${f.key}">${f.options.map(([k, n]) => `<option value="${h(k)}" ${k === val(f) ? 'selected' : ''}>${h(t(n))}</option>`).join('')}</select>`
     : f.type === 'textarea' ? `<textarea name="${f.key}" rows="5" class="mono small" autocomplete="off" spellcheck="false" ${f.placeholder ? `placeholder="${h(f.placeholder)}"` : ''}>${h(val(f))}</textarea>`

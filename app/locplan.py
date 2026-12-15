@@ -143,7 +143,7 @@ def view(c, pid, lid):
     dev_ids, pan_ids, kid_ids = {d["id"] for d in devices}, {p["id"] for p in panels}, {k["id"] for k in children}
     items = [dict(x) for x in c.execute("SELECT id, kind, ref_id, x, y, w, h FROM plan_items WHERE location_id=?", (lid,))
              if x["ref_id"] in {"device": dev_ids, "panel": pan_ids, "room": kid_ids}[x["kind"]]]
-    rack = [dict(x) for x in c.execute("SELECT id, kind, ref_id, u, height, label FROM rack_items WHERE location_id=? ORDER BY u DESC", (lid,))
+    rack = [dict(x) for x in c.execute("SELECT id, kind, ref_id, u, height, label, side FROM rack_items WHERE location_id=? ORDER BY u DESC", (lid,))
             if x["kind"] == "other" or x["ref_id"] in (dev_ids if x["kind"] == "device" else pan_ids)]
     img = c.execute("SELECT mime, updated FROM location_images WHERE location_id=?", (lid,)).fetchone()
     return dict(location=dict(id=r["id"], name=r["name"], kind=r["kind"], rack_units=r["rack_units"], parent_id=r["parent_id"], path=paths.get(r["id"], r["name"])),
@@ -256,21 +256,37 @@ def save_rack_item(c, pid, lid, body, item_id=None):
         raise PlanError("Bitte eine Bezeichnung angeben (z. B. USV, Blende, Ablage)")
     u = _i(body.get("u", old["u"] if old else 0))
     height = _i(body.get("height", old["height"] if old else 1))
+    side = str(body.get("side", old["side"] if old else "") or "")
+    if side not in SIDES:
+        raise PlanError("Breite: voll, halb links oder halb rechts")
     if not 1 <= height <= units:
         raise PlanError(f"Höhe: 1 bis {units} HE")
     if not 1 <= u or u + height - 1 > units:
         raise PlanError(f"Passt nicht ins Rack (HE 1 bis {units})")
-    for x in c.execute("SELECT u, height, label, kind, ref_id FROM rack_items WHERE location_id=? AND id<>?", (lid, item_id or 0)):
-        if u <= x["u"] + x["height"] - 1 and x["u"] <= u + height - 1:
-            raise PlanError(f"HE {max(u, x['u'])} ist schon belegt")
+    for x in c.execute("SELECT u, height, label, kind, ref_id, side FROM rack_items WHERE location_id=? AND id<>?", (lid, item_id or 0)):
+        if u <= x["u"] + x["height"] - 1 and x["u"] <= u + height - 1 and _sides_clash(side, x["side"]):
+            raise PlanError(f"HE {max(u, x['u'])} ist schon belegt" + (" (auf dieser Seite)" if side and x["side"] else ""))
     if item_id:
-        c.execute("UPDATE rack_items SET u=?, height=?, label=? WHERE id=?", (u, height, label, item_id))
+        c.execute("UPDATE rack_items SET u=?, height=?, label=?, side=? WHERE id=?", (u, height, label, side, item_id))
         return item_id
     if ref is not None:  # steckt in höchstens einem Rack: woanders ausbauen
         c.execute("DELETE FROM rack_items WHERE profile_id=? AND kind=? AND ref_id=?", (pid, kind, ref))
         c.execute(f"UPDATE {'devices' if kind == 'device' else 'patch_panels'} SET location_id=? WHERE id=?", (lid, ref))
-    return c.execute("INSERT INTO rack_items(profile_id, location_id, kind, ref_id, u, height, label) VALUES(?,?,?,?,?,?,?)",
-                     (pid, lid, kind, ref, u, height, label)).lastrowid
+    return c.execute("INSERT INTO rack_items(profile_id, location_id, kind, ref_id, u, height, label, side) VALUES(?,?,?,?,?,?,?,?)",
+                     (pid, lid, kind, ref, u, height, label, side)).lastrowid
+
+
+SIDES = ("", "l", "r")  # volle Breite, halbe Breite links, halbe Breite rechts
+
+
+def _sides_clash(a, b):
+    """Zwei Einbauten in derselben HE stören sich, außer beide sind halb breit und auf verschiedenen Seiten."""
+    return not (a and b and a != b)
+
+
+def rack_used(items):
+    """Belegte Höheneinheiten (eine HE mit zwei halben Einbauten zählt einmal)."""
+    return len({u for x in items for u in range(x["u"], x["u"] + x["height"])})
 
 
 def delete_rack_item(c, pid, lid, item_id):
@@ -298,14 +314,16 @@ def rack_svg(v, lang="de"):
         ref = names.get((it["kind"], it["ref_id"]))
         y = 4 + (units - (it["u"] + it["height"] - 1)) * uh
         hh = it["height"] * uh
+        s = it.get("side") or ""
+        x0, iw = side + (w / 2 if s == "r" else 0), w / 2 if s else w  # halbe Breite links/rechts
         fill = {"device": "#E8F4F8", "panel": "#FFF4E0", "other": "#EEF1F4"}[it["kind"]]
-        out.append(f'<rect x="{side + 0.8}" y="{y + 0.4:.2f}" width="{w - 1.6}" height="{hh - 0.8:.2f}" rx="0.8" fill="{fill}" stroke="#56708A" stroke-width="0.25"/>')
+        out.append(f'<rect x="{x0 + 0.8:.2f}" y="{y + 0.4:.2f}" width="{iw - 1.6:.2f}" height="{hh - 0.8:.2f}" rx="0.8" fill="{fill}" stroke="#56708A" stroke-width="0.25"/>')
         name = it["label"] if it["kind"] == "other" else (ref["name"] if ref else "?")
         sub = ""
         if ref and ref.get("ports"):
             sub = (f"{ref['ports_used']}/{ref['ports']} Ports" if lang != "en" else f"{ref['ports_used']}/{ref['ports']} ports")
-        out.append(f'<text x="{side + 3}" y="{y + hh / 2 + 1.1:.2f}" font-size="3" font-family="{FONT}" font-weight="bold" fill="#0A1A33">{esc(name[:48])}</text>')
-        if sub:
+        out.append(f'<text x="{x0 + 3:.2f}" y="{y + hh / 2 + 1.1:.2f}" font-size="3" font-family="{FONT}" font-weight="bold" fill="#0A1A33">{esc(name[:22 if s else 48])}</text>')
+        if sub and not s:
             out.append(f'<text x="{side + w - 3}" y="{y + hh / 2 + 1.1:.2f}" font-size="2.5" font-family="{FONT}" fill="#56708A" text-anchor="end">{esc(sub)}</text>')
     return "".join(out), side + w + 4, H
 
@@ -384,5 +402,5 @@ def import_rows(c, exp, pmap, lmap, dmap, panmap):
         ref = None if x["kind"] == "other" else refs[x["kind"]].get(x["ref_id"])
         if x["kind"] != "other" and ref is None:
             continue
-        c.execute("INSERT INTO rack_items(profile_id, location_id, kind, ref_id, u, height, label) VALUES(?,?,?,?,?,?,?)",
-                  (pmap[x["profile_id"]], lmap[x["location_id"]], x["kind"], ref, x["u"], x["height"], x["label"]))
+        c.execute("INSERT INTO rack_items(profile_id, location_id, kind, ref_id, u, height, label, side) VALUES(?,?,?,?,?,?,?,?)",
+                  (pmap[x["profile_id"]], lmap[x["location_id"]], x["kind"], ref, x["u"], x["height"], x["label"], x.get("side") or ""))

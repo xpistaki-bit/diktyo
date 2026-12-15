@@ -243,6 +243,7 @@ class ClientV3(Client):
         if self.priv_proto and not self.auth_proto:
             raise SNMPError("Verschlüsselung setzt Authentifizierung voraus")
         self.engine_id, self.boots, self.time, self.t0 = b"", 0, 0, 0
+        self.context = b""  # contextName, z. B. b"vlan-10" (Cisco: Bridge-MIB je VLAN)
         self.k_auth = self.k_priv = None
 
     # --- Aufbau
@@ -259,7 +260,7 @@ class ClientV3(Client):
         return self.time + int(_t.time() - self.t0) if self.t0 else 0
 
     def _build(self, pdu, msg_id, discovery=False):
-        scoped = _tlv(SEQ, _tlv(OCTETS, self.engine_id) + _tlv(OCTETS, b"") + pdu)
+        scoped = _tlv(SEQ, _tlv(OCTETS, self.engine_id) + _tlv(OCTETS, self.context) + pdu)
         if discovery:
             glob = _tlv(SEQ, _int(msg_id) + _int(65507) + _tlv(OCTETS, bytes([0x04])) + _int(3))
             usm = _tlv(SEQ, _tlv(OCTETS, b"") + _int(0) + _int(0) + _tlv(OCTETS, b"") + _tlv(OCTETS, b"") + _tlv(OCTETS, b""))

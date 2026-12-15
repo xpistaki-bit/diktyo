@@ -84,7 +84,11 @@ def _locations(c, pid):
     n = {r["location_id"]: r["n"] for r in c.execute("SELECT location_id, COUNT(*) AS n FROM devices WHERE profile_id=? GROUP BY location_id", (pid,))}
     plan = {r["location_id"] for r in c.execute("SELECT DISTINCT location_id FROM plan_items WHERE profile_id=?", (pid,))} | \
         {r["location_id"] for r in c.execute("SELECT location_id FROM location_images WHERE location_id IN (SELECT id FROM locations WHERE profile_id=?)", (pid,))}
-    rack = {r["location_id"]: r["n"] for r in c.execute("SELECT location_id, SUM(height) AS n FROM rack_items WHERE profile_id=? GROUP BY location_id", (pid,))}
+    from .locplan import rack_used
+    by_loc = {}
+    for r in c.execute("SELECT location_id, u, height FROM rack_items WHERE profile_id=?", (pid,)):
+        by_loc.setdefault(r["location_id"], []).append(r)
+    rack = {k: rack_used(v) for k, v in by_loc.items()}
     rows = [dict(id=r["id"], name=r["name"], parent_id=r["parent_id"], path=paths.get(r["id"], r["name"]), devices=n.get(r["id"], 0),
                  kind=r["kind"], rack_units=r["rack_units"], has_plan=r["id"] in plan, rack_used=rack.get(r["id"], 0))
             for r in c.execute("SELECT * FROM locations WHERE profile_id=?", (pid,))]

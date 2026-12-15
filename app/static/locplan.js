@@ -86,13 +86,29 @@ async function locView(ctx, lid) {
   }
 
   /* ---------- Rack ---------- */
+  // Belegung je HE und Hälfte: {u: {l, r}} – ein Einbau in voller Breite belegt beide Hälften
+  const SIDE_COL = { '': '2 / 4', l: '2 / 3', r: '3 / 4' };
+  function halves(except) {
+    const m = {};
+    v.rack.forEach(it => {
+      if (it === except) return;
+      for (let u = it.u; u < it.u + it.height; u++) {
+        const x = m[u] || (m[u] = { l: false, r: false });
+        if (it.side !== 'r') x.l = true;
+        if (it.side !== 'l') x.r = true;
+      }
+    });
+    return m;
+  }
   function rackHtml() {
-    const units = v.location.rack_units, used = new Set();
+    const units = v.location.rack_units, used = new Set(), occ = halves();
     v.rack.forEach(it => { for (let u = it.u; u < it.u + it.height; u++) used.add(u); });
     const cells = [];
     for (let u = units; u >= 1; u--) {
-      cells.push(`<div class="rk-n" style="grid-row:${units - u + 1}">${u}</div><div class="rk-n r" style="grid-row:${units - u + 1}">${u}</div>`);
-      if (!used.has(u)) cells.push(`<div class="rk-free" data-u="${u}" style="grid-row:${units - u + 1}"></div>`);
+      const row = units - u + 1, o = occ[u] || { l: false, r: false };
+      cells.push(`<div class="rk-n" style="grid-row:${row}">${u}</div><div class="rk-n r" style="grid-row:${row}">${u}</div>`);
+      if (!o.l && !o.r) cells.push(`<div class="rk-free" data-u="${u}" data-side="" style="grid-row:${row};grid-column:2 / 4"></div>`);
+      else ['l', 'r'].forEach(s => { if (!o[s]) cells.push(`<div class="rk-free half" data-u="${u}" data-side="${s}" style="grid-row:${row};grid-column:${SIDE_COL[s]}"></div>`); });
     }
     const blocks = v.rack.map(it => {
       const top = it.u + it.height - 1, row = `${units - top + 1} / span ${it.height}`;
@@ -106,7 +122,7 @@ async function locView(ctx, lid) {
         name = p?.name || '?'; icon = lpIcon(LP_PANEL_ICON, 16); cls = 'panel'; sub = t('Patchfeld');
         if (p) ports = `<span class="rk-ports pp" title="${h(t('{u} von {n} Ports belegt', { u: p.ports_used, n: p.ports }))}">${Array.from({ length: Math.min(p.ports, 48) }, (_, i) => `<i class="${i < p.ports_used ? 'u' : ''}"></i>`).join('')}</span>`;
       }
-      return `<div class="rk-it ${cls}" data-rk="${it.id}" style="grid-row:${row}" title="${h(`${name} · ${t('HE {a}–{b}', { a: it.u, b: top })}`)}">
+      return `<div class="rk-it ${cls} ${it.side ? 'half' : ''}" data-rk="${it.id}" style="grid-row:${row};grid-column:${SIDE_COL[it.side || '']}" title="${h(`${name} · ${t('HE {a}–{b}', { a: it.u, b: top })}${it.side ? ' · ' + t(it.side === 'l' ? 'halbe Breite links' : 'halbe Breite rechts') : ''}`)}">
         <span class="rk-ic">${icon}</span><span class="rk-name"><b>${h(name)}</b>${sub && it.height > 1 ? `<em>${h(sub)}</em>` : ''}</span>${ports}
         ${it.kind === 'device' ? `<span class="dot ${lpState(devById(it.ref_id)?.online) === 'unk' ? '' : lpState(devById(it.ref_id)?.online)}"></span>` : ''}</div>`;
     }).join('');
@@ -208,17 +224,20 @@ async function locView(ctx, lid) {
 
   /* Rack: einbauen, verschieben, bearbeiten */
   const unitAt = (e, rk) => { const r = rk.getBoundingClientRect(), n = v.location.rack_units; return Math.max(1, Math.min(n, n - Math.floor((e.clientY - r.top) / (r.height / n)))); };
-  function mount(src, u) {
+  function mount(src, u, want = null) {
     const [kind, ref] = src.split(':');
     const x = kind === 'device' ? devById(+ref) : panById(+ref);
     let height = x?.height || 1;
-    const n = v.location.rack_units, busy = new Set();
-    v.rack.forEach(it => { for (let k = it.u; k < it.u + it.height; k++) busy.add(k); });
-    const fits = b => b >= 1 && b + height - 1 <= n && Array.from({ length: height }, (_, i) => b + i).every(k => !busy.has(k));
-    let base = [u, u - height + 1].find(fits);  // ab der getippten HE nach oben oder nach unten
-    if (!base && height > 1 && !busy.has(u)) { height = 1; base = u; }
+    const n = v.location.rack_units, occ = halves();
+    const free = (k, s) => { const o = occ[k] || {}; return s ? !o[s] : !o.l && !o.r; };
+    const fits = (b, s) => b >= 1 && b + height - 1 <= n && Array.from({ length: height }, (_, i) => b + i).every(k => free(k, s));
+    // Seite: angetippte Hälfte, sonst volle Breite, sonst die freie Hälfte
+    const sides = want !== null ? [want] : ['', 'l', 'r'];
+    let base = null, side = sides[0];
+    for (const s of sides) { base = [u, u - height + 1].find(b => fits(b, s)); if (base) { side = s; break; } }  // ab der HE nach oben oder unten
+    if (!base && height > 1) { const s = sides.find(s => free(u, s)); if (s !== undefined) { height = 1; base = u; side = s; } }
     armed = null;
-    send('POST', `${L}/rack`, { kind, ref_id: +ref, u: base || u, height });
+    send('POST', `${L}/rack`, { kind, ref_id: +ref, u: base || u, height, side });
   }
   function bindRack() {
     const rk = $('#rk', ctx.el);
@@ -245,19 +264,24 @@ async function locView(ctx, lid) {
     if (!edit) return;
     rk.ondragover = e => { e.preventDefault(); rk.classList.add('over'); };
     rk.ondragleave = () => rk.classList.remove('over');
-    rk.ondrop = e => { e.preventDefault(); rk.classList.remove('over'); const src = e.dataTransfer.getData('text/plain'); if (src && !src.startsWith('room:')) mount(src, unitAt(e, rk)); };
-    $$('[data-u]', rk).forEach(c => c.onclick = () => { if (armed) mount(armed, +c.dataset.u); });
+    rk.ondrop = e => {
+      e.preventDefault(); rk.classList.remove('over');
+      const src = e.dataTransfer.getData('text/plain'), cell = e.target.closest?.('[data-u]');
+      if (src && !src.startsWith('room:')) mount(src, cell ? +cell.dataset.u : unitAt(e, rk), cell && cell.dataset.side ? cell.dataset.side : null);
+    };
+    $$('[data-u]', rk).forEach(c => c.onclick = () => { if (armed) mount(armed, +c.dataset.u, c.dataset.side); });
   }
   async function rackItemDialog(it) {
     const n = v.location.rack_units, isNew = !it, other = !it || it.kind === 'other';
     const name = it ? (it.kind === 'device' ? devById(it.ref_id)?.name : it.kind === 'panel' ? panById(it.ref_id)?.name : it.label) : '';
-    const busy = new Set();
-    v.rack.forEach(x => { if (x !== it) for (let k = x.u; k < x.u + x.height; k++) busy.add(k); });
-    const firstFree = Array.from({ length: n }, (_, i) => n - i).find(u => !busy.has(u)) || 1;
+    const occ = halves(it);
+    const firstFree = Array.from({ length: n }, (_, i) => n - i).find(u => !occ[u] || !occ[u].l || !occ[u].r) || 1;
     await dialog(isNew ? t('Sonstiges einbauen') : (name || ''), `
       ${other ? `<label>${t('Bezeichnung')}</label><input name="label" maxlength="60" required value="${h(it?.label || '')}" placeholder="${h(t('z. B. USV, Blende, Kabelführung, Ablage'))}">` : ''}
       <div class="grid2"><div><label>${t('Unterste HE')}</label><input name="u" type="number" min="1" max="${n}" value="${it ? it.u : firstFree}"></div>
-        <div><label>${t('Höhe (HE)')}</label><input name="height" type="number" min="1" max="${n}" value="${it ? it.height : 1}"></div></div>
+        <div><label>${t('Höhe (HE)')}</label><input name="height" type="number" min="1" max="${n}" value="${it ? it.height : 1}"></div>
+        <div style="grid-column:1/-1"><label>${t('Breite')}</label><select name="side">${[['', 'volle Breite'], ['l', 'halbe Breite links'], ['r', 'halbe Breite rechts']].map(([k, l]) => `<option value="${k}" ${(it?.side || '') === k ? 'selected' : ''}>${t(l)}</option>`).join('')}</select>
+          <p class="muted small" style="margin:4px 0 0">${t('Halbe Breite für Mini-PCs, kleine Switches oder Netzteile auf einer Ablage – zwei passen nebeneinander in dieselbe HE.')}</p></div></div>
       ${it ? `<p style="margin-top:14px" class="row"><button type="button" class="sm danger" data-out>${t('Ausbauen')}</button>
         ${it.kind === 'device' ? `<button type="button" class="sm" data-open>${t('Gerät öffnen')}</button>` : ''}</p>` : ''}`, {
       onOpen: (f, close) => {
@@ -267,7 +291,7 @@ async function locView(ctx, lid) {
         if (op) op.onclick = () => { close(null); deviceDialog(ctx, it.ref_id); };
       },
       onOk: async f => {
-        const x = fd(f), body = { u: +x.u, height: +x.height };
+        const x = fd(f), body = { u: +x.u, height: +x.height, side: x.side || '' };
         if (other) body.label = x.label;
         return isNew ? send('POST', `${L}/rack`, { kind: 'other', ...body }) : send('PUT', `${L}/rack/${it.id}`, body);
       },

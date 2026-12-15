@@ -32,6 +32,13 @@ PROFILES = {
     "tplink": dict(name="TP-Link", enterprise="11863",
                    enable="TP-Link: unter Maintenance → SNMP → Global Config SNMP einschalten und eine Community bzw. einen Benutzer anlegen.",
                    write="TP-Link: der Community unter SNMP → Community Config die Zugriffsart „read-write“ geben."),
+    "cisco": dict(name="Cisco", enterprise="9",
+                  enable=("Cisco IOS/IOS-XE (Catalyst): im Konfigurationsmodus „snmp-server community diktyo RO“ (v2c) bzw. "
+                          "„snmp-server group DIKTYO v3 priv“ und „snmp-server user diktyo DIKTYO v3 auth sha … priv aes 128 …“, dann "
+                          "„write memory“. Cisco Business/Small Business (CBS, SG): im Web-Menü unter SNMP → Communities bzw. Users anlegen "
+                          "und SNMP unter Security → TCP/UDP Services einschalten."),
+                  write=("Cisco: eine Community mit „RW“ anlegen (snmp-server community … RW) bzw. der SNMPv3-Gruppe eine Write-View geben "
+                         "(snmp-server group … v3 priv write v1default).")),
     "generic": dict(name="Generisch", enterprise="", enable="", write=""),
 }
 CHOICES = [["auto", "automatisch (nach Hersteller)"]] + [[k, p["name"]] for k, p in PROFILES.items()]
@@ -101,6 +108,22 @@ def netgear(c):
     return {}
 
 
+# Cisco: CISCO-ENVMON-MIB (Temperatur), CISCO-PROCESS-MIB (CPU, 5 min)
+CISCO_TEMP = "1.3.6.1.4.1.9.9.13.1.3.1.3"
+CISCO_CPU = "1.3.6.1.4.1.9.9.109.1.1.1.1.8"
+
+
+def cisco(c):
+    out = {}
+    temps = [v for v in _walk(c, CISCO_TEMP).values() if isinstance(v, int) and -40 < v < 150]
+    if temps:
+        out["temperature"] = max(temps)
+    loads = [v for v in _walk(c, CISCO_CPU).values() if isinstance(v, int) and 0 <= v <= 100]
+    if loads:
+        out["cpu"] = round(sum(loads) / len(loads))
+    return out
+
+
 def cpu(c):
     loads = [v for v in _walk(c, HR_CPU).values() if isinstance(v, int)]
     return round(sum(loads) / len(loads)) if loads else None
@@ -118,9 +141,12 @@ def extra(c, key):
             out["firmware"] = out.get("firmware") or ng["software"]
         if "temperature" in ng:
             out["temperature"] = ng["temperature"]
-    load = cpu(c)
-    if load is not None:
-        out["cpu"] = load
+    if key == "cisco":
+        out.update(cisco(c))
+    if "cpu" not in out:
+        load = cpu(c)
+        if load is not None:
+            out["cpu"] = load
     return out
 
 

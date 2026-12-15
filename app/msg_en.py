@@ -240,6 +240,8 @@ ERR_EN.update({
     "Die FRITZ!Box verlangt für den Export eine Bestätigung (zweiter Faktor). Automatisch geht das nur mit hinterlegtem Authenticator-Schlüssel – sonst „Konfiguration sichern“ von Hand auslösen.":
         "The FRITZ!Box requires a confirmation (second factor) for the export. This only works automatically with a stored authenticator key – otherwise start “Back up configuration” manually.",
     "FRITZ!Box hat keine Konfigurationsdatei geliefert": "The FRITZ!Box did not provide a configuration file", "fritzconnection ist nicht installiert": "fritzconnection is not installed",
+    "Anordnung: automatisch, eine oder zwei Reihen": "Layout: automatic, one or two rows",
+    "Breite: voll, halb links oder halb rechts": "Width: full, half left or half right",
     "Router liefert keine Daten (Sitzung abgelaufen oder Firmware ohne appGet)": "The router returns no data (session expired or firmware without appGet)",
     "Router antwortet, aber ohne Inhalt (keine Client-Liste, kein Modell) – meist hat eine Anmeldung in der Weboberfläche oder der ASUS-App die Sitzung von díktyo verdrängt; „Diagnose“ auf der Karte zeigt Details":
         "The router answers, but without content (no client list, no model) – usually a login in the web interface or the ASUS app pushed díktyo's session out; “Diagnose” on the card shows details",
@@ -357,7 +359,7 @@ PATTERNS = [
     ("Port {} gibt es an diesem Gerät nicht", "Port {} does not exist on this device"), ("Port {} ist noch belegt – erst den Kabelweg ändern", "Port {} is still in use – change the cable run first"),
     ("Ports: 1 bis {}", "Ports: 1 to {}"), ("Höheneinheiten: 1 bis {}", "Rack units: 1 to {}"), ("Höhe: 1 bis {} HE", "Height: 1 to {} U"),
     ("Passt nicht ins Rack (HE 1 bis {})", "Does not fit into the rack (U 1 to {})"), ("Höheneinheit {} ist noch belegt", "Rack unit {} is still in use"),
-    ("HE {} ist schon belegt", "U {} is already in use"), ("Privater Schlüssel nicht lesbar ({})", "Private key not readable ({})"), ("Proxmox meldet Fehler {}: {}", "Proxmox reports error {}: {}"),
+    ("HE {} ist schon belegt", "U {} is already in use"), ("HE {} ist schon belegt (auf dieser Seite)", "U {} is already in use (on this side)"), ("Privater Schlüssel nicht lesbar ({})", "Private key not readable ({})"), ("Proxmox meldet Fehler {}: {}", "Proxmox reports error {}: {}"),
     ("SSH-Anmeldung abgelehnt ({})", "SSH sign-in rejected ({})"), ("SSH-Verbindung fehlgeschlagen: {}", "SSH connection failed: {}"),
     ("Schnittstelle antwortet, aber ohne Daten{}", "The interface answers, but without data{}"), ("Site „{}“ nicht gefunden", "Site “{}” not found"),
     ("Socket-Proxy verweigert {} – dort den Bereich freigeben (z. B. CONTAINERS=1)", "The socket proxy denies {} – allow the section there (e.g. CONTAINERS=1)"),

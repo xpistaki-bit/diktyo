@@ -726,6 +726,14 @@ MIGRATIONS = [
       AND id NOT IN (SELECT vlan_id FROM port_vlans)
       AND description NOT LIKE 'vom Switch gelesen%' AND description NOT LIKE 'aus % gelesen';
     """,
+    # Rack: halbe Breite (links/rechts), z. B. Mini-PCs nebeneinander auf einer Ablage
+    """
+    ALTER TABLE rack_items ADD COLUMN side TEXT NOT NULL DEFAULT '';
+    """,
+    # Patchfeld: Anordnung der Ports (0 automatisch, 1 alle nebeneinander, 2 zwei Reihen)
+    """
+    ALTER TABLE patch_panels ADD COLUMN rows INTEGER NOT NULL DEFAULT 0;
+    """,
 ]
 
 

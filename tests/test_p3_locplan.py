@@ -132,3 +132,26 @@ def test_rack_svg_and_mime():
     v = dict(location=dict(rack_units=4), rack=[dict(kind="other", ref_id=None, u=1, height=2, label="USV <1500>")], devices=[], panels=[])
     inner, w, h = locplan.rack_svg(v)
     assert "USV &lt;1500&gt;" in inner and h == 4 * 6 + 8
+
+
+def test_rack_half_width(monkeypatch):
+    """Halbe Breite: zwei Mini-PCs nebeneinander in derselben HE; volle Breite und gleiche Seite kollidieren."""
+    monkeypatch.setattr(actions, "_own_addresses", lambda: (set(), set()))
+    cl = login()
+    pid, P, d = _setup(cl, "Rack halbe Breite")
+    locs = cl.post(f"{P}/locations", json={"name": "Mini-Rack", "kind": "rack", "rack_units": 6}, headers=H).json()["locations"]
+    R = f"{P}/locations/{_lid(locs, 'Mini-Rack')}"
+    v = cl.post(f"{R}/rack", json={"kind": "device", "ref_id": d["sw"], "u": 3, "side": "l"}, headers=H).json()
+    v = cl.post(f"{R}/rack", json={"kind": "device", "ref_id": d["tv"], "u": 3, "side": "r"}, headers=H).json()
+    assert sorted((x["u"], x["side"]) for x in v["rack"]) == [(3, "l"), (3, "r")]
+    assert cl.post(f"{R}/rack", json={"kind": "other", "label": "Ablage", "u": 3}, headers=H).status_code == 400
+    assert cl.post(f"{R}/rack", json={"kind": "other", "label": "Ablage", "u": 3, "side": "x"}, headers=H).status_code == 400
+    it = next(x for x in v["rack"] if x["side"] == "r")
+    assert cl.put(f"{R}/rack/{it['id']}", json={"side": "l"}, headers=H).status_code == 400
+    assert cl.put(f"{R}/rack/{it['id']}", json={"side": "", "u": 5}, headers=H).status_code == 200
+    rack = next(x for x in cl.get(f"{P}/locations").json()["locations"] if x["name"] == "Mini-Rack")
+    assert rack["rack_used"] == 2
+    with db() as c:
+        lid = rack["id"]
+        inner, w, h = locplan.rack_svg(locplan.view(c, pid, lid))
+    assert inner.count("<rect") >= 3

@@ -42,7 +42,10 @@ def save_panel(c, pid, body, panel_id=None):
     loc = _int(body.get("location_id"))
     if loc and not c.execute("SELECT 1 FROM locations WHERE id=? AND profile_id=?", (loc, pid)).fetchone():
         loc = None
-    vals = (kind, name, loc, ports, _txt(body.get("note"), 500))
+    rows = _int(body.get("rows")) or 0
+    if rows not in (0, 1, 2):
+        raise CablingError("Anordnung: automatisch, eine oder zwei Reihen")
+    vals = (kind, name, loc, ports, _txt(body.get("note"), 500), rows)
     if panel_id:
         row = _panel(c, pid, panel_id)
         used = [r["p"] for r in c.execute("SELECT panel_port AS p FROM cable_runs WHERE panel_id=? UNION SELECT outlet_port FROM cable_runs WHERE outlet_id=?",
@@ -51,9 +54,9 @@ def save_panel(c, pid, body, panel_id=None):
             raise CablingError(f"Port {max(used)} ist noch belegt – erst den Kabelweg ändern")
         if row["kind"] != kind and c.execute("SELECT 1 FROM cable_runs WHERE panel_id=? OR outlet_id=?", (panel_id, panel_id)).fetchone():
             raise CablingError("Art lässt sich nur ändern, solange keine Kabelwege daran hängen")
-        c.execute("UPDATE patch_panels SET kind=?, name=?, location_id=?, ports=?, note=? WHERE id=?", vals + (panel_id,))
+        c.execute("UPDATE patch_panels SET kind=?, name=?, location_id=?, ports=?, note=?, rows=? WHERE id=?", vals + (panel_id,))
         return panel_id
-    return c.execute("INSERT INTO patch_panels(profile_id, kind, name, location_id, ports, note, created) VALUES(?,?,?,?,?,?,?)",
+    return c.execute("INSERT INTO patch_panels(profile_id, kind, name, location_id, ports, note, rows, created) VALUES(?,?,?,?,?,?,?,?)",
                      (pid,) + vals + (now(),)).lastrowid
 
 
@@ -135,7 +138,7 @@ def overview(c, pid):
     locs = location_paths(c, pid)
     names = {r["id"]: r["name"] for r in c.execute("SELECT id, name FROM devices WHERE profile_id=?", (pid,))}
     panels = {r["id"]: dict(id=r["id"], kind=r["kind"], name=r["name"], location_id=r["location_id"], location=locs.get(r["location_id"], ""),
-                            ports=r["ports"], note=r["note"], used={})
+                            ports=r["ports"], note=r["note"], rows=r["rows"], used={})
               for r in c.execute("SELECT * FROM patch_panels WHERE profile_id=? ORDER BY kind, name COLLATE NOCASE", (pid,))}
     pnames = {}
     for r in c.execute("SELECT device_id, port_no, name FROM interfaces WHERE role='port' AND device_id IN (SELECT id FROM devices WHERE profile_id=?)", (pid,)):

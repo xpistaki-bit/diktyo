@@ -383,6 +383,9 @@ z. B. „Rack 1“ unter „Technik“. Gezählt wird wie am Rack von unten (HE 
 - *Bearbeiten*, dann Geräte oder Patchfelder aus der Liste ins Rack ziehen bzw. antippen und auf eine freie HE
   tippen. Die Höhe kommt aus dem Gerätetyp (Server, NAS, Hypervisor 2 HE, sonst 1 HE; Patchfelder über 24 Ports 2 HE).
 - *+ Sonstiges* für USV, Blende, Kabelführung oder Ablage mit Bezeichnung und Höhe.
+- **Halbe Breite** (z. B. Mini-PCs als Proxmox-Server, kleine Switches, Netzteile auf einer Ablage): im Dialog des
+  Einbaus unter *Breite* „halbe Breite links“ oder „rechts“ wählen. Zwei halbe Einbauten passen nebeneinander in
+  dieselbe HE; ist eine Hälfte frei, lässt sie sich direkt antippen bzw. ein Gerät darauf ziehen.
 - Blöcke nach oben oder unten ziehen; ein Klick öffnet Höhe, Position und *Ausbauen*. Belegte HE werden abgelehnt.
 - Ein eingebautes Gerät oder Patchfeld bekommt das Rack als Standort und steckt immer nur in einem Rack.
 - Die kleinen Kästchen zeigen die Ports: grün verbunden (Geräte), orange belegt (Patchfelder, aus den Kabelwegen).
@@ -431,7 +434,11 @@ nach 15 Minuten kommt die Benachrichtigung *Integration gestört*. Endet die Abf
   deines Netzbetreibers können abweichen – die Richtwerte sind ein Anhaltspunkt, keine Diagnose. Glasfaser-Boxen
   liefern über diese Wege keine Werte.
 
-### Switch (SNMP), z. B. Zyxel XGS1935
+### Switch (SNMP), z. B. Zyxel XGS1935, Cisco, namenlose Switches
+
+Unter *Integrationen* gibt es drei Einstiege, alle mit demselben SNMP-Treiber: **+ Switch (SNMP)** (Hersteller
+automatisch), **+ Cisco Switch** (Profil Cisco, Anleitung für IOS und Cisco Business) und **+ Generischer Switch**
+(nur Standard-MIBs, für Web-Smart- und Billig-Switches mit SNMP).
 
 - Am Switch: *Management → Access Control → SNMP*. Empfohlen **v3** mit Benutzer, Sicherheitsstufe „priv“, SHA/AES,
   Gruppe „read-only“; alternativ v2c mit eigener Community.
@@ -457,7 +464,15 @@ nach 15 Minuten kommt die Benachrichtigung *Integration gestört*. Endet die Abf
   ausgelassenen. Ports mit Link unter 1 Gbit/s sind **orange**, ab 2,5 Gbit/s **blau**.
 - Antwortet der Switch gar nicht („Keine Antwort“), blockiert er die Anfragen – meist fehlt die Freigabe unter Service
   Access oder Trusted Hosts.
-- **Hersteller-Profil:** „automatisch“ erkennt Netgear, Zyxel und TP-Link an der Kennung des Geräts. Für alle liest
+- **Cisco:** Catalyst (IOS/IOS-XE) im Konfigurationsmodus `snmp-server community diktyo RO` (v2c) bzw. eine
+  SNMPv3-Gruppe mit Benutzer, dann `write memory`; Cisco Business/Small Business (CBS, SG) im Web-Menü unter *SNMP*.
+  Weil Catalyst die MAC-Tabelle nur je VLAN liefert, fragt díktyo sie VLAN für VLAN ab (v2c „Community@VLAN“, v3
+  Kontext „vlan-ID“). VLANs und Trunks kommen aus der Cisco-VTP-MIB (Zugangs-VLAN, native und erlaubte VLANs),
+  Nachbarn auch per **CDP**, dazu Temperatur und CPU-Last. Backup per SSH mit `show running-config`.
+- **Generischer Switch:** für managed Switches ohne eigenes Profil – Ports, Traffic, MAC-Tabelle, VLANs (Q-BRIDGE)
+  und LLDP. Zählt díktyo zu viele Ports, am Gerät das passende Katalogmodell wählen. **Unmanaged Switches** haben
+  keine Schnittstelle: als Gerät vom Typ Switch anlegen und von Hand verkabeln.
+- **Hersteller-Profil:** „automatisch“ erkennt Netgear, Zyxel, TP-Link und Cisco an der Kennung des Geräts. Für alle liest
   díktyo zusätzlich Modell, Seriennummer, Firmware und Hardware-Revision (ENTITY-MIB) und, wo vorhanden, die CPU-Last;
   bei Netgear außerdem Inventar und Temperatur. Die Firmware erscheint unter *Erreichbarkeit und Firmware*, Hersteller
   und Modell am Gerät (nur wenn dort noch leer).
@@ -1576,6 +1591,15 @@ Gerät führt – mit den Nummern auf den Kabeln.
 3. **Abgleich:** Sind Switch-Port und Gerät eingetragen, vergleicht díktyo mit der erkannten Verbindung (Integrationen,
    Scan oder von Hand): **✓** passt, **⚠** laut Netz hängt dort etwas anderes (das Gerät wird genannt), **–** nicht
    prüfbar. Belegte Ports im Patchfeld sind grün (passt), gelb (Abweichung) oder cyan (nicht prüfbar).
+
+**Schaubild:** Oben stehen die **Switches** mit Kabelwegen, darunter Patchfelder und Dosen. Die Kabel sind als Linien
+mit Steckern in den Ports eingezeichnet – Patchkabel türkis, Verlegekabel orange. Unter *Anzeigen* lässt sich jeder
+Switch, die Patchfelder, die Dosen und die Kabel einzeln aus- und einblenden (z. B. nur Patchfeld ↔ Dose ohne Switch);
+die Auswahl merkt sich der Browser je Profil. Ein Klick auf einen belegten Port oder auf einen Kabelweg in der Liste
+hebt die Verbindung pink hervor, mit laufendem Fluss im Kabel; die Leiste oben nennt den ganzen Weg und öffnet ihn zum
+Bearbeiten. Bei Patchfeldern legt *Bearbeiten → Anordnung der Ports* fest, ob die Ports **alle nebeneinander** (eine
+Reihe, wie bei den meisten Patchfeldern), in zwei Reihen oder automatisch (ab 13 Ports zwei Reihen) stehen. Dosen
+sind gleich große Kacheln; lange Namen werden gekürzt und stehen vollständig im Tooltip.
 
 Im **Gerätedialog** stehen die Kabelwege des Geräts (beim Switch alle seine Ports). Im PDF (*Ausgabe*) gibt es den
 Abschnitt *Verkabelung* mit allen Kabelwegen und Patchfeldern. Die Sicherung enthält alles.
