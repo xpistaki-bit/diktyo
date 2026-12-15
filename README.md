@@ -107,6 +107,9 @@ Do not install Docker directly on a Proxmox host; use the LXC instead, or a VM.
   quarantine of the selected profile) and *System* (administrators: updates, accounts, e-mail, OIDC, detection, AI
   research, backup); every tile has the same header. Sharing, settings, renaming and deleting a profile are buttons on
   its card on the **Profiles** page. Ignored devices have their own collapsible tile in the inbox.
+- **Profile picture:** *Settings → Profile settings → Profile picture* takes a photo or logo (JPEG, PNG, WebP; cropped to
+  a square and scaled to 384 px in the browser, at most 600 KB). It is shown large on the profile card and next to the
+  name above the tabs; without a picture the card shows the initials. Stored in the database, so backups include it.
 - **Forgot password:** with SMTP configured (Settings → Sending e-mail) a reset link is sent. Without it, an
   administrator generates a new password in the account list, or on the server:
 

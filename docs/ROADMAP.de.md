@@ -1,6 +1,6 @@
 # díktyo – Plan, Erweiterungen und Verbesserungen
 
-Stand: Version 0.74.1 (Dezember 2026). Ideen aus NetworkOptimizer, NetAlertX, homelable, reconYa, netronome,
+Stand: Version 0.75.0 (Dezember 2026). Ideen aus NetworkOptimizer, NetAlertX, homelable, reconYa, netronome,
 ZeroTier und ntop sind in Abschnitt 4 eingeordnet (nur Ideen, kein übernommener Code). Die ausführliche Bedienung steht in [ANLEITUNG.de.md](ANLEITUNG.de.md),
 der technische Aufbau in [architecture.md](architecture.md).
 
@@ -103,6 +103,7 @@ der technische Aufbau in [architecture.md](architecture.md).
 | WLAN-Signal in Topologie B | Signalstärke je WLAN-Gerät aus ASUS, OpenWrt, MikroTik und Omada: Balken und dBm auf der Kachel (grün/gelb/rot), sortierbare Spalte in der Liste, Zeile in der Geräteleiste; nur frische Werte, nicht bei Offline-Geräten | 0.73.1 |
 | Matter / Thread | Funknetz-Integration liest den Matter-Server (Home-Assistant-Add-on, WebSocket Port 5580): Thread-Geräte als Funkgeräte am Thread-Netz bzw. an ihrem Thread-Router (RLOC16), Signal in dBm (Topologie B, Karte schwächstes zuerst), Rolle; Matter über WLAN/LAN per MAC/IP vorhandenen Geräten zugeordnet; Gerätetyp aus dem Matter-Gerätetyp | 0.74.0 |
 | Bitwarden beim Update, Symbole | Passwortfelder mit gespeichertem Geheimnis bleiben leer (Platzhalter, „löschen“), damit Passwort-Manager keine ausgefüllten Felder sehen; Mesh-Symbol (EBM68 u. a.) neu gezeichnet, Kreise in Lautsprecher, Klingel, Hub, Gerät, Sensor und Standort-Gruppe korrigiert | 0.74.1 |
+| Profilbild | Foto oder Logo je Profil (Profil-Einstellungen), größere Profilkarten mit Bild bzw. Initialen, kleines Bild neben dem Profilnamen; im Browser quadratisch zugeschnitten und verkleinert, nur JPEG/PNG/WebP | 0.75.0 |
 | MikroTik und Sprache | MikroTik über die RouterOS-API (Port 8728/8729, RouterOS 6 und 7) als Standard, REST weiter wählbar, kein SSH-Backup mehr (RouterOS hat eigene Backups); alle Server-Meldungen, Aktionen, Diagnosen und gespeicherten Fehler auf Englisch, wenn Englisch gewählt ist (auch in Benachrichtigungen), Test gegen fehlende Übersetzungen; automatisch erzeugte Gerätenamen auf Englisch | 0.33.1 |
 | Netzplan-Export | Topologie als SVG, PNG (doppelte Auflösung), draw.io (Geräte mit IP/MAC/Typ/Modell/Standort als Eigenschaften) und Poster-PDF A4–A0 mit Schriftfeld, wahlweise auf A4 gekachelt mit Überlappung und Blattnummern; Gruppen aufklappbar; in Topologie und Ausgabe | 0.33 |
 

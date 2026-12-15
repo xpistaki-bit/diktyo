@@ -268,13 +268,64 @@ function viewReset(token) {
 }
 
 /* ---------------------------------------------------------------- Profile */
+/* Profilbild: Foto oder Initialen (bis zwei Buchstaben) mit Farbe aus dem Namen */
+function profileAvatar(p, cls = '') {
+  if (p.photo) return `<img class="pav ${cls}" src="/api/profiles/${p.id}/photo?v=${encodeURIComponent(p.photo)}" alt="" loading="lazy">`;
+  const ini = (p.name || '?').split(/[\s\-–_]+/).filter(Boolean).slice(0, 2).map(w => [...w][0]).join('').toUpperCase();
+  let hsh = 0; for (const ch of p.name || '') hsh = (hsh * 31 + ch.charCodeAt(0)) >>> 0;
+  return `<span class="pav ini ${cls}" style="--hue:${hsh % 360}" aria-hidden="true">${h(ini)}</span>`;
+}
+/* Bild wählen, quadratisch (Mitte) zuschneiden, auf 384 px verkleinern; WebP, sonst JPEG -> data:-URL */
+function pickPhoto() {
+  return new Promise((resolve, reject) => {
+    const inp = Object.assign(document.createElement('input'), { type: 'file', accept: 'image/jpeg,image/png,image/webp,image/heic,image/*' });
+    inp.onchange = () => {
+      const file = inp.files[0]; if (!file) return resolve(null);
+      const img = new Image(), url = URL.createObjectURL(file);
+      img.onload = () => {
+        const S = 384, side = Math.min(img.naturalWidth, img.naturalHeight);
+        const cv = Object.assign(document.createElement('canvas'), { width: S, height: S });
+        cv.getContext('2d').drawImage(img, (img.naturalWidth - side) / 2, (img.naturalHeight - side) / 2, side, side, 0, 0, S, S);
+        URL.revokeObjectURL(url);
+        let data = cv.toDataURL('image/webp', 0.85);
+        if (!data.startsWith('data:image/webp')) data = cv.toDataURL('image/jpeg', 0.85);
+        resolve(data);
+      };
+      img.onerror = () => { URL.revokeObjectURL(url); reject(new Error(t('Bild nicht lesbar'))); };
+      img.src = url;
+    };
+    inp.click();
+  });
+}
+async function photoPanel(el, pid, p) {
+  if (!el) return;
+  const canEdit = p.role !== 'view';
+  el.innerHTML = `<div class="panel photo-panel"><h3>${t('Profilbild')}</h3>
+    <div class="row" style="gap:16px;align-items:center">${profileAvatar(p, 'lg')}
+      <div><p class="muted small" style="margin:0 0 8px">${t('Foto oder Logo für dieses Netz – erscheint auf der Profilseite und über den Reitern. Wird quadratisch zugeschnitten (Mitte).')}</p>
+      ${canEdit ? `<div class="row" style="gap:6px"><button type="button" class="sm" data-ppick>${p.photo ? t('Anderes Foto wählen') : t('Foto wählen')}</button>
+        ${p.photo ? `<button type="button" class="sm danger" data-pdelphoto>${t('Entfernen')}</button>` : ''}</div>` : ''}</div></div></div>`;
+  const pick = $('[data-ppick]', el);
+  if (pick) pick.onclick = async () => {
+    try {
+      const data = await pickPhoto(); if (!data) return;
+      const r = await api('PUT', `/api/profiles/${pid}/photo`, { data });
+      p.photo = r.photo; toast(t('Profilbild gespeichert')); photoPanel(el, pid, p);
+    } catch (e) { toast(e.message, true); }
+  };
+  const del = $('[data-pdelphoto]', el);
+  if (del) del.onclick = async () => {
+    try { await api('DELETE', `/api/profiles/${pid}/photo`); p.photo = ''; toast(t('Profilbild entfernt')); photoPanel(el, pid, p); } catch (e) { toast(e.message, true); }
+  };
+}
+
 async function viewProfiles() {
   crumbs([]);
   const { profiles } = await api('GET', '/api/profiles');
   app.innerHTML = `<div class="page"><h1>${t('Profile')}</h1>
     <p class="sub">${t('Ein Profil ist ein Netz bzw. Standort, zum Beispiel Zuhause, Eltern oder Ferienhaus. Profile lassen sich mit anderen Konten teilen.')}</p>
-    <div class="cards">${profiles.map(p => `<div class="card" data-id="${p.id}" role="link" tabindex="0">
-        <b>${h(p.name)}</b>${p.description ? `<p>${h(p.description)}</p>` : ''}
+    <div class="cards pcards">${profiles.map(p => `<div class="card pcard2" data-id="${p.id}" role="link" tabindex="0">
+        <div class="pc-head">${profileAvatar(p)}<div class="pc-txt"><b>${h(p.name)}</b>${p.description ? `<p>${h(p.description)}</p>` : ''}</div></div>
         <span class="row"><span class="badge ${p.role}">${t(ROLE[p.role])}</span>${!p.member ? `<span class="badge admin">${t('Admin-Zugriff')}</span>` : ''}
         <small>${p.members === 2 ? t('geteilt mit 1 Konto') : p.members > 2 ? t('geteilt mit {n} Konten', { n: p.members - 1 }) : t('nicht geteilt')}</small></span>
         <span class="row card-acts"><a class="btn sm" href="#/konto/${p.id}" data-stop>${t(p.role === 'owner' ? 'Teilen' : 'Mitglieder')}</a>
@@ -324,7 +375,7 @@ async function viewProfile(pid, tab, sub, keep = null) {
   crumbs([[t('Profile'), '#/'], [p.name]]);
   app.innerHTML = `<div class="page full">
     <div class="row between top">
-      <div><h1>${h(p.name)}</h1>${p.description ? `<p class="sub">${h(p.description)}</p>` : ''}</div>
+      <div class="ph-title">${p.photo ? profileAvatar(p, 'sm') : ''}<div><h1>${h(p.name)}</h1>${p.description ? `<p class="sub">${h(p.description)}</p>` : ''}</div></div>
     </div>
     <nav class="tabs">${TABS.map(([k, n]) => `<a href="#/p/${pid}/${k}" class="${k === tab ? 'on' : ''}">${t(n)}${k === 'posteingang' && r.inbox ? ` <span class="count">${r.inbox}</span>` : ''}</a>`).join('')}</nav>
     <div id="tab"></div></div>`;
@@ -404,7 +455,7 @@ async function viewSettings(pidWant = 0) {
           ${profiles.length ? `<div class="set-half"><div class="set-scope">${t('Profil')}: <b>${h(pname)}</b></div><div id="notifybox"></div></div>` : ''}
           ${u.is_admin ? `<div class="set-half"><div class="set-scope">${t('System – für alle Profile')}</div>${smtpHtml}</div>` : ''}
         </div></div></div>` : ''}
-      ${profiles.length ? `<div id="quarbox"></div>` : ''}
+      ${profiles.length ? `<div id="quarbox"></div><div id="photobox"></div>` : ''}
     </div>
     ${profiles.length ? '' : `<p class="muted">${t('Noch kein Profil.')}</p>`}
     ${u.is_admin ? `
@@ -638,7 +689,7 @@ async function renderBackup(el) {
 /* Einstellungen je Profil: Benachrichtigungen und Quarantäne (früher im Reiter Integrationen) */
 async function profileSettings(pid, p) {
   const ctx = { pid, p, canEdit: p.role !== 'view', isOwner: p.role === 'owner', el: app, reload: () => viewSettings(pid) };
-  await Promise.allSettled([notifySettings(ctx, $('#notifybox', app)), quarantinePanel(ctx, $('#quarbox', app))]);
+  await Promise.allSettled([notifySettings(ctx, $('#notifybox', app)), quarantinePanel(ctx, $('#quarbox', app)), photoPanel($('#photobox', app), pid, p)]);
 }
 
 /* ---------------------------------------------------------------- Mein Konto */

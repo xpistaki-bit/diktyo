@@ -77,7 +77,11 @@ def members_of(c, pid):
 
 def profile_out(p, role, member):
     return dict(id=p["id"], name=p["name"], description=p["description"], created=p["created"], updated=p["updated"],
-                role=role, member=member)
+                role=role, member=member, photo=p["photo"] if "photo" in p.keys() else "")
+
+
+PHOTO_MAX = 600 * 1024
+PHOTO_MAGIC = {"image/jpeg": (b"\xff\xd8\xff",), "image/png": (b"\x89PNG\r\n\x1a\n",), "image/webp": (b"RIFF",)}
 
 
 @app.middleware("http")
@@ -431,6 +435,56 @@ def profile_get(pid: int, user=Depends(require_user)):
         member = c.execute("SELECT 1 FROM profile_members WHERE profile_id=? AND user_id=?", (pid, user["id"])).fetchone() is not None
         inbox = c.execute("SELECT COUNT(*) FROM devices WHERE profile_id=? AND status='discovered'", (pid,)).fetchone()[0]
         return dict(profile=profile_out(p, role, member), members=members_of(c, pid), inbox=inbox)
+
+
+@app.get("/api/profiles/{pid}/photo")
+def profile_photo_get(pid: int, user=Depends(require_user)):
+    with db() as c:
+        profile_access(c, user, pid)
+        r = c.execute("SELECT mime, data FROM profile_photos WHERE profile_id=?", (pid,)).fetchone()
+    if not r:
+        raise HTTPException(404, "Kein Profilbild")
+    # URL trägt den Stand (?v=…), daher darf der Browser lange zwischenspeichern
+    return Response(bytes(r["data"]), media_type=r["mime"], headers={"Cache-Control": "private, max-age=2592000",
+                                                                    "Content-Security-Policy": "default-src 'none'", "X-Content-Type-Options": "nosniff"})
+
+
+@app.put("/api/profiles/{pid}/photo")
+def profile_photo_put(pid: int, body: dict = Body(...), user=Depends(require_user)):
+    """Profilbild als data:-URL (die Oberfläche schneidet quadratisch zu und verkleinert vorher). Nur JPEG/PNG/WebP."""
+    import base64
+    import binascii
+    raw = str(body.get("data") or "")
+    head, _, b64 = raw.partition(",")
+    mime = head[5:].split(";")[0].strip().lower() if head.startswith("data:") and head.endswith(";base64") else ""
+    if mime not in PHOTO_MAGIC:
+        raise HTTPException(400, "Nur JPEG, PNG oder WebP")
+    try:
+        data = base64.b64decode(b64, validate=True)
+    except (binascii.Error, ValueError):
+        raise HTTPException(400, "Bild nicht lesbar")
+    if len(data) > PHOTO_MAX:
+        raise HTTPException(400, "Bild zu groß (höchstens 600 KB)")
+    if not data.startswith(PHOTO_MAGIC[mime]) or (mime == "image/webp" and data[8:12] != b"WEBP"):
+        raise HTTPException(400, "Bild nicht lesbar")
+    with db() as c:
+        profile_access(c, user, pid, "edit")
+        c.execute("INSERT INTO profile_photos(profile_id, mime, data) VALUES(?,?,?) ON CONFLICT(profile_id) DO UPDATE SET mime=excluded.mime, data=excluded.data",
+                  (pid, mime, data))
+        stamp = str(int(time.time() * 1000))
+        c.execute("UPDATE profiles SET photo=? WHERE id=?", (stamp, pid))
+        audit(c, "profile.photo", user["id"], pid, dict(bytes=len(data)))
+    return dict(ok=True, photo=stamp)
+
+
+@app.delete("/api/profiles/{pid}/photo")
+def profile_photo_delete(pid: int, user=Depends(require_user)):
+    with db() as c:
+        profile_access(c, user, pid, "edit")
+        c.execute("DELETE FROM profile_photos WHERE profile_id=?", (pid,))
+        c.execute("UPDATE profiles SET photo='' WHERE id=?", (pid,))
+        audit(c, "profile.photo", user["id"], pid, dict(removed=True))
+    return dict(ok=True)
 
 
 @app.put("/api/profiles/{pid}")

@@ -1271,3 +1271,18 @@ table.tb-table tr.off td{background:rgba(var(--err-rgb),.07)} table.tb-table tr.
 .tb-node>.tb-sig{position:absolute;right:9px;bottom:7px}
 .tb-tile.has-sig .tb-txt{padding-right:40px}
 button.unmask{margin-left:4px;padding:0 4px;font-size:12px;vertical-align:middle}
+
+/* Profilbild: Karten auf der Profilseite größer, Avatar links; Initialen als Ersatz */
+.pcards{grid-template-columns:repeat(auto-fill,minmax(340px,1fr));gap:18px}
+.pcards .card{padding:18px 18px 16px;min-height:170px;display:flex;flex-direction:column}
+.pcards .card .card-acts{margin-top:auto;padding-top:12px}
+.pcards .card.new{min-height:170px}
+.pc-head{display:flex;gap:16px;align-items:flex-start;margin-bottom:8px}
+.pc-txt{min-width:0;flex:1} .pc-txt b{font-size:17px} .pc-txt p{margin:4px 0 0}
+.pav{flex:none;width:84px;height:84px;border-radius:14px;object-fit:cover;border:1px solid var(--line2);background:var(--panel2,var(--bg2))}
+.pav.ini{display:inline-flex;align-items:center;justify-content:center;font:700 28px/1 var(--sans,inherit);letter-spacing:.02em;
+  color:hsl(var(--hue) 70% 78%);background:linear-gradient(135deg,hsl(var(--hue) 45% 22%),hsl(var(--hue) 40% 14%));border-color:hsl(var(--hue) 40% 32%)}
+.pav.lg{width:112px;height:112px;border-radius:18px} .pav.lg.ini{font-size:38px}
+.pav.sm{width:52px;height:52px;border-radius:10px}
+.ph-title{display:flex;align-items:center;gap:14px}
+@media (max-width:520px){.pcards{grid-template-columns:1fr}.pav{width:64px;height:64px}.pav.ini{font-size:22px}}

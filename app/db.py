@@ -689,6 +689,14 @@ MIGRATIONS = [
     """
     ALTER TABLE status_events ADD COLUMN baseline INTEGER NOT NULL DEFAULT 0;
     """,
+    # Profilbild: Bild in eigener Tabelle (bleibt aus Listenabfragen heraus), profiles.photo = Stand (für Cache/URL)
+    """
+    CREATE TABLE profile_photos(
+        profile_id INTEGER PRIMARY KEY REFERENCES profiles(id) ON DELETE CASCADE,
+        mime TEXT NOT NULL,
+        data BLOB NOT NULL);
+    ALTER TABLE profiles ADD COLUMN photo TEXT NOT NULL DEFAULT '';
+    """,
 ]
 
 

@@ -82,6 +82,11 @@ díktyo dann beim DNS des Subnetzes ab (Gateway bzw. DNS-Angabe im IPAM), die MA
 - **Profil teilen, einstellen, umbenennen, löschen:** auf der Seite **Profile** hat jede Profilkarte die Knöpfe *Teilen*
   (bzw. *Mitglieder*), *Einstellungen*, *Bearbeiten* (Name, Beschreibung) und *Löschen* (nur Besitzer). Im geöffneten
   Profil steht oben nur noch Name und Beschreibung.
+- **Profilbild:** *Einstellungen → Profil-Einstellungen → Profilbild → Foto wählen* (Bearbeiten-Recht). Ein Foto vom Haus
+  oder ein Logo erscheint groß auf der Profilkarte und klein neben dem Namen über den Reitern. díktyo schneidet es
+  quadratisch zu (Mitte) und verkleinert es schon im Browser auf 384 × 384 Pixel; erlaubt sind JPEG, PNG und WebP bis
+  600 KB. Ohne Foto zeigt die Karte die Anfangsbuchstaben in einer Farbe, die sich aus dem Namen ergibt. Das Bild liegt in
+  der Datenbank und ist damit in jeder Sicherung enthalten.
 - **Darstellung (Theme):** ganz oben unter *Mein Konto*. Standard ist **NOC** (siehe unten). **HUD** ist das Original (Leuchtlinien, Raster,
   Eckwinkel). **Graphit** ist ruhiger: warmes Anthrazit, kein Leuchten, größere Rundungen, Überschriften in normaler
   Schrift und ein Akzent in Iris-Blau; IP-Adressen, Ports und VLAN-Nummern bleiben in Monospace. **NOC** hat dieselbe
