@@ -129,3 +129,32 @@ def test_topology_positions_above_origin():
     with db() as c:
         svg, w, h = export.topology_svg(c, pid)
     assert "-" not in svg.split('x="', 1)[1][:3] and w > 0 and h > 0
+
+
+def test_wifi_signal_in_topology():
+    """WLAN-Signal: Treiber-Werte (rssi, signal, „-62@6Mbps“, Prozent) landen je MAC im Zustand und am Topologie-Knoten."""
+    import json
+    import time
+    from app.integrations import client_signal
+    assert client_signal({"clients": [
+        dict(mac="02:00:5e:00:09:01", medium="wlan", rssi="-52"),
+        dict(mac="02:00:5E:00:09:02", medium="wlan", signal="-71@6Mbps"),
+        dict(mac="02:00:5E:00:09:03", medium="wlan", signal="80"),             # Prozent -> -60 dBm
+        dict(mac="02:00:5E:00:09:04", medium="lan", signal="-40"),             # kabelgebunden: kein Signal
+        dict(mac="02:00:5E:00:09:05", medium="wlan", rssi="-60", online=False),  # offline: veraltet
+        dict(mac="02:00:5E:00:09:06", medium="wlan", rssi="")]}) == {"02:00:5E:00:09:01": -52, "02:00:5E:00:09:02": -71, "02:00:5E:00:09:03": -60}
+    cl, pid, P, d = setup_net()
+    r = cl.post(f"{P}/devices", json=dict(name="Laptop", type="laptop", mac="02:00:5E:00:09:01",
+                                         uplink=dict(device_id=d["ap"]["id"], medium="wlan")), headers=H)
+    assert r.status_code == 200, r.text
+    with db() as c:
+        c.execute("INSERT INTO integrations(profile_id, driver, name, host, secret, options, device_id, state, created, last_ok) VALUES(?,?,?,?,?,?,?,?,?,?)",
+                  (pid, "asuswrt", "ASUS", "192.0.2.3", "", "{}", d["ap"]["id"],
+                   json.dumps({"ts": time.time(), "result": {"signal": {"02:00:5E:00:09:01": -58}}}), now(), now()))
+    n = next(n for n in cl.get(f"{P}/topology?expanded=*").json()["nodes"] if n.get("name") == "Laptop")
+    assert n["signal"] == -58 and n["signal_src"] == "ASUS"
+    # veraltete Werte (Integration seit > 15 min still) werden nicht gezeigt
+    with db() as c:
+        c.execute("UPDATE integrations SET state=? WHERE profile_id=?", (json.dumps({"ts": time.time() - 3600, "result": {"signal": {"02:00:5E:00:09:01": -58}}}), pid))
+    n = next(n for n in cl.get(f"{P}/topology?expanded=*").json()["nodes"] if n.get("name") == "Laptop")
+    assert n["signal"] is None

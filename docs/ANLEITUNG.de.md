@@ -1251,6 +1251,11 @@ Der Reiter **Topologie B** zeigt dasselbe Netz anders, von oben nach unten:
 - **Werte an den Linien** stehen in einer kleinen Pille auf der Linie: Port („Port 5“, „LAN 1“, „LAG 2×1G“) und mit
   *Durchsatz* die aktuelle Rate; bei Gruppen die Summe. Linienfarben und -muster sind dieselben wie in der Topologie
   (LAN durchgezogen, WLAN gestrichelt, Mesh gepunktet …) und folgen dem Theme.
+- **WLAN-Signal:** Liefert eine Integration die Signalstärke der WLAN-Geräte (ASUS, OpenWrt, MikroTik, TP-Link Omada),
+  zeigt jede Kachel unten rechts vier Balken und den Wert in dBm: grün ab −67 dBm (gut bis sehr gut), gelb bis −75 dBm
+  (mäßig), rot darunter (schwach). Die Liste rechts hat dann eine sortierbare Spalte *Signal* (stärkstes zuerst), die
+  Leiste eines Geräts eine Zeile *WLAN-Signal*. Werte gelten nur, solange die Integration in den letzten 15 Minuten
+  abgefragt wurde; bei Offline-Geräten wird kein Signal gezeigt. FRITZ!Box und UniFi liefern derzeit keinen Wert.
 - **Liste rechts:** Ein Klick auf ein Gerät oder eine Gruppe öffnet rechts eine Leiste. Bei einem Gerät stehen dort
   Status, IP, MAC und Ports mit *Bearbeiten*, *Detailansicht* und *Ping*, darunter alle direkt angeschlossenen Geräte.
   Die Tabelle lässt sich filtern (Name, IP, MAC) und per Klick auf die Spaltenköpfe sortieren (Status, Name, IP,

@@ -161,6 +161,8 @@ with db() as c:
         analyzer=dict(clients=[dict(mac="02:00:5E:00:01:67", rx=11_200_000_000, tx=263_000_000), dict(mac="02:00:5E:00:01:65", rx=4_800_000_000, tx=610_000_000),
                                dict(mac="02:00:5E:00:01:66", rx=2_500_000_000, tx=470_000_000), dict(mac="02:00:5E:00:01:68", rx=900_000_000, tx=120_000_000),
                                dict(mac="02:00:5E:00:01:6B", rx=120_000_000, tx=40_000_000)], wan_hours=[], source="getAppTraffic", ts=time.time()),
+        signal={"02:00:5E:00:01:65": -48, "02:00:5E:00:01:66": -57, "02:00:5E:00:01:67": -63, "02:00:5E:00:01:68": -71,
+                "02:00:5E:00:01:69": -54, "02:00:5E:00:01:6A": -81},
 )))
     # Messwerte: WAN, Ports, Antwortzeiten der letzten 2 Tage
     for i in range(0, 2 * 86400, 300):

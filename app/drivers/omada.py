@@ -146,6 +146,7 @@ def normalize(sites):
                                 online=x.get("active", True) is not False, medium="wlan" if wl else "lan", parent_mac=parent,
                                 port=int(port) if not wl and str(port or "").isdigit() else None,
                                 band=RADIO.get(x.get("radioId"), "") if wl else "", ssid=x.get("ssid") or "", vendor=x.get("vendor") or "",
+                                rssi=x.get("rssi") if wl else None,
                                 _down=x.get("trafficDown"), _up=x.get("trafficUp")))
     return devices, clients
 

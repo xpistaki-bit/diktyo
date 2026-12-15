@@ -26,6 +26,19 @@ def collect(c, pid):
     return live, today
 
 
+def signals(c, pid):
+    """WLAN-Signal je MAC (dBm) aus den Integrationen, nur frische Werte: {MAC: dict(dbm, source)}."""
+    out, now = {}, time.time()
+    for r in c.execute("SELECT name, state FROM integrations WHERE profile_id=? AND enabled=1 ORDER BY id", (pid,)):
+        st = json.loads(r["state"] or "{}")
+        if now - float(st.get("ts") or 0) > MAX_AGE:
+            continue
+        for m, v in ((st.get("result") or {}).get("signal") or {}).items():
+            if isinstance(v, (int, float)) and m.upper() not in out:
+                out[m.upper()] = dict(dbm=v, source=r["name"])
+    return out
+
+
 def macs_of(c, did):
     return {r["mac"].upper() for r in c.execute("SELECT mac FROM interfaces WHERE device_id=? AND mac<>''", (did,))}
 

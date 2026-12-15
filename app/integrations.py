@@ -185,6 +185,23 @@ def client_rates(res):
     return out
 
 
+def client_signal(res):
+    """WLAN-Signal je MAC aus der Client-Liste: {MAC: dBm}. Treiber liefern es als rssi (ASUS, Omada) oder signal
+    (OpenWrt, MikroTik; dort auch „-62@6Mbps“); 0–100 gelten als Prozent (wifichan.dbm)."""
+    import re
+    from .wifichan import dbm
+    out = {}
+    for x in res.get("clients") or []:
+        if not isinstance(x, dict) or not x.get("mac") or x.get("online") is False or (x.get("medium") and x["medium"] != "wlan"):
+            continue
+        raw = x.get("rssi") if x.get("rssi") not in (None, "") else x.get("signal")
+        m = re.match(r"\s*(-?\d+(?:\.\d+)?)", str(raw if raw is not None else ""))
+        v = dbm(m.group(1)) if m else None
+        if v is not None and -110 <= v < 0:
+            out[x["mac"].upper()] = round(v)
+    return out
+
+
 def smart_targets(c, pid, conf):
     """Shelly/Tasmota: bei „auto“ die IPv4-Adressen aller Geräte, die nach Shelly oder Tasmota aussehen (Name, Hersteller,
     Modell, Erkennung) oder ein ESP-Modul von Espressif sind (tragen oft Tasmota)."""
@@ -220,6 +237,9 @@ def _slim(driver, res):
     rates = client_rates(res)
     if rates:
         out["rates"] = rates
+    sig = client_signal(res)
+    if sig:
+        out["signal"] = sig
     return out
 
 

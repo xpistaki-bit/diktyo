@@ -13,6 +13,16 @@ const TB_CICON = { wlan: 'phone', virtual: 'vm', lan: 'computer', radio: 'sensor
 const tbIcon = (type, s = 20) => `<svg class="tb-ic" viewBox="0 0 24 24" width="${s}" height="${s}" aria-hidden="true"><path d="${ICON[type] || ICON.other}"/></svg>`;
 const tbDot = o => `<i class="tb-dot ${statusCls(o)}"></i>`;
 const tbRate = (d, u) => `↓${fmtBpsShort(d)} ↑${fmtBpsShort(u)}`;
+// WLAN-Signal: 4 Balken, Stufe nach dBm (≥ −60 sehr gut, ≥ −67 gut, ≥ −75 mäßig, darunter schwach); nur online
+const tbSigLvl = v => v >= -60 ? 4 : v >= -67 ? 3 : v >= -75 ? 2 : 1;
+const tbSigName = v => t(['', 'schwach', 'mäßig', 'gut', 'sehr gut'][tbSigLvl(v)]);
+const tbHasSig = n => n.signal != null && n.online !== 0;
+const tbSig = (n, num = true) => {
+  if (!tbHasSig(n)) return '';
+  const l = tbSigLvl(n.signal);
+  const bars = [1, 2, 3, 4].map(i => `<rect x="${(i - 1) * 4}" y="${12 - i * 3}" width="3" height="${i * 3}" rx=".6" class="${i <= l ? 'on' : ''}"/>`).join('');
+  return `<span class="tb-sig q${l}" title="${h(`${t('WLAN-Signal')}: ${n.signal} dBm (${tbSigName(n.signal)})${n.signal_src ? ` · ${n.signal_src}` : ''}`)}"><svg width="15" height="12" viewBox="0 0 15 12" aria-hidden="true">${bars}</svg>${num ? `<span>${n.signal}</span>` : ''}</span>`;
+};
 const tbMatch = (n, q) => !!q && [n.name, n.ip, n.mac, n.hostname].some(v => (v || '').toLowerCase().includes(q));
 
 /* Baum aus der Topologie-API: Infrastruktur bleibt Knoten, alle übrigen Kinder werden je Verbindungsart zu einer Gruppe */
@@ -135,7 +145,7 @@ function tbHtml(roots, size, q) {
     const tiles = t.items.slice(0, TB.MAXT).map(({ n, e }) => {
       const meta = e && (e.down_bps != null || e.up_bps != null) ? tbRate(e.down_bps, e.up_bps) : e?.today_bytes ? `Σ ${fmtBytes(e.today_bytes)}` : n.lqi != null ? `LQI ${n.lqi}` : e?.label || '';
       return `<div class="tb-tile ${statusCls(n.online)}${tbMatch(n, q) ? ' hit' : ''}" data-tdev="${n.device_id}" title="${h([n.name, n.ip, n.mac].filter(Boolean).join(' · '))}">
-        ${tbIcon(n.type, 18)}<div class="tb-txt"><b>${tbDot(n.online)}${h(n.name)}</b><small class="mono">${h(n.ip || typeName(n.type))}</small></div>${meta ? `<span class="tb-meta">${h(meta)}</span>` : ''}</div>`;
+        ${tbIcon(n.type, 18)}<div class="tb-txt"><b>${tbDot(n.online)}${h(n.name)}</b><small class="mono">${h(n.ip || typeName(n.type))}</small></div>${meta ? `<span class="tb-meta">${h(meta)}</span>` : ''}${tbSig(n)}</div>`;
     }).join('') + (t.items.length > TB.MAXT ? `<button type="button" class="tb-more" data-list="${h(t.id)}">${t_('+{n} weitere – Liste', { n: t.items.length - TB.MAXT })}</button>` : '');
     return box(t, `${head}<div class="tb-grid" style="grid-template-columns:repeat(${t.cols},${TB.TW}px)">${tiles}</div>`,
       `tb-clu${off ? ' has-off' : ''}`, `data-clu="${h(t.id)}"`);
@@ -156,6 +166,7 @@ const TB_SORT = {
   con: r => `${r.e?.medium || ''} ${r.e?.label || ''}`,
   tp: r => -((r.e?.down_bps || 0) + (r.e?.up_bps || 0) + (r.e?.today_bytes || 0)),
   seen: r => r.n.last_seen || '',
+  sig: r => tbHasSig(r.n) ? -r.n.signal : 999,  // stärkstes Signal zuerst, ohne Wert ans Ende
 };
 function tbDrawerTable(node, view) {
   const rows = tbRows(node);
@@ -165,10 +176,12 @@ function tbDrawerTable(node, view) {
     return (x < y ? -1 : x > y ? 1 : 0) * (view.dir || 1) || TB_SORT.st(a) - TB_SORT.st(b) || a.n.name.localeCompare(b.n.name);
   });
   const anyTp = rows.some(r => r.e && (r.e.down_bps != null || r.e.up_bps != null || r.e.today_bytes));
+  const anySig = rows.some(r => tbHasSig(r.n));
   const th = (k, l) => `<th data-sort="${k}" class="${view.sort === k ? 'on' : ''}">${l}${view.sort === k ? (view.dir === -1 ? ' ▾' : ' ▴') : ''}</th>`;
-  return `<table class="tb-table"><thead><tr>${th('st', t('Status'))}${th('name', t('Name'))}${th('ip', t('IP'))}${th('con', t('Verbindung'))}${anyTp ? th('tp', t('Durchsatz')) : ''}${th('seen', t('zuletzt gesehen'))}</tr></thead>
+  return `<table class="tb-table"><thead><tr>${th('st', t('Status'))}${th('name', t('Name'))}${th('ip', t('IP'))}${th('con', t('Verbindung'))}${anySig ? th('sig', t('Signal')) : ''}${anyTp ? th('tp', t('Durchsatz')) : ''}${th('seen', t('zuletzt gesehen'))}</tr></thead>
     <tbody>${list.map(({ n, e }) => `<tr class="${statusCls(n.online)}" data-rdev="${n.device_id}"><td>${tbDot(n.online)}</td><td><b>${h(n.name)}</b><small>${h(typeName(n.type))}</small></td>
       <td class="mono">${h(n.ip || '–')}</td><td>${e ? `${h(t(MEDIUM_SHORT[e.medium] || e.medium || ''))}${e.label ? ` · ${h(e.label)}` : ''}` : n.lqi != null ? `LQI ${n.lqi}` : '–'}</td>
+      ${anySig ? `<td class="mono nowrap">${tbHasSig(n) ? `${tbSig(n, false)} ${n.signal} dBm` : '–'}</td>` : ''}
       ${anyTp ? `<td class="mono">${e && (e.down_bps != null || e.up_bps != null) ? h(tbRate(e.down_bps, e.up_bps)) : e?.today_bytes ? `Σ ${h(fmtBytes(e.today_bytes))}` : '–'}</td>` : ''}
       <td>${n.online === 0 && n.last_seen ? h(ago(n.last_seen)) : n.online === 1 ? `<span class="muted">${t('jetzt')}</span>` : '–'}</td></tr>`).join('')}</tbody></table>
     ${list.length ? '' : `<p class="muted small">${t('Kein Treffer.')}</p>`}`;
@@ -184,6 +197,7 @@ function tbDrawerHtml(ctx, node, view) {
     const n = node.n;
     head = `<div class="tb-dh">${tbIcon(n.type, 22)}<div><b>${h(n.name)}</b><small>${h(n.model || typeName(n.type))}</small></div><button type="button" class="sm link" data-dclose>✕</button></div>
       <div class="kvt2">${[[t('Status'), `${tbDot(n.online)} ${n.online ? t('online') : n.online === 0 ? t('offline') : t('noch nicht geprüft')}`], [t('IP'), h(n.ip)], [t('MAC'), h(n.mac)],
+        [t('WLAN-Signal'), tbHasSig(n) ? `${tbSig(n, false)} ${n.signal} dBm · ${h(tbSigName(n.signal))}` : ''],
         [t('Ports'), n.ports_total ? `${n.ports_used}/${n.ports_total}` : ''], [t('Standort'), h(n.location)],
         [t('zuletzt gesehen'), n.online === 0 && n.last_seen ? h(ago(n.last_seen)) : '']].filter(r => r[1]).map(([k, v]) => `<div><span>${k}</span><span class="mono">${v}</span></div>`).join('')}</div>
       <div class="row" style="margin:10px 0"><button type="button" class="sm" data-ddev="${n.device_id}">${ctx.canEdit ? t('Bearbeiten') : t('Details')}</button>

@@ -114,12 +114,22 @@ def build(c, pid, expanded=(), status="confirmed", traffic=False, filt=None):
     import json as _json
     radio = {r["id"]: (_json.loads(r["data"] or "{}").get("radio") or {}) for r in c.execute(
         "SELECT id, data FROM devices WHERE profile_id=? AND json_extract(data,'$.radio') IS NOT NULL", (pid,))}
+    from . import clienttraffic
+    sig = {}
+    smap = clienttraffic.signals(c, pid)
+    if smap:
+        for r in c.execute("""SELECT i.device_id, i.mac FROM interfaces i JOIN devices d ON d.id=i.device_id
+                              WHERE d.profile_id=? AND i.mac<>''""", (pid,)):
+            v = smap.get(r["mac"].upper())
+            if v and (r["device_id"] not in sig or v["dbm"] > sig[r["device_id"]]["dbm"]):
+                sig[r["device_id"]] = v
 
     def node_of(d, depth):
         return dict(id=f"d{d['id']}", device_id=d["id"], kind="device", name=d["name"], type=d["type"], ip=(d["ips"] or [{}])[0].get("address", ""),
                     mac=d["mac"], online=d["online"], last_seen=d["last_seen"], model=" ".join(x for x in (d["manufacturer"], d["model"]) if x),
                     ports_total=d["ports_total"], ports_used=d["ports_used"], location=d["location"], depth=depth, fw_update=d.get("fw_update", False),
-                    context=d["id"] in context, hostname=d.get("hostname") or "", lqi=(radio.get(d["id"]) or {}).get("lqi"))
+                    context=d["id"] in context, hostname=d.get("hostname") or "", lqi=(radio.get(d["id"]) or {}).get("lqi"),
+                    signal=(sig.get(d["id"]) or {}).get("dbm"), signal_src=(sig.get(d["id"]) or {}).get("source"))
 
     def place(d, depth):
         n = node_of(d, depth)

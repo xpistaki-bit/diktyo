@@ -620,7 +620,8 @@ branch live in `/opt/diktyo/update.conf`. Existing installations get the update 
 A second topology tab shows the network top-down as a hybrid: infrastructure (internet, router, switches, access
 points, hosts) as a graph with large, readable nodes, and the end devices behind each one as a single cluster card per
 link type (Wi-Fi, LAN, VMs/containers) – collapsed as a counter with status dots or expanded as a grid of mini tiles,
-offline devices first with a red border. Port and throughput values sit in small pills on the lines. Clicking a device
+offline devices first with a red border. Port and throughput values sit in small pills on the lines. Wi-Fi tiles show the
+signal strength (bars and dBm) when an integration reports it (ASUS, OpenWrt, MikroTik, Omada). Clicking a device
 or cluster opens a side drawer with a searchable, sortable table (status, name, IP, link, throughput, last seen). Line
 colours and dash patterns follow the active theme, as in the classic topology.
 

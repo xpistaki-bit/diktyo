@@ -1260,3 +1260,11 @@ table.tb-table td{vertical-align:top} table.tb-table td small{display:block;font
 table.tb-table tr{cursor:pointer} table.tb-table tbody tr:hover td{background:rgba(var(--acc-rgb),.06)}
 table.tb-table tr.off td{background:rgba(var(--err-rgb),.07)} table.tb-table tr.off td:first-child{box-shadow:inset 2px 0 0 var(--err)}
 @media (max-width:700px){.tb-wrap{height:70vh}.tb-drawer{width:100%}}
+
+/* Topologie B: WLAN-Signal (Balken + dBm) */
+.tb-sig{display:inline-flex;align-items:center;gap:3px;font:600 10.5px var(--mono);color:var(--mute);vertical-align:middle}
+.tb-tile .tb-sig{position:absolute;right:7px;bottom:5px}
+.tb-sig rect{fill:var(--line2)}
+.tb-sig.q4 rect.on,.tb-sig.q3 rect.on{fill:var(--ok)} .tb-sig.q2 rect.on{fill:var(--warn)} .tb-sig.q1 rect.on{fill:var(--err)}
+.tb-sig.q1 span{color:var(--err)} .tb-sig.q2 span{color:var(--warn)}
+.tb-dtab{overflow-x:auto} table.tb-table td.nowrap{white-space:nowrap}
