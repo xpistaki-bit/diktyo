@@ -418,6 +418,9 @@ The tab **Integrations** connects devices that díktyo queries directly (read-on
 - **Proxmox VE** (API token, read-only): nodes, VMs and containers with status, MAC, bridge, VLAN tag and IP
   addresses (via the QEMU guest agent for VMs and the interface list for containers); they are attached to their host
   as "virtual". The token setup is shown in the dialog and in [docs/architecture.md](docs/architecture.md).
+- **VMware ESXi / vCenter** (vSphere API, read-only role is enough) and **XCP-ng / XenServer** (XAPI): hosts and VMs
+  with MAC, port group or network, VLAN tag, IP addresses (VMware Tools / guest utilities) and guest OS – taken over
+  like Proxmox (VMs attached to their host as "virtual", VLANs in the VLAN plan).
 - **Home Assistant:** names and areas of HA devices are taken over by MAC address; via MQTT díktyo reports online
   sensors, counters, WAN traffic and events (device offline/online, new device). A blueprint for phone notifications
   is in [docs/home-assistant](docs/home-assistant/README.md).

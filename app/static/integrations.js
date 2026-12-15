@@ -5,6 +5,8 @@ const DRIVER_HELP = {
   snmp: 'díktyo liest nur: Port-Status, Traffic, gelernte MAC-Adressen und LLDP-Nachbarn.',
 };
 Object.assign(DRIVER_HELP, {
+  esxi: 'Liest Hosts (Version, Hardware, Portgruppen mit VLAN) und VMs mit MAC, Portgruppe, VLAN und IP (über die VMware Tools). Funktioniert mit einem einzelnen ESXi und mit vCenter. Nur lesend.',
+  xcpng: 'Liest Hosts des Pools und VMs mit MAC, Netzwerk, VLAN-Tag und IP (über die Gast-Werkzeuge). Nur lesend.',
   edgeos: 'díktyo liest Modell, Hostname, Schnittstellen, DHCP-Leases und feste Zuordnungen sowie verfügbare Firmware. Nur lesend; nach der Abfrage meldet sich díktyo ab.',
   srm: 'díktyo liest Router und Mesh-Punkte (Modell, Firmware), alle Geräte mit LAN/WLAN, Band, Signal, Gastnetz und Mesh-Punkt sowie den Internet-Status. Nur lesend.',
   printer: 'díktyo liest per SNMP Modell, Seriennummer, Zustand, Seitenzähler, Füllstände von Toner/Tinte (auch Trommel und Resttonerbehälter) und aktuelle Meldungen des Druckers. Ist ein Verbrauchsmaterial bei 10 % oder darunter, meldet díktyo das einmal.',
@@ -44,6 +46,16 @@ const DRIVER_STEPS = {
     'Unter <b>Service Access</b> muss SNMP erlaubt sein. Sind <b>Trusted Hosts</b> gesetzt, die Absenderadresse von díktyo erlauben – steht díktyo hinter einem Router, ist das dessen <b>WAN-Adresse</b>.',
     'Einstellungen am Switch mit <b>Save</b> dauerhaft speichern, dann hier Adresse, Version und Zugangsdaten eintragen.',
     'Für Konfigurations-Backups SSH einrichten (díktyo liest „show running-config“): mit <b>Benutzer und Passwort</b> oder ohne Passwort mit <b>Schlüssel</b> – „Schlüssel von díktyo“ zeigt einen öffentlichen Schlüssel, den du am Switch hinterlegst (Zyxel: <b>Maintenance → SSH Authorized Keys</b> → Import, dann Save).',
+  ],
+  esxi: [
+    'Adresse des ESXi-Hosts oder des vCenter eintragen (HTTPS).',
+    'Am besten einen eigenen Benutzer anlegen: im ESXi Host Client unter Verwalten → Sicherheit und Benutzer → Benutzer, dann am Host (Aktionen → Berechtigungen) die Rolle <b>Nur lesen</b> geben. Bei vCenter die Rolle „Read-only“ auf oberster Ebene.',
+    'IP-Adressen der VMs kommen aus den <b>VMware Tools</b> (bzw. open-vm-tools); ohne sie kennt díktyo nur MAC und Portgruppe.',
+  ],
+  xcpng: [
+    'Adresse des <b>Pool-Masters</b> eintragen (ist es ein Pool-Mitglied, fragt díktyo selbst beim Master nach).',
+    'Benutzer <b>root</b> oder ein Benutzer mit der Rolle „read-only“ und dessen Passwort.',
+    'IP-Adressen und Betriebssystem der VMs kommen aus den Gast-Werkzeugen (<b>xe-guest-utilities</b> bzw. XenServer VM Tools).',
   ],
   edgeos: [
     'Adresse des EdgeRouter eintragen (die Weboberfläche läuft über HTTPS).',
@@ -287,7 +299,7 @@ function rangeButtons(cur) {
 }
 
 /* Integrationen mit Diagrammen oder Port-/Gerätelisten bekommen im Raster doppelte Breite */
-const BIG_CARDS = ['fritzbox', 'snmp', 'devolo', 'asuswrt', 'netgear', 'speedport', 'vodafone', 'tplink', 'onvif', 'printer', 'proxmox', 'omada', 'unifi', 'mikrotik', 'opnsense', 'openwrt', 'pfsense', 'edgeos', 'srm'];
+const BIG_CARDS = ['fritzbox', 'snmp', 'devolo', 'asuswrt', 'netgear', 'speedport', 'vodafone', 'tplink', 'onvif', 'printer', 'proxmox', 'esxi', 'xcpng', 'omada', 'unifi', 'mikrotik', 'opnsense', 'openwrt', 'pfsense', 'edgeos', 'srm'];
 
 /* Kacheln ohne Lücken: jede Kachel belegt so viele 4-px-Zeilen, wie sie hoch ist; neu berechnet, sobald sich ihre Höhe ändert
    (Diagramme, aufgeklappte Kanaltabellen …). Die Reihenfolge bleibt zeilenweise von links nach rechts. */
@@ -324,7 +336,7 @@ async function tabIntegrations(ctx) {
       <div class="panel"><h3>${t('Integrationen')}</h3>
         <p class="muted small" style="margin-top:0">${t('Geräte, die díktyo direkt abfragt. Die FRITZ!Box liefert alle angeschlossenen Geräte mit MAC-Adresse (auch aus Netzen hinter einem Router) und den WAN-Traffic; ein Switch per SNMP liefert Port-Status, Traffic und welches Gerät an welchem Port hängt.')}</p>
         ${ctx.canEdit ? `<div class="row"><button class="pri" data-add="fritzbox">${t('+ FRITZ!Box')}</button><button class="pri" data-add="snmp">${t('+ Switch (SNMP)')}</button><button class="pri" data-add="snmp" data-variant="cisco">${t('+ Cisco Switch')}</button><button class="pri" data-add="snmp" data-variant="generic">${t('+ Generischer Switch')}</button>
-          <button class="pri" data-add="asuswrt">${t('+ ASUS (AiMesh)')}</button><button class="pri" data-add="netgear">${t('+ Netgear / Orbi')}</button><button class="pri" data-add="speedport">${t('+ Telekom Speedport')}</button><button class="pri" data-add="vodafone">${t('+ Vodafone Station')}</button><button class="pri" data-add="tplink">${t('+ TP-Link Deco / Archer')}</button><button class="pri" data-add="srm">${t('+ Synology Router')}</button><button class="pri" data-add="proxmox">${t('+ Proxmox')}</button><button class="pri" data-add="homeassistant">${t('+ Home Assistant')}</button>
+          <button class="pri" data-add="asuswrt">${t('+ ASUS (AiMesh)')}</button><button class="pri" data-add="netgear">${t('+ Netgear / Orbi')}</button><button class="pri" data-add="speedport">${t('+ Telekom Speedport')}</button><button class="pri" data-add="vodafone">${t('+ Vodafone Station')}</button><button class="pri" data-add="tplink">${t('+ TP-Link Deco / Archer')}</button><button class="pri" data-add="srm">${t('+ Synology Router')}</button><button class="pri" data-add="proxmox">${t('+ Proxmox')}</button><button class="pri" data-add="esxi">${t('+ VMware ESXi')}</button><button class="pri" data-add="xcpng">${t('+ XCP-ng')}</button><button class="pri" data-add="homeassistant">${t('+ Home Assistant')}</button>
           <button class="pri" data-add="omada">${t('+ Omada')}</button><button class="pri" data-add="unifi">${t('+ UniFi')}</button>
           <button class="pri" data-add="mikrotik">${t('+ MikroTik')}</button><button class="pri" data-add="opnsense">${t('+ OPNsense')}</button><button class="pri" data-add="pfsense">${t('+ pfSense')}</button><button class="pri" data-add="openwrt">${t('+ OpenWrt')}</button><button class="pri" data-add="edgeos">${t('+ EdgeRouter')}</button>
           <button class="pri" data-add="docker">${t('+ Docker')}</button><button class="pri" data-add="shelly">${t('+ Shelly / Tasmota')}</button><button class="pri" data-add="onvif">${t('+ Kameras (ONVIF)')}</button><button class="pri" data-add="printer">${t('+ Drucker')}</button><button class="pri" data-add="dnsfilter">${t('+ Pi-hole / AdGuard')}</button><button class="pri" data-add="devolo">${t('+ devolo Powerline')}</button></div>` : ''}</div>
@@ -343,7 +355,7 @@ async function tabIntegrations(ctx) {
         ${i.can_backup ? `<p class="small cfgline"><b>${t('Konfiguration')}:</b> ${i.cfg_ok ? t('zuletzt gesichert {d}', { d: h(ago(i.cfg_ok)) }) : t('noch nicht gesichert')}
           ${i.cfg_result?.status === 'error' ? ` · <span class="${i.cfg_result.second_factor ? 'warnc' : 'errtxt'}">${h(t(i.cfg_result.message))}</span>` : i.cfg_result?.status === 'unchanged' ? ` · <span class="muted">${t('unverändert')}</span>` : ''}
           ${ctx.canEdit ? `<button class="sm" data-cfg>${t('Konfiguration sichern')}</button>` : ''}</p>` : ''}
-        ${i.driver === 'fritzbox' ? fritzCard(i) : i.driver === 'snmp' ? snmpCard(i) : i.driver === 'asuswrt' ? asusCard(i) : ['netgear', 'speedport', 'vodafone', 'tplink', 'srm'].includes(i.driver) ? netgearCard(i) : i.driver === 'proxmox' ? pveCard(i) : ['omada', 'unifi'].includes(i.driver) ? ctrlCard(i) : ['mikrotik', 'opnsense', 'openwrt', 'pfsense', 'edgeos'].includes(i.driver) ? mtCard(i) : i.driver === 'docker' ? dockerCard(i) : i.driver === 'shelly' ? shellyCard(i) : i.driver === 'onvif' ? onvifCard(i) : i.driver === 'printer' ? printerCard(i) : i.driver === 'dnsfilter' ? dnsCard(i) : i.driver === 'devolo' ? devoloCard(i) : i.driver === 'dhcpleases' ? leaseCard(i) : i.driver === 'nas' ? nasCard(i) : i.driver === 'radio' ? radioCard(i) : i.driver === 'overlay' ? vpnCard(i) : i.driver === 'ntopng' ? ntopCard(i) : haCard(i)}
+        ${i.driver === 'fritzbox' ? fritzCard(i) : i.driver === 'snmp' ? snmpCard(i) : i.driver === 'asuswrt' ? asusCard(i) : ['netgear', 'speedport', 'vodafone', 'tplink', 'srm'].includes(i.driver) ? netgearCard(i) : ['proxmox', 'esxi', 'xcpng'].includes(i.driver) ? pveCard(i) : ['omada', 'unifi'].includes(i.driver) ? ctrlCard(i) : ['mikrotik', 'opnsense', 'openwrt', 'pfsense', 'edgeos'].includes(i.driver) ? mtCard(i) : i.driver === 'docker' ? dockerCard(i) : i.driver === 'shelly' ? shellyCard(i) : i.driver === 'onvif' ? onvifCard(i) : i.driver === 'printer' ? printerCard(i) : i.driver === 'dnsfilter' ? dnsCard(i) : i.driver === 'devolo' ? devoloCard(i) : i.driver === 'dhcpleases' ? leaseCard(i) : i.driver === 'nas' ? nasCard(i) : i.driver === 'radio' ? radioCard(i) : i.driver === 'overlay' ? vpnCard(i) : i.driver === 'ntopng' ? ntopCard(i) : haCard(i)}
       </div>`).join('') || `<div class="panel empty-box">${t('Noch keine Integration. Füge deine FRITZ!Box hinzu – das geht auch ohne Passwort.')}</div>`}</div>
     <h2>${t('Letzte Ereignisse')}</h2><div id="events"></div>`;
   api('GET', `${P}/events?limit=15`).then(({ events }) => {
@@ -971,8 +983,9 @@ function ctrlCard(i) {
 
 function pveCard(i) {
   const r = i.result || {}, s = i.summary || {};
-  return `<div class="kv">${r.info?.version ? `<span>Proxmox VE: <b>${h(r.info.version)}</b></span>` : ''}
-      ${r.guests != null ? `<span>${t('VMs und Container')}: <b>${r.running} ${t('laufen')} / ${r.guests}</b></span>` : ''}
+  const prod = { esxi: r.info?.product === 'vCenter' ? 'vCenter' : 'ESXi', xcpng: r.info?.product || 'XCP-ng' }[i.driver] || 'Proxmox VE';
+  return `<div class="kv">${r.info?.version ? `<span>${h(prod)}: <b>${h(r.info.version)}</b></span>` : ''}
+      ${r.guests != null ? `<span>${t(i.driver === 'proxmox' ? 'VMs und Container' : 'VMs')}: <b>${r.running} ${t('laufen')} / ${r.guests}</b></span>` : ''}
       ${(r.nodes || []).map(n => `<span><span class="dot ${n.online ? 'on' : 'off'}"></span> <b>${h(n.name)}</b> <span class="mono small">${h(n.ip)}</span></span>`).join('')}</div>
     ${s.links != null ? `<p class="muted small">${t('Letzte Abfrage: {n} neu im Posteingang, {l} Verbindungen gesetzt.', { n: s.new, l: s.links })}</p>` : ''}`;
 }
@@ -1150,6 +1163,7 @@ async function integrationDialog(ctx, i, drv) {
             : ['netgear', 'speedport', 'vodafone', 'tplink', 'srm'].includes(drv.key) ? `${x.model} · Firmware ${x.firmware} · ${t('{n} Clients', { n: x.clients })}${x.nodes ? ` · ${t(drv.key === 'tplink' ? '{n} Mesh-Knoten' : '{n} Satelliten', { n: x.nodes })}` : ''}`
             : drv.key === 'asuswrt' ? `${x.model} · Firmware ${x.firmware} · ${t('{n} Clients', { n: x.clients })} · ${t('{n} Mesh-Knoten', { n: x.nodes })}`
             : drv.key === 'proxmox' ? `Proxmox VE ${x.version} · ${t('{n} VMs und Container', { n: x.guests })}`
+            : ['esxi', 'xcpng'].includes(drv.key) ? `${x.product} ${x.version} · ${t('{n} Hosts', { n: x.nodes })} · ${t('{n} VMs', { n: x.guests })}`
             : drv.key === 'openwrt' ? `${x.name || 'OpenWrt'} · ${h(x.model || '')} · OpenWrt ${h(x.version || '')} · ${t('{n} Ports', { n: x.ports })} · ${t('{n} Clients', { n: x.clients })}${x.wifi ? ' · ' + t('{n} WLAN', { n: x.wifi }) : ''}`
             : drv.key === 'pfsense' ? `${x.name} · pfSense ${x.version} · ${t('{n} Schnittstellen', { n: x.ports })} · ${t('{n} Clients', { n: x.clients })}`
             : drv.key === 'opnsense' ? `${x.name || 'OPNsense'} · OPNsense ${x.version} · ${t('{n} Schnittstellen', { n: x.ports })} · ${t('{n} Clients', { n: x.clients })}`

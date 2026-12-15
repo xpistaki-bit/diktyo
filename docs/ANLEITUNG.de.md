@@ -655,6 +655,23 @@ pveum acl modify / --tokens 'diktyo@pve!diktyo' --roles DiktyoRead
 Das Token-Secret wird nur einmal angezeigt. Token-ID `diktyo@pve!diktyo`, Adresse eines Knotens (Port 8006) – im
 Cluster reicht einer. IP-Adressen von VMs kommen über den QEMU Guest Agent.
 
+### VMware ESXi / vCenter und XCP-ng
+
+Beide werden wie Proxmox übernommen: Hosts als Gerät vom Typ Hypervisor, VMs mit MAC, IP, Portgruppe bzw. Netzwerk und
+VLAN-Tag, „virtuell“ mit ihrem Host verbunden; die VLANs erscheinen im VLAN-Plan. Start/Stopp aus díktyo gibt es hier
+nicht – die Integrationen lesen nur.
+
+- **+ VMware ESXi**: Adresse des ESXi-Hosts oder des vCenter (HTTPS). Am besten einen eigenen Benutzer anlegen
+  (ESXi Host Client: *Verwalten → Sicherheit und Benutzer → Benutzer*) und ihm am Host unter *Aktionen →
+  Berechtigungen* die Rolle **Nur lesen** geben; bei vCenter die Rolle *Read-only* auf oberster Ebene. díktyo liest je
+  Host Version, Hardware (Hersteller, Modell) und die Portgruppen mit VLAN-ID, je VM Name, Zustand, Gastbetriebssystem,
+  Netzwerkkarten mit MAC und Portgruppe und die IP-Adressen. Die IPs kommen aus den **VMware Tools** (open-vm-tools);
+  ohne sie bleiben MAC und Portgruppe. Vorlagen werden übersprungen.
+- **+ XCP-ng** (auch Citrix Hypervisor/XenServer): Adresse des **Pool-Masters** – ist es ein Pool-Mitglied, fragt
+  díktyo selbst beim Master nach –, Benutzer `root` oder ein Benutzer mit Rolle *read-only*. díktyo liest die Hosts des
+  Pools und alle VMs (ohne Vorlagen, Snapshots und Dom0) mit MAC, Netzwerk, VLAN-Tag (aus der PIF des Netzwerks),
+  IP-Adressen und Betriebssystem aus den Gast-Werkzeugen (*xe-guest-utilities*).
+
 ### Home Assistant
 
 1. Adresse mit IP: `http://192.168.50.9:8123`.
@@ -1013,7 +1030,7 @@ erlaubt – die `docker-compose.yml` dafür steht im Einrichtungsdialog (lesen: 
 erreichbar lassen. Container erscheinen als virtuelle Geräte am Docker-Host (Image als Modell, laufend = online);
 Starten, Stoppen und Neustarten über *Aktionen*. díktyo stoppt weder sich selbst noch den Socket-Proxy.
 
-**Hinweis:** OPNsense, OpenWrt, Docker, devolo, ONVIF-Kameras, EdgeRouter, Synology Router, Speedport, Vodafone Station, TP-Link und die Netgear-Zusatzwerte sind nach der Dokumentation gebaut und gegen
+**Hinweis:** OPNsense, OpenWrt, Docker, devolo, ONVIF-Kameras, EdgeRouter, Synology Router, ESXi, XCP-ng, Speedport, Vodafone Station, TP-Link und die Netgear-Zusatzwerte sind nach der Dokumentation gebaut und gegen
 nachgebildete Geräte getestet, noch nicht an echter Hardware.
 
 ### Portfreigaben und UPnP

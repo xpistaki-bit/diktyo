@@ -262,7 +262,7 @@ def _slim_view(driver, res):
                     clients=len(res.get("clients", [])), online=sum(1 for x in res.get("clients", []) if x["online"]),
                     wlan=sum(1 for x in res.get("clients", []) if x["online"] and x["medium"] == "wlan"),
                     guest=res.get("guest") or [], sdn=bool(res.get("sdn")), lacp=res.get("lacp"))
-    if driver == "proxmox":
+    if driver in ("proxmox", "esxi", "xcpng"):
         return dict(info=res.get("info"), nodes=res.get("nodes"), guests=len(res.get("guests", [])),
                     running=sum(1 for g in res.get("guests", []) if g["running"]))
     if driver == "homeassistant":
@@ -753,19 +753,28 @@ def _auto_set(c, did, software="", manufacturer="", model="", inherit_from=None)
         c.execute(f"UPDATE devices SET {', '.join(k + '=?' for k in sets)} WHERE id=?", (*sets.values(), did))
 
 
+HYPERVISORS = {"proxmox": ("Proxmox", "Proxmox VE"), "esxi": ("VMware", "VMware ESXi"), "xcpng": ("XCP-ng", "XCP-ng")}
+
+
 def apply_proxmox(c, row, res):
+    """Hypervisor (Proxmox VE, VMware ESXi/vCenter, XCP-ng): Knoten als Hypervisor, VMs/Container mit MAC, IP, Bridge bzw.
+    Portgruppe und VLAN-Tag (data.proxmox – auch für ESXi/XCP-ng, damit der VLAN-Plan die Gäste kennt), virtuelle Verbindung
+    zum Host."""
     pid, ts = row["profile_id"], now()
+    src = row["driver"] if row["driver"] in HYPERVISORS else "proxmox"
+    maker, label = HYPERVISORS[src]
     node_dev, new, links, own = {}, 0, 0, None
     for n in res.get("nodes", []):
         did = _find_device(c, pid, ip=n["ip"], name=n["name"])
         if not did:
-            did = _new_device(c, pid, n["name"], "hypervisor", "", [n["ip"]], "proxmox", data=dict(proxmox=dict(node=n["name"])))
+            did = _new_device(c, pid, n["name"], "hypervisor", "", [n["ip"]] if n["ip"] else [], src, data=dict(proxmox=dict(node=n["name"], hv=src)))
             new += 1
         node_dev[n["name"]] = did
-        runner._set_online(c, did, 1 if n["online"] else 0, ts, "proxmox")
-        ver = (res.get("info") or {}).get("version")
+        runner._set_online(c, did, 1 if n["online"] else 0, ts, src)
+        ver = n.get("product") or ((res.get("info") or {}).get("version") and f"{label} {res['info']['version']}")
         if ver:
-            _auto_set(c, did, software=f"Proxmox VE {ver}")
+            _auto_set(c, did, software=ver if src != "proxmox" else f"Proxmox VE {res['info']['version']}",
+                      manufacturer=n.get("vendor") or "", model=n.get("model") or "")
         if n["ip"] == row["host"] or own is None:
             own = did if n["ip"] == row["host"] else own
     if own is None and node_dev:
@@ -775,13 +784,13 @@ def apply_proxmox(c, row, res):
     for g in res.get("guests", []):
         net = (g["nets"] or [{}])[0]
         mac = net.get("mac", "")
-        typ = "vm" if g["kind"] == "qemu" else "container"
-        meta = dict(proxmox=dict(vmid=g["vmid"], node=g["node"], kind=g["kind"], bridge=net.get("bridge", ""), tag=net.get("tag", ""),
+        typ = "container" if g["kind"] == "lxc" else "vm"
+        meta = dict(proxmox=dict(**({"vmid": g["vmid"]} if src == "proxmox" else {"hv": src, "id": g["vmid"]}), node=g["node"], kind=g["kind"], bridge=net.get("bridge", ""), tag=net.get("tag", ""),
                                  running=g["running"],  # alle Netzwerkkarten (VLAN-Plan: ein Gast kann in mehreren VLANs sein)
                                  nets=[dict(key=n.get("key", ""), bridge=n.get("bridge", ""), tag=n.get("tag", "")) for n in g["nets"] or []][:16]))
         did = _find_device(c, pid, mac, (g["ips"] or [""])[0])
         if not did:
-            did = _new_device(c, pid, g["name"], typ, mac, g["ips"], "proxmox", data=meta)
+            did = _new_device(c, pid, g["name"], typ, mac, g["ips"], src, data=meta)
             new += 1
         else:
             d = c.execute("SELECT data FROM devices WHERE id=?", (did,)).fetchone()
@@ -794,12 +803,13 @@ def apply_proxmox(c, row, res):
             if g["ips"] and not c.execute("SELECT 1 FROM ip_addresses WHERE device_id=?", (did,)).fetchone():
                 for ip in g["ips"]:
                     c.execute("INSERT INTO ip_addresses(profile_id, device_id, interface_id, address, kind, source) VALUES(?,?,?,?,?,?)",
-                              (pid, did, nic["id"], ip, runner._ip_kind(c, pid, ip), "proxmox"))
-        runner._set_online(c, did, 1 if g["running"] else 0, ts, "proxmox")
+                              (pid, did, nic["id"], ip, runner._ip_kind(c, pid, ip), src))
+        runner._set_online(c, did, 1 if g["running"] else 0, ts, src)
         host = node_dev.get(g["node"])
         # vom Hypervisor übernehmen: Software, „Hardware“ (virtuell), Standort – nur wo nichts von Hand eingetragen ist
-        _auto_set(c, did, software=g.get("os") or "", manufacturer="Proxmox", model="QEMU-VM" if g["kind"] == "qemu" else "LXC-Container", inherit_from=host)
-        if host and host != did and set_auto_uplink(c, pid, did, host, "virtual", source="proxmox"):
+        vmodel = {"qemu": "QEMU-VM", "lxc": "LXC-Container"}.get(g["kind"]) or f"{label}-VM"
+        _auto_set(c, did, software=g.get("os") or "", manufacturer=maker, model=vmodel, inherit_from=host)
+        if host and host != did and set_auto_uplink(c, pid, did, host, "virtual", source=src):
             links += 1
     return dict(device_id=own, nodes=len(node_dev), guests=len(res.get("guests", [])), running=sum(1 for g in res.get("guests", []) if g["running"]),
                 new=new, links=links)
@@ -1478,6 +1488,6 @@ def apply_devolo(c, row, res):
                 clients=sum(len(a.get("clients", [])) for a in adapters))
 
 
-APPLY = {"fritzbox": apply_fritz, "snmp": apply_snmp, "asuswrt": apply_asus, "netgear": apply_asus, "speedport": apply_asus, "vodafone": apply_asus, "tplink": apply_asus, "proxmox": apply_proxmox, "homeassistant": apply_ha,
+APPLY = {"fritzbox": apply_fritz, "snmp": apply_snmp, "asuswrt": apply_asus, "netgear": apply_asus, "speedport": apply_asus, "vodafone": apply_asus, "tplink": apply_asus, "proxmox": apply_proxmox, "esxi": apply_proxmox, "xcpng": apply_proxmox, "homeassistant": apply_ha,
          "omada": apply_controller, "unifi": apply_controller, "mikrotik": apply_mikrotik, "opnsense": apply_mikrotik, "openwrt": apply_mikrotik, "pfsense": apply_mikrotik, "edgeos": apply_mikrotik, "srm": apply_asus, "docker": apply_docker,
          "shelly": apply_shelly, "onvif": apply_onvif, "printer": apply_printer, "dnsfilter": apply_dnsfilter, "devolo": apply_devolo, "dhcpleases": apply_leases, "nas": apply_nas, "radio": apply_radio, "overlay": apply_overlay, "ntopng": apply_ntopng}
