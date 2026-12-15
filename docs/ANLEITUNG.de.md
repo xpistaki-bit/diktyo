@@ -1237,6 +1237,29 @@ gibt es die Art *Auffälligkeit* (E-Mail, ntfy, Webhook, Home Assistant). díkty
 díktyo nicht sieht, kann es nicht melden: Wohin ein Gerät Verbindungen aufbaut, weiß es nur mit ntopng – eine
 Frühwarnung, kein Einbruchserkennungssystem.
 
+### Topologie B (Hybrid-Ansicht)
+
+Der Reiter **Topologie B** zeigt dasselbe Netz anders, von oben nach unten:
+
+- **Infrastruktur als Graph:** Internet → Router → Switch und Access Points → Hosts (Proxmox usw.). Diese Knoten
+  bleiben immer groß und lesbar, mit Name, Modell, IP-Adresse, belegten Ports und Statuspunkt; offline rot umrandet.
+- **Endgeräte als Gruppen-Karte:** Was an einem Gerät hängt und selbst keine Infrastruktur ist, steht je Verbindungsart
+  in einer Karte („4 WLAN-Geräte“, „3 VMs / Container“, „3 LAN-Geräte“) – mit **einer** Linie statt einer Linie je
+  Gerät. Kleine Gruppen (bis 6) sind aufgeklappt als Raster aus Mini-Kacheln (Statuspunkt, Name, IP, Port oder
+  Durchsatz), größere zugeklappt mit Zähler und Statuspunkten. **Offline-Geräte stehen zuerst und sind rot umrandet.**
+  „+“/„−“ klappt eine Gruppe auf und zu, oben gibt es „Alle Gruppen aufklappen“ und „Alle zuklappen“.
+- **Werte an den Linien** stehen in einer kleinen Pille auf der Linie: Port („Port 5“, „LAN 1“, „LAG 2×1G“) und mit
+  *Durchsatz* die aktuelle Rate; bei Gruppen die Summe. Linienfarben und -muster sind dieselben wie in der Topologie
+  (LAN durchgezogen, WLAN gestrichelt, Mesh gepunktet …) und folgen dem Theme.
+- **Liste rechts:** Ein Klick auf ein Gerät oder eine Gruppe öffnet rechts eine Leiste. Bei einem Gerät stehen dort
+  Status, IP, MAC und Ports mit *Bearbeiten*, *Detailansicht* und *Ping*, darunter alle direkt angeschlossenen Geräte.
+  Die Tabelle lässt sich filtern (Name, IP, MAC) und per Klick auf die Spaltenköpfe sortieren (Status, Name, IP,
+  Verbindung, Durchsatz, zuletzt gesehen); Offline steht zuerst. Ein Klick auf eine Zeile oder Kachel öffnet das Gerät.
+- **Suche oben:** hebt Treffer hervor; **Enter** klappt die Gruppe mit dem nächsten Treffer auf und rückt ihn in die
+  Mitte. Ziehen verschiebt die Fläche, das Mausrad zoomt; *Einpassen* richtet sich nach der Breite und bleibt lesbar.
+
+Die klassische **Topologie** mit verschiebbaren Knoten, eigenen Gruppen, Filtern und Export bleibt unverändert.
+
 ## 7. Konfigurations-Backups der Geräte
 
 - FRITZ!Box (mit Benutzer), ASUS-Router, OPNsense, OpenWrt und Switches per SSH sichern ihre Konfiguration wöchentlich oder täglich

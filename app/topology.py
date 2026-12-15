@@ -143,7 +143,7 @@ def build(c, pid, expanded=(), status="confirmed", traffic=False, filt=None):
                 groups[m] = dict(label="", color="", kind="medium", members=ks)
                 for k in ks:
                     member_of[k["id"]] = m
-        collapsed = {key for key in groups if f"{d['id']}:{key}" not in expanded}
+        collapsed = set() if "*" in expanded else {key for key in groups if f"{d['id']}:{key}" not in expanded}  # *: alles aufgeklappt (Topologie B)
         ys = []
         shown = [k for k in kids if member_of.get(k["id"]) not in collapsed]
         leaf_ids = {k["id"] for k in shown if not children.get(k["id"])}

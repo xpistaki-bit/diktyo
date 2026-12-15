@@ -61,6 +61,11 @@ def test_topology_tree_and_groups():
     # Gruppe aufklappen
     t2 = cl.get(f"{P}/topology?expanded={d['ap']['id']}:wlan").json()
     assert not [n for n in t2["nodes"] if n["kind"] == "group"] and sum(1 for n in t2["nodes"] if n.get("type") == "phone") == 6
+    # Topologie B: expanded=* klappt alle Gruppen auf, jedes Handy hängt mit WLAN-Kante am Access Point
+    t3 = cl.get(f"{P}/topology?expanded=*").json()
+    phones = {n["id"] for n in t3["nodes"] if n.get("type") == "phone"}
+    assert not [n for n in t3["nodes"] if n["kind"] == "group"] and len(phones) == 6
+    assert {e["target"] for e in t3["edges"] if e["source"] == f"d{d['ap']['id']}" and e["medium"] == "wlan"} >= phones
 
 
 def test_internet_node_from_fritzbox():

@@ -615,6 +615,15 @@ shows progress and reloads into the new version. The web app never runs anything
 branch live in `/opt/diktyo/update.conf`. Existing installations get the update service with their next update via
 `update-proxmox.sh`. Docker: rebuild with `git pull && docker compose up -d --build`.
 
+## Topology B
+
+A second topology tab shows the network top-down as a hybrid: infrastructure (internet, router, switches, access
+points, hosts) as a graph with large, readable nodes, and the end devices behind each one as a single cluster card per
+link type (Wi-Fi, LAN, VMs/containers) – collapsed as a counter with status dots or expanded as a grid of mini tiles,
+offline devices first with a red border. Port and throughput values sit in small pills on the lines. Clicking a device
+or cluster opens a side drawer with a searchable, sortable table (status, name, IP, link, throughput, last seen). Line
+colours and dash patterns follow the active theme, as in the classic topology.
+
 ## Password managers
 
 Secret fields for devices and services (SMTP, OIDC, backup passphrase, API keys, integrations) are marked as
