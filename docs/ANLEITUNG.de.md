@@ -501,6 +501,23 @@ nach 15 Minuten kommt die Benachrichtigung *Integration gestört*. Endet die Abf
   Datei bei jedem Export andere Zufallsbytes enthält, vergleicht díktyo den entschlüsselten Inhalt – eine unveränderte
   Konfiguration wird nicht erneut abgelegt.
 
+### Netgear-Router und Orbi
+
+*Integrationen → + Netgear / Orbi* liest über die Schnittstelle, die auch die Netgear-App nutzt („SOAP“, früher Genie):
+
+- **Router bzw. Orbi-Basis** mit Modell, Seriennummer, Firmware und **Update-Hinweis** (Netgear prüft selbst, ob es
+  neue Firmware gibt), Betriebsart (Router oder Access Point).
+- **Verbundene Geräte** mit Name, IP, MAC, Verbindung (LAN oder WLAN mit Band 2,4/5/6 GHz), **Signal** (erscheint in
+  Topologie B), Netzname (Gastnetze werden erkannt) und ob das Gerät am Router gesperrt ist.
+- **Orbi-Satelliten** als Mesh-Knoten mit Firmware und Backhaul (Funk oder LAN); Clients hängen in der Topologie am
+  Satelliten, mit dem sie verbunden sind (sofern die Firmware den Zugangspunkt meldet).
+
+Einrichten: Adresse des Routers bzw. der Orbi-Basis, Benutzer `admin`, das **Admin-Passwort** der Weboberfläche. Den
+Port leer lassen – díktyo probiert 5000, 80 und 443 (HTTPS, neuere Nighthawk-Firmware). Die Integration liest nur.
+**Switches:** managed Netgear-Switches (GS7xx, M4xxx) über *+ Switch (SNMP)* einbinden (Hersteller-Profil Netgear);
+die Plus-Switches (GS1xxE/GS3xxEP) haben weder SNMP noch eine Schnittstelle und bleiben von Hand dokumentiert.
+Ältere Router ohne erweiterte Geräteliste liefern nur Name, IP, MAC und LAN/WLAN.
+
 ### WLAN-Kanäle und Nachbarnetze (FRITZ!Box, ASUS)
 
 Im Reiter *Integrationen* erscheint unter den Karten die Tafel **WLAN-Kanäle**, sobald eine FRITZ!Box- oder

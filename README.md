@@ -377,6 +377,9 @@ The tab **Integrations** connects devices that díktyo queries directly (read-on
   finds the others in the powerline network and shows firmware with update hint, data rates between the adapters,
   devices on their LAN ports and Wi-Fi devices. Adapters are linked with the link type "Powerline" (adapter at the
   router is the root). Read only; older dLAN adapters that only know dLAN Cockpit cannot be queried.
+- **Netgear router / Orbi** (SOAP interface of the Netgear app): model, firmware with update hint, attached devices
+  with Wi-Fi band, signal, SSID and access point, Orbi satellites as mesh nodes with backhaul. Admin user and password;
+  port 5000, 80 or 443 is found automatically. Read-only. Managed Netgear switches use SNMP.
 - **ASUS router with AiMesh** (for example ExpertWiFi EBM68): clients with name, IP, MAC, Wi-Fi band and the mesh
   node they are connected to, plus the mesh nodes with their backhaul (mesh or LAN). Sign in with the router's admin
   account (web interface, usually HTTPS port 8443). ASUS allows only one admin session at a time; díktyo keeps its

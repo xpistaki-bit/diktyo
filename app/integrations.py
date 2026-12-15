@@ -244,6 +244,12 @@ def _slim(driver, res):
 
 
 def _slim_view(driver, res):
+    if driver == "netgear":
+        cl = res.get("clients", [])
+        return dict(info=res.get("info"), nodes=[{k: n[k] for k in ("name", "model", "ip", "online", "wired_backhaul", "firmware")} for n in res.get("nodes", [])],
+                    clients=len(cl), online=sum(1 for x in cl if x["online"]), wlan=sum(1 for x in cl if x["online"] and x["medium"] == "wlan"),
+                    bands={b: sum(1 for x in cl if x.get("band") == b) for b in ("2.4 GHz", "5 GHz", "6 GHz") if any(x.get("band") == b for x in cl)},
+                    blocked=sum(1 for x in cl if x.get("blocked")))
     if driver == "asuswrt":
         return dict(info=res.get("info"), traffic=res.get("traffic"), wan=res.get("wan"), analyzer=res.get("analyzer"),
                     nodes=[{k: n[k] for k in ("name", "model", "ip", "online", "wired_backhaul")} for n in res.get("nodes", [])],
@@ -648,9 +654,13 @@ def _new_device(c, pid, name, typ, mac="", ips=(), source="auto", model_text="",
 
 
 def apply_asus(c, row, res):
+    """ASUS (AiMesh) und Netgear/Orbi: Hauptrouter, Mesh-Knoten bzw. Satelliten mit Uplink, Clients am Zugangspunkt."""
     pid, info = row["profile_id"], res.get("info") or {}
+    src = row["driver"] if row["driver"] in ("asuswrt", "netgear") else "asuswrt"
+    vendor = "NETGEAR" if src == "netgear" else "ASUS"
     oui.ensure(lambda *a: None)
-    main = _own_device(c, row, info.get("model") or "ASUS-Router", info.get("model", ""), info.get("mac", ""), "mesh", "ASUS")
+    main = _own_device(c, row, info.get("model") or f"{vendor.title() if src == 'netgear' else vendor}-Router", info.get("model", ""), info.get("mac", ""),
+                       "mesh" if src == "asuswrt" or res.get("nodes") else "router", vendor)
     ap_owner, links, new_nodes = {}, 0, 0
     for mac in [info.get("mac", "")]:
         if mac:
@@ -662,16 +672,17 @@ def apply_asus(c, row, res):
         else:
             did = _find_device(c, pid, n["mac"], n["ip"])
             if not did:
-                did = _new_device(c, pid, n["name"] or n["model"] or "AiMesh-Knoten", "mesh", n["mac"], [n["ip"]], "asuswrt", n["model"], "ASUS")
+                did = _new_device(c, pid, n["name"] or n["model"] or ("Orbi-Satellit" if src == "netgear" else "AiMesh-Knoten"), "mesh", n["mac"],
+                                  [n["ip"]] if n["ip"] else [], src, n["model"], vendor)
                 new_nodes += 1
-            runner._set_online(c, did, 1 if n["online"] else 0, now(), "asuswrt")
-            if n.get("firmware"):  # AiMesh aktualisiert Knoten gleichen Modells mit dem Hauptrouter
+            runner._set_online(c, did, 1 if n["online"] else 0, now(), src)
+            if n.get("firmware"):  # AiMesh/Orbi aktualisieren Knoten gleichen Modells mit dem Hauptrouter
                 from . import health
                 from .drivers.asuswrt import fw_version
                 mfw = res.get("firmware") or {}
                 same = (n.get("model") or "").replace("ExpertWiFi ", "") == (info.get("model") or "").replace("ExpertWiFi ", "")
-                health.apply_firmware(c, pid, did, dict(installed=fw_version(n["firmware"]), latest=mfw.get("latest", "") if same else "",
-                                                        update=mfw.get("update") if same else None), "asuswrt")
+                health.apply_firmware(c, pid, did, dict(installed=fw_version(n["firmware"]) if src == "asuswrt" else n["firmware"].lstrip("Vv"),
+                                                        latest=mfw.get("latest", "") if same else "", update=mfw.get("update") if same else None), src)
         for m in n["aps"] + [n["mac"]]:
             ap_owner[m] = did
         node_dev.append((n, did))
@@ -679,7 +690,7 @@ def apply_asus(c, row, res):
         if did == main:
             continue
         parent = ap_owner.get(n["parent_ap"], main)
-        if parent != did and set_auto_uplink(c, pid, did, parent, "lan" if n["wired_backhaul"] else "mesh", source="asuswrt"):
+        if parent != did and set_auto_uplink(c, pid, did, parent, "lan" if n["wired_backhaul"] else "mesh", source=src):
             links += 1
     rules, index = ident.load_rules(c), ident.catalog_index(c)
     hosts, offline = [], set()
@@ -693,14 +704,14 @@ def apply_asus(c, row, res):
                  hostname=cl["name"], netbios="", mdns=None, ssdp=None, http=None, ports=[], services={}, os="")
         x["ident"] = ident.identify(rules, index, x)
         hosts.append(x)
-    stats = runner.merge(c, pid, None, hosts, probed=offline, source="asuswrt", record=False)
+    stats = runner.merge(c, pid, None, hosts, probed=offline, source=src, record=False)
     by_mac = _device_by_mac(c, pid)
     for cl in res.get("clients", []):
         d = by_mac.get(cl["mac"])
         if not d or not cl["online"]:
             continue
         parent = ap_owner.get(cl["parent_ap"], main)
-        if d["id"] != parent and set_auto_uplink(c, pid, d["id"], parent, cl["medium"], source="asuswrt"):
+        if d["id"] != parent and set_auto_uplink(c, pid, d["id"], parent, cl["medium"], source=src):
             links += 1
     return dict(device_id=main, clients=len(res.get("clients", [])), new=stats["new"] + new_nodes, nodes=len(node_dev), links=links)
 
@@ -1400,6 +1411,6 @@ def apply_devolo(c, row, res):
                 clients=sum(len(a.get("clients", [])) for a in adapters))
 
 
-APPLY = {"fritzbox": apply_fritz, "snmp": apply_snmp, "asuswrt": apply_asus, "proxmox": apply_proxmox, "homeassistant": apply_ha,
+APPLY = {"fritzbox": apply_fritz, "snmp": apply_snmp, "asuswrt": apply_asus, "netgear": apply_asus, "proxmox": apply_proxmox, "homeassistant": apply_ha,
          "omada": apply_controller, "unifi": apply_controller, "mikrotik": apply_mikrotik, "opnsense": apply_mikrotik, "openwrt": apply_mikrotik, "docker": apply_docker,
          "shelly": apply_shelly, "dnsfilter": apply_dnsfilter, "devolo": apply_devolo, "dhcpleases": apply_leases, "nas": apply_nas, "radio": apply_radio, "overlay": apply_overlay, "ntopng": apply_ntopng}

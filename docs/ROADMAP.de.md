@@ -1,6 +1,6 @@
 # díktyo – Plan, Erweiterungen und Verbesserungen
 
-Stand: Version 0.76.0 (Dezember 2026). Ideen aus NetworkOptimizer, NetAlertX, homelable, reconYa, netronome,
+Stand: Version 0.77.0 (Dezember 2026). Ideen aus NetworkOptimizer, NetAlertX, homelable, reconYa, netronome,
 ZeroTier und ntop sind in Abschnitt 4 eingeordnet (nur Ideen, kein übernommener Code). Die ausführliche Bedienung steht in [ANLEITUNG.de.md](ANLEITUNG.de.md),
 der technische Aufbau in [architecture.md](architecture.md).
 
@@ -105,6 +105,7 @@ der technische Aufbau in [architecture.md](architecture.md).
 | Bitwarden beim Update, Symbole | Passwortfelder mit gespeichertem Geheimnis bleiben leer (Platzhalter, „löschen“), damit Passwort-Manager keine ausgefüllten Felder sehen; Mesh-Symbol (EBM68 u. a.) neu gezeichnet, Kreise in Lautsprecher, Klingel, Hub, Gerät, Sensor und Standort-Gruppe korrigiert | 0.74.1 |
 | Profilbild | Foto oder Logo je Profil (Profil-Einstellungen), größere Profilkarten mit Bild bzw. Initialen, kleines Bild neben dem Profilnamen; im Browser quadratisch zugeschnitten und verkleinert, nur JPEG/PNG/WebP | 0.75.0 |
 | Passkeys | Anmelden ohne Passwort mit Fingerabdruck, Gesicht oder Geräte-PIN (WebAuthn): Passkeys in *Mein Konto* anlegen, benennen, löschen; Knopf *Mit Passkey anmelden*; ersetzt Passwort und zweiten Faktor; ohne Zusatzbibliothek (ES256, EdDSA, RS256) | 0.76.0 |
+| Netgear-Router und Orbi | Eigene Integration über die SOAP-Schnittstelle der Netgear-App: Modell, Firmware mit Update-Hinweis, verbundene Geräte mit Band, Signal, SSID, Zugangspunkt und Sperre, Orbi-Satelliten als Mesh-Knoten; Port automatisch (5000/80/443); nur lesend | 0.77.0 |
 | MikroTik und Sprache | MikroTik über die RouterOS-API (Port 8728/8729, RouterOS 6 und 7) als Standard, REST weiter wählbar, kein SSH-Backup mehr (RouterOS hat eigene Backups); alle Server-Meldungen, Aktionen, Diagnosen und gespeicherten Fehler auf Englisch, wenn Englisch gewählt ist (auch in Benachrichtigungen), Test gegen fehlende Übersetzungen; automatisch erzeugte Gerätenamen auf Englisch | 0.33.1 |
 | Netzplan-Export | Topologie als SVG, PNG (doppelte Auflösung), draw.io (Geräte mit IP/MAC/Typ/Modell/Standort als Eigenschaften) und Poster-PDF A4–A0 mit Schriftfeld, wahlweise auf A4 gekachelt mit Überlappung und Blattnummern; Gruppen aufklappbar; in Topologie und Ausgabe | 0.33 |
 
@@ -126,6 +127,7 @@ der technische Aufbau in [architecture.md](architecture.md).
 | Shelly / Tasmota | gegen nachgebildete Geräte (Gen1, Gen2/3, Tasmota) getestet | Nutzer |
 | Pi-hole / AdGuard Home | gegen nachgebildete APIs (Pi-hole v6/v5, AdGuard) getestet | Nutzer |
 | Netgear (SNMP-Profil: Inventar-, Temperatur-OIDs) | gegen simulierten SNMP-Agenten getestet; die Netgear-OIDs stammen aus der FASTPATH-MIB, an echten Switches ungeprüft | Nutzer mit Netgear |
+| Netgear-Router / Orbi (SOAP) | gegen nachgebildete SOAP-Antworten nach der Beschreibung der Netgear-App-Schnittstelle getestet (GetAttachDevice2, alte Liste, Satelliten); Feldnamen der Satelliten-Antwort je Firmware tolerant gelesen, an echten Routern ungeprüft | Nutzer mit Netgear/Orbi |
 | devolo Powerline | Protokoll nach der devolo-Geräte-API (mDNS, Protobuf, Digest) gegen nachgebildete Antworten getestet, noch nicht an echten Adaptern | Nutzer mit devolo |
 | VLANs aus UniFi/Omada/OPNsense/MikroTik | nach API-Beschreibungen gegen nachgebildete Antworten getestet; UniFi-Port-VLANs kommen aus der klassischen API (ob der API-Schlüssel dort reicht, ist ungeprüft), Omada-Endpunkt networks-detail aus der Open-API-Spezifikation | Tester mit UniFi/Omada/MikroTik |
 | OpenWrt | gegen nachgebildete ubus-Antworten (OpenWrt 24.10, DSA) getestet, noch nicht an einem echten Router; ACL-Beispiel ungeprüft | Nutzer mit OpenWrt |
