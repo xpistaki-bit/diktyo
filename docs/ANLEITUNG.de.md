@@ -6,6 +6,8 @@ eine grafische Topologie, Netzscan mit Geräteerkennung, Online-Überwachung und
 
 > **Neu hier?** Die bebilderte Kurzfassung [Erste Schritte](ERSTE-SCHRITTE.de.md) zeigt in 15 Minuten, wo du klickst:
 > installieren, scannen, Router verbinden, fertig.
+>
+> **Erst mal schauen?** Das [Intro-Video](media/diktyo-intro-de.mp4) (80 Sekunden) führt von der Anmeldung durch alle Reiter.
 
 ## 1. Installation
 

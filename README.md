@@ -11,6 +11,15 @@ in German and English.
 
 [![Topology with live throughput](docs/img/start/en-08-topology.webp)](docs/GETTING-STARTED.md)
 
+## Intro video
+
+A 80-second tour – from sign-in through every tab (recorded on an anonymised copy of a real home network with
+about 90 devices):
+
+[![díktyo intro – tour through all tabs](docs/media/diktyo-intro.gif)](docs/media/diktyo-intro-en.mp4)
+
+Full video: [English](docs/media/diktyo-intro-en.mp4) · [Deutsch](docs/media/diktyo-intro-de.mp4)
+
 > **Status: v0.65 – MVP (M0–M6) complete, phase 2 in progress.** German step-by-step guide:
 > [docs/ANLEITUNG.de.md](docs/ANLEITUNG.de.md). Plan, add-ons and improvements: [docs/ROADMAP.de.md](docs/ROADMAP.de.md).
 
