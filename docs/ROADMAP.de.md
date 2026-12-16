@@ -1,6 +1,6 @@
 # díktyo – Plan, Erweiterungen und Verbesserungen
 
-Stand: Version 0.94.1 (Dezember 2026). Ideen aus NetworkOptimizer, NetAlertX, homelable, reconYa, netronome,
+Stand: Version 0.95.0 (Dezember 2026). Ideen aus NetworkOptimizer, NetAlertX, homelable, reconYa, netronome,
 ZeroTier und ntop sind in Abschnitt 4 eingeordnet (nur Ideen, kein übernommener Code). Die ausführliche Bedienung steht in [ANLEITUNG.de.md](ANLEITUNG.de.md),
 der technische Aufbau in [architecture.md](architecture.md).
 
@@ -129,6 +129,7 @@ der technische Aufbau in [architecture.md](architecture.md).
 | ntopng-Warnungen, Reiter, Weltkarte sparsam | ntopng: Warnungen der letzten 24 h (Flow/Host) alle 5 Minuten, je Art zusammengefasst mit Geräten unter Sicherheit und im MCP `security_check`, Kennzahlen (Flows mit Warnung/Fehler, auffällige Hosts) und Top-Anwendungen auf der Karte; Topologie A/B in einem Reiter mit Umschalter; Ausgabe und Integrationen (hervorgehoben) rechts; Weltkarte: langsamere Animation nur für die 20 größten Orte, stille Punktkarten-Ebene, Pause außerhalb der Sicht, Schalter *Animation* | 0.93.0 |
 | Hilfe-Suche, ntopng Live-Warnungen | Lupe oben rechts (auch `/`, Strg+K): Reiter, Seiten, Integrationen und Abschnitte der Anleitung mit Weg in díktyo und Link auf GitHub, Enter öffnet direkt den Integrationsdialog; Index aus Anleitung/README im Browser. ntopng: Warnungen aktiver Flows (wie „Live Flows“), Hinweise eingeklappt, Router mit NAT markiert; doppelte IPs: bestätigtes Gerät gewinnt (auch Weltkarte). CodeQL: Adresszeilen-Wert nicht mehr in HTML | 0.94.0 |
 | ntopng-Warnungen sofort | *Jetzt abfragen* und das erste Abfragen nach einem Update lesen die ntopng-Warnungen sofort statt erst nach bis zu 5 Minuten | 0.94.1 |
+| Matter-Bridges | Geräte hinter einer Matter-Bridge (z. B. Türschloss hinter einem SwitchBot Hub) werden eigene Geräte am Gerät der Bridge (Verbindungsart Funk), die Bridge wird Smart-Home-Hub; Tasmota-Endpunkte (gleiche MAC) zählen nicht doppelt; Matter-Bezeichnungen aus Null-Bytes werden ignoriert; Karte zeigt „Hinter Bridges“. Getestet mit Matter-Server 9.3 (matter.js) | 0.95.0 |
 | MikroTik und Sprache | MikroTik über die RouterOS-API (Port 8728/8729, RouterOS 6 und 7) als Standard, REST weiter wählbar, kein SSH-Backup mehr (RouterOS hat eigene Backups); alle Server-Meldungen, Aktionen, Diagnosen und gespeicherten Fehler auf Englisch, wenn Englisch gewählt ist (auch in Benachrichtigungen), Test gegen fehlende Übersetzungen; automatisch erzeugte Gerätenamen auf Englisch | 0.33.1 |
 | Netzplan-Export | Topologie als SVG, PNG (doppelte Auflösung), draw.io (Geräte mit IP/MAC/Typ/Modell/Standort als Eigenschaften) und Poster-PDF A4–A0 mit Schriftfeld, wahlweise auf A4 gekachelt mit Überlappung und Blattnummern; Gruppen aufklappbar; in Topologie und Ausgabe | 0.33 |
 

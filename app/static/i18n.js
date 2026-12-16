@@ -1731,6 +1731,7 @@ Object.assign(window.I18N_EN, {
   "Router-fähig": "Router-capable",
   "Endgerät (schlafend)": "End device (sleepy)",
   "Matter über WLAN/LAN": "Matter over Wi-Fi/LAN",
+  "Hinter Bridges": "Behind bridges",
   "Thread-Signal (schwächstes zuerst)": "Thread signal (weakest first)",
   "Signal zum Elternknoten: über −70 dBm gut, unter −80 dBm schwach. Hilft oft: ein Thread-Router (Steckdose, Lampe mit Dauerstrom) in der Nähe.": "Signal to the parent node: above −70 dBm good, below −80 dBm weak. Often helps: a Thread router (plug, permanently powered lamp) nearby.",
   "díktyo liest nur: Funkgeräte mit Hersteller, Modell, Rolle, Verbindungsqualität (LQI bzw. Signal in dBm) und Erreichbarkeit; sie hängen in der Topologie als eigene Gruppe am Koordinator, am Thread-Netz bzw. an ihrem Router.": "díktyo only reads: radio devices with vendor, model, role, link quality (LQI or signal in dBm) and reachability; in the topology they hang as their own group on the coordinator, the Thread network or their router.",

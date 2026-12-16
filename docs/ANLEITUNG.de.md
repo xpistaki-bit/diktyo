@@ -1015,6 +1015,9 @@ der Knotennummer). Nur lesend.
     listet das Signal je Gerät, schwächstes zuerst, mit der Thread-Rolle (Leader, Router, Endgerät, schlafend).
   - **Matter über WLAN oder LAN** ordnet díktyo per MAC bzw. IP vorhandenen Geräten zu (Hersteller, Modell, Firmware am
     Gerät); unbekannte kommen in den Posteingang. Ihre Verbindung kommt weiter vom Router, nicht vom Thread-Netz.
+  - **Geräte hinter einer Matter-Bridge** (z. B. ein Türschloss hinter einem SwitchBot Hub) legt díktyo als eigene Geräte an
+    und hängt sie per Funk an das Gerät der Bridge; die Bridge selbst wird *Smart-Home-Hub*. Geräte wie Tasmota, die sich
+    nur selbst als Bridge melden, zählen nicht doppelt.
   - Den Gerätetyp (Lampe, Steckdose, Sensor, Thermostat) nimmt díktyo aus dem Matter-Gerätetyp, den Namen aus der
     Matter-Bezeichnung oder aus Hersteller und Produkt. Namen aus Home Assistant übernimmt die Home-Assistant-Integration
     nur für Geräte mit MAC – Thread-Geräte benennst du bei Bedarf in díktyo um.

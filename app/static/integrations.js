@@ -1095,12 +1095,13 @@ function vpnCard(i) {
 
 function matterCard(i, ns) {
   const inf = (i.result || {}).info || {}, s = i.summary || {};
-  const th = ns.filter(n => n.role !== 'ip'), off = ns.filter(n => n.online === false);
+  const th = ns.filter(n => n.role !== 'ip' && n.role !== 'bridged'), off = ns.filter(n => n.online === false);
   const role = { leader: t('Leader'), router: t('Router'), reed: t('Router-fähig'), end: t('Endgerät'), sleepy: t('Endgerät (schlafend)') };
   const sig = th.filter(n => n.rssi != null).sort((a, b) => a.rssi - b.rssi);
   return `<div class="kv"><span>Matter-Server <b>${h(inf.version || '')}</b></span>
       ${inf.thread ? `<span>Thread${inf.network ? ` „${h(inf.network)}“` : ''}${inf.channel ? `, ${t('Kanal')} ${h(inf.channel)}` : ''}: <b>${inf.thread}</b> (${th.filter(n => n.role === 'router').length} ${t('Router')})</span>` : ''}
       ${inf.ip ? `<span>${t('Matter über WLAN/LAN')}: <b>${inf.ip}</b></span>` : ''}
+      ${inf.bridged ? `<span>${t('Hinter Bridges')}: <b>${inf.bridged}</b></span>` : ''}
       ${off.length ? `<span class="warnc">${t('{n} nicht erreichbar', { n: off.length })}</span>` : ''}</div>
     ${sig.length ? `<details><summary class="small">${t('Thread-Signal (schwächstes zuerst)')}</summary><div class="table-wrap"><table class="compact"><thead><tr><th>${t('Gerät')}</th><th>${t('Rolle')}</th><th>${t('Signal')}</th><th></th></tr></thead><tbody>
       ${sig.slice(0, 40).map(n => `<tr><td>${h(n.name)}</td><td class="small">${role[n.thread_role] || ''}</td>

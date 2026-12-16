@@ -131,3 +131,46 @@ def test_matter_apply_and_topology(monkeypatch):
         t = topology.build(c, pid, expanded=["*"])
     door = next(n for n in t["nodes"] if n.get("name") == "Fenster Bad")
     assert door["signal"] == -71 and door["signal_src"] == "Thread"
+
+
+BRIDGE_NODES = [
+    # Bridge (Aggregator) über WLAN, Bezeichnung nur Null-Bytes, dahinter ein Türschloss (eigene Seriennummer, keine MAC)
+    {"node_id": 7, "available": True, "attributes": {
+        "0/40/1": "SwitchBot", "0/40/3": "SwitchBot Hub Mini", "0/40/5": "\x00" * 32, "0/49/65532": 1,
+        "0/51/0": [{"1": True, "4": B64([2, 0, 0x5E, 0, 0x0A, 7]), "5": [B64([192, 0, 2, 70])], "7": 1}],
+        "1/29/0": [{"0": 14, "1": 1}], "2/29/0": [{"0": 19, "1": 1}, {"0": 10, "1": 2}],
+        "2/57/1": "SwitchBot", "2/57/3": "Lock Pro", "2/57/5": "Haustür", "2/57/15": "FB192C6F0EAA", "2/57/17": True}},
+    # Tasmota: meldet sich als Bridge, die Endpunkte beschreiben aber nur die Steckdose selbst (gleiche MAC)
+    {"node_id": 8, "available": True, "attributes": {
+        "0/40/1": "Tasmota", "0/40/3": "Steckdose", "0/40/5": "Steckdose", "0/49/65532": 4,
+        "0/51/0": [{"1": True, "4": B64([2, 0, 0x5E, 0, 0x0A, 8]), "5": [B64([192, 0, 2, 71])], "7": 2}],
+        "1/29/0": [{"0": 14, "1": 1}], "2/29/0": [{"0": 266, "1": 2}, {"0": 19, "1": 1}], "3/29/0": [{"0": 770, "1": 2}, {"0": 19, "1": 1}],
+        "2/57/3": "Steckdose", "2/57/15": "02:00:5E:00:0A:08", "2/57/18": "02:00:5E:00:0A:08", "2/57/17": True,
+        "3/57/3": "Steckdose", "3/57/15": "02:00:5E:00:0A:08", "3/57/18": "02:00:5E:00:0A:08", "3/57/17": True}},
+]
+
+
+def test_parse_matter_bridge():
+    info, nodes = radio.parse_matter(BRIDGE_NODES, {})
+    by = {n["key"]: n for n in nodes}
+    assert info["bridged"] == 1 and info["ip"] == 2 and info["thread"] == 0 and not any(n["role"] == "coordinator" for n in nodes)
+    hub, plug, lock = by["matter-7"], by["matter-8"], by["matter-7-2"]
+    assert hub["name"] == "SwitchBot SwitchBot Hub Mini" and hub["type"] == "hub"  # keine Null-Bytes, nicht „Steckdose“ wegen „Switch…“
+    assert plug["type"] == "plug" and not any(k.startswith("matter-8-") for k in by)  # Tasmota-Endpunkte sind kein eigenes Gerät
+    assert lock["name"] == "Haustür" and lock["role"] == "bridged" and lock["parent"] == "matter-7" and lock["online"] and lock["model"] == "Lock Pro"
+
+
+def test_matter_apply_bridge(monkeypatch):
+    cl = login()
+    pid = cl.post("/api/profiles", json={"name": "Matter-Bridge"}, headers=H).json()["profile"]["id"]
+    hub = cl.post(f"/api/profiles/{pid}/devices", json={"name": "Hub Mini", "type": "iot", "mac": "02:00:5E:00:0A:07"}, headers=H).json()["id"]
+    info, nodes = radio.parse_matter(BRIDGE_NODES, {})
+    monkeypatch.setattr(radio, "poll", lambda conf, state: (dict(info=info, nodes=nodes), {}, state))
+    with db() as c:
+        iid = c.execute("INSERT INTO integrations(profile_id, driver, name, host, secret, options, created) VALUES(?,?,?,?,?,?,?)",
+                        (pid, "radio", "Matter", "192.0.2.9", integrations.security.encrypt("{}"), json.dumps({"kind": "matter"}), now())).lastrowid
+    s = integrations.poll(iid)
+    assert s["devices"] == 3 and s["new"] == 2  # Schloss neu, Tasmota neu in den Posteingang; Hub per MAC zugeordnet
+    assert integrations.poll(iid)["new"] == 0  # zweiter Abruf legt nichts doppelt an
+    devs = {d["name"]: d for d in cl.get(f"/api/profiles/{pid}/devices").json()["devices"]}
+    assert devs["Haustür"]["uplink"]["device_id"] == hub and devs["Haustür"]["uplink"]["medium"] == "radio"

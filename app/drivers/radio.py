@@ -16,8 +16,12 @@ RSSI) und General Diagnostics (0/51/0: Netzwerkschnittstellen mit MAC und IP).
 - Thread-Geräte werden Funkgeräte wie bei Zigbee: Endgeräte hängen an ihrem Thread-Router (RLOC16 des Elternteils =
   eigene RLOC16 & 0xFC00), Router am Knoten „Thread-Netz“; rssi = mittleres Signal zum Elternteil (dBm).
 - Matter-Geräte über WLAN/Ethernet tragen MAC und IP; díktyo ordnet sie vorhandenen Geräten zu (role="ip").
+- Bridges sind Typ „hub“; die Geräte dahinter (Endpunkte mit Bridged Device
+  Basic Information, Cluster 57, z. B. ein Türschloss hinter einem SwitchBot Hub) werden eigene Geräte am Bridge-Knoten
+  (role="bridged", key matter-<knoten>-<endpunkt>). Endpunkte, die die Bridge selbst beschreiben (gleiche MAC wie der
+  Knoten, z. B. Tasmota), zählen nicht als eigenes Gerät.
 Ergebnis: info, nodes=[{key, name, type, vendor, model, description, role, power, lqi, online, parent, parent_lqi,
-  (Matter:) rssi, transport, thread_role, mac, ips, firmware}].
+  (Matter:) rssi, transport, thread_role, mac, ips, firmware}]; role auch "ip" (Matter über WLAN/LAN) und "bridged".
 """
 import json
 import re
@@ -287,14 +291,53 @@ MATTER_TYPES = {0x0100: "light", 0x0101: "light", 0x010C: "light", 0x010D: "ligh
                 0x0305: "sensor", 0x0307: "sensor", 0x0043: "sensor", 0x0076: "sensor", 0x000F: "sensor"}
 
 
-def _matter_type(a):
-    for k, v in sorted(a.items()):
-        if re.fullmatch(r"[1-9]\d*/29/0", k) and isinstance(v, list):
-            for e in v:
-                t = MATTER_TYPES.get(_f(e, 0, "deviceType"))
-                if t:
-                    return t
+def _ep_types(a, ep):
+    v = a.get(f"{ep}/29/0")
+    return [_f(e, 0, "deviceType") for e in v] if isinstance(v, list) else []
+
+
+def _txt(v):
+    """Text aus einem Matter-Attribut; manche Geräte füllen leere Felder mit Null-Bytes."""
+    return v.replace("\x00", "").strip() if isinstance(v, str) else ""
+
+
+def _matter_type(a, eps=None):
+    """Erster bekannter Gerätetyp der Endpunkte (eps: nur diese)."""
+    keys = sorted((k for k in a if re.fullmatch(r"[1-9]\d*/29/0", k)), key=lambda k: int(k.split("/")[0]))
+    for k in keys:
+        ep = k.split("/")[0]
+        if eps is not None and ep not in eps:
+            continue
+        for t in _ep_types(a, ep):
+            if MATTER_TYPES.get(t):
+                return MATTER_TYPES[t]
     return None
+
+
+def _bridged(a, node, vendor, product):
+    """Geräte hinter einer Bridge: je Endpunkt mit Cluster 57 ein Eintrag, ohne die, die den Knoten selbst beschreiben."""
+    out, seen = [], set()
+    own_mac = (node.get("mac") or "").replace(":", "").upper()
+    eps = sorted({k.split("/")[0] for k in a if re.fullmatch(r"[1-9]\d*/57/\d+", k)}, key=int)
+    for ep in eps:
+        g = lambda at: a.get(f"{ep}/57/{at}")
+        b_vendor, b_product, label = _txt(g(1)) or vendor, _txt(g(3)), _txt(g(5))
+        ident = " ".join(_txt(g(at)) for at in (15, 18)).replace(":", "").upper()
+        if own_mac and own_mac in ident:
+            continue  # beschreibt die Bridge selbst (z. B. Tasmota-Steckdose mit eigener MAC)
+        if not ident.strip() and (b_vendor, b_product) == (vendor, product) and not label:
+            continue
+        sig = (b_vendor, b_product, label, ident)
+        if sig in seen:
+            continue  # mehrere Endpunkte desselben Geräts (z. B. Schalter und Messung)
+        seen.add(sig)
+        reach = g(17)
+        out.append(dict(key=f"{node['key']}-{ep}", name=label or " ".join(x for x in (b_vendor, b_product) if x) or f"{node['name']} {ep}",
+                        role="bridged", vendor=b_vendor, model=b_product, description=f"Matter über Bridge {node['name']}",
+                        type=_matter_type(a, {ep}) or guess_type(" ".join([label, b_product]), "end"), power="", lqi=None,
+                        online=bool(node["online"]) and reach is not False, parent=node["key"], parent_lqi=None, disabled=False, rssi=None,
+                        transport="bridged", thread_role="", mac="", ips=[], firmware=_txt(g(10))))
+    return out
 
 
 def _f(obj, idx, name):
@@ -351,14 +394,14 @@ def _rssi(entry):
 
 def parse_matter(nodes_raw, server_info=None):
     """get_nodes-Ergebnis -> (info, nodes). Thread-Knoten bekommen Eltern über die RLOC16, WLAN/Ethernet-Knoten role="ip"."""
-    nodes, by_rloc, net = [], {}, {}
+    nodes, by_rloc, net, bridged = [], {}, {}, []
     for x in nodes_raw or []:
         if not isinstance(x, dict) or x.get("node_id") is None:
             continue
         a = x.get("attributes") or {}
         nid = x["node_id"]
-        vendor, product = a.get("0/40/1") or "", a.get("0/40/3") or ""
-        label = (a.get("0/40/5") or "").strip()
+        vendor, product = _txt(a.get("0/40/1")), _txt(a.get("0/40/3"))
+        label = _txt(a.get("0/40/5"))
         fm = a.get("0/49/65532")
         ifs = a.get("0/51/0") if isinstance(a.get("0/51/0"), list) else []
         thread = "0/53/1" in a or "0/53/7" in a or (isinstance(fm, int) and fm & 2)
@@ -373,12 +416,12 @@ def parse_matter(nodes_raw, server_info=None):
         role_n = a.get("0/53/1")
         trole = THREAD_ROLE.get(role_n, "")
         role = ("router" if trole in ("router", "leader") else "end") if thread else "ip"
-        text = " ".join([label, product, a.get("0/40/8") or ""])
+        text = " ".join([label, product, _txt(a.get("0/40/8"))])
         n = dict(key=f"matter-{nid}", name=label or " ".join(v for v in (vendor, product) if v) or f"Matter-Knoten {nid}", role=role,
                  vendor=vendor, model=product, description=f"Matter über {dict(thread='Thread', wifi='WLAN', ethernet='Ethernet').get(transport, '?')}",
                  type=_matter_type(a) or guess_type(text, role), power="Batterie" if trole == "sleepy" else "", lqi=None,
                  online=bool(x.get("available")), parent=None, parent_lqi=None, disabled=False, rssi=None,
-                 transport=transport or "unbekannt", thread_role=trole, mac=mac, ips=list(dict.fromkeys(ips)), firmware=a.get("0/40/10") or "",
+                 transport=transport or "unbekannt", thread_role=trole, mac=mac, ips=list(dict.fromkeys(ips)), firmware=_txt(a.get("0/40/10")),
                  _rloc=a.get("0/53/64"), _nb=a.get("0/53/7") if isinstance(a.get("0/53/7"), list) else [])
         if thread:
             if a.get("0/53/2"):
@@ -388,6 +431,10 @@ def parse_matter(nodes_raw, server_info=None):
             if isinstance(n["_rloc"], int):
                 by_rloc[n["_rloc"]] = n
         nodes.append(n)
+        br = _bridged(a, n, vendor, product)
+        if br:  # echte Bridge mit fremden Geräten dahinter (Tasmota meldet sich als Bridge für sich selbst)
+            n["type"] = "hub"
+            bridged += br
     threads = [n for n in nodes if n["role"] in ("router", "end")]
     coord = None
     if threads:
@@ -419,10 +466,12 @@ def parse_matter(nodes_raw, server_info=None):
     for n in nodes:
         n.pop("_rloc", None)
         n.pop("_nb", None)
+    nodes += bridged
     si = server_info or {}
     info = dict(kind="matter", version=si.get("sdk_version") or "", coordinator=coord["name"] if coord else "",
                 devices=sum(1 for n in nodes if n["role"] != "coordinator"), online=sum(1 for n in nodes if n["online"] and n["role"] != "coordinator"),
-                mapped=bool(by_rloc), thread=len(threads), ip=sum(1 for n in nodes if n["role"] == "ip"), network=net.get("name") or "",
+                mapped=bool(by_rloc), thread=len(threads), ip=sum(1 for n in nodes if n["role"] == "ip"),
+                bridged=len(bridged), network=net.get("name") or "",
                 channel=net.get("channel"))
     return info, nodes
 

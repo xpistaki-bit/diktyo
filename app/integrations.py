@@ -1287,7 +1287,8 @@ def apply_radio(c, row, res):
     data.radio), am Elternknoten (Router bzw. Koordinator/Thread-Netz) mit der Verbindungsart „radio“; der Koordinator hängt
     am Rechner mit dem MQTT-Broker bzw. Matter-Server (falls bekannt). Online-Status aus der Verfügbarkeit. Beim ersten
     Abruf keine „Neues Gerät“-Meldungen. Matter-Geräte über WLAN/Ethernet (role="ip") werden per MAC/IP vorhandenen
-    Geräten zugeordnet (data.matter) oder neu in den Posteingang gelegt – ohne Funk-Verbindung, die kommt vom Router."""
+    Geräten zugeordnet (data.matter) oder neu in den Posteingang gelegt – ohne Funk-Verbindung, die kommt vom Router.
+    Geräte hinter einer Matter-Bridge (role="bridged") werden wie Funkgeräte geführt und hängen am Gerät der Bridge."""
     pid = row["profile_id"]
     opts = json.loads(row["options"] or "{}")
     info, nodes = res.get("info") or {}, res.get("nodes") or []
@@ -1298,7 +1299,7 @@ def apply_radio(c, row, res):
     nodes = [n for n in nodes if n.get("role") != "ip"]
     known_m = {r["k"]: r["id"] for r in c.execute("""SELECT id, json_extract(data,'$.matter.key') AS k FROM devices
                                                      WHERE profile_id=? AND json_extract(data,'$.matter.integration')=?""", (pid, row["id"]))}
-    new_ip = 0
+    new_ip, ip_dev = 0, {}
     for n in ip_nodes:
         meta = dict(integration=row["id"], key=n["key"], transport=n.get("transport"), vendor=n["vendor"], model=n["model"],
                     firmware=n.get("firmware") or "", available=n["online"], ts=now())
@@ -1308,6 +1309,7 @@ def apply_radio(c, row, res):
                 continue  # ohne MAC und IP lässt sich das Gerät keinem Netzgerät zuordnen
             did = _new_device(c, pid, n["name"], n["type"], n.get("mac") or "", n.get("ips") or [], "matter", n["model"], n["vendor"],
                               data=dict(matter=meta))
+            ip_dev[n["key"]] = did
             new_ip += 1
             if not first:
                 runner.event(c, pid, "new_device", did, name=n["name"], ip=(n.get("ips") or [""])[0], mac=n.get("mac") or "",
@@ -1316,6 +1318,7 @@ def apply_radio(c, row, res):
         r = c.execute("SELECT data FROM devices WHERE id=?", (did,)).fetchone()
         data = json.loads(r["data"] or "{}")
         data["matter"] = meta
+        ip_dev[n["key"]] = did
         c.execute("UPDATE devices SET data=?, manufacturer=CASE WHEN manufacturer='' THEN ? ELSE manufacturer END, "
                   "model=CASE WHEN model='' THEN ? ELSE model END WHERE id=?", (json.dumps(data, ensure_ascii=False), n["vendor"], n["model"], did))
     by_key = {r["k"]: r["id"] for r in c.execute("""SELECT id, json_extract(data,'$.radio.key') AS k FROM devices
@@ -1340,7 +1343,7 @@ def apply_radio(c, row, res):
         dev_of[n["key"]] = did
     for n in nodes:
         did = dev_of[n["key"]]
-        parent = dev_of.get(n["parent"]) if n.get("parent") else (host if n["role"] == "coordinator" else None)
+        parent = (dev_of.get(n["parent"]) or ip_dev.get(n["parent"])) if n.get("parent") else (host if n["role"] == "coordinator" else None)
         if parent and parent != did and set_auto_uplink(c, pid, did, parent, "virtual" if n["role"] == "coordinator" else "radio", source=src):
             links += 1
         if n.get("online") is not None:
