@@ -33,6 +33,7 @@ MAX_REMOTE = 300  # Gegenstellen im Internet für die Weltkarte
 ALERT_EVERY_S = 300     # Warnungen, Kennzahlen und Anwendungen: alle 5 Minuten
 ALERT_WINDOW_S = 86400  # Warnungen der letzten 24 Stunden
 MAX_ALERTS = 100
+MAX_LIVE = 300   # aktive Flows (nach Score sortiert) – die Warnungen laufender Verbindungen landen erst am Ende im Verlauf
 SEVERITY = {2: "info", 3: "notice", 4: "warning", 5: "error", 6: "critical", 7: "alert", 8: "emergency"}  # ntopng-Stufen
 
 
@@ -120,6 +121,38 @@ def parse_alerts(rows, family):
     return out
 
 
+def _score_sev(score):
+    """ntopng: Score -> Stufe (map_score_to_severity)."""
+    return 6 if score >= 200 else 5 if score >= 100 else 4 if score >= 50 else 3 if score >= 10 else 2
+
+
+def parse_live(rows):
+    """Aktive Flows mit Warnung (flow/active_list.lua) -> Einträge wie parse_alerts, family „live“."""
+    out = []
+    for f in rows or []:
+        if not isinstance(f, dict) or not f.get("alerts"):
+            continue
+        al = [a for a in f["alerts"] if isinstance(a, dict)]
+        pre = f.get("predominant_alert") if isinstance(f.get("predominant_alert"), dict) else {}
+        top = next((a for a in al if a.get("is_predominant")), None) or max(al, key=lambda a: _num(a.get("score")), default={})
+        name = str(pre.get("name") or top.get("alert_label") or "")
+        if not name:
+            continue
+        cli = f.get("client") if isinstance(f.get("client"), dict) else {}
+        srv = f.get("server") if isinstance(f.get("server"), dict) else {}
+        loc = lambda e: "local" if e.get("localhost") else "remote" if e.get("remotehost") else ""
+        org = lambda k: str((f.get(k) or {}).get("name") or "") if isinstance(f.get(k), dict) and (f.get(k) or {}).get("asn") else ""
+        app = f.get("application") if isinstance(f.get("application"), dict) else {}
+        l4 = str(_val(f.get("l4_proto"), "name") or "")
+        out.append(dict(ts=int(_num(f.get("last_seen"))), family="live", name=name, sev=int(_num(pre.get("severity_id"))) or _score_sev(_num(top.get("score"))),
+                        score=int(_num(f.get("score"))), descr=", ".join(str(a.get("alert_label")) for a in al if a is not top and a.get("alert_label"))[:200],
+                        cli=str(cli.get("ip") or ""), cli_name=_hostname(cli), cli_cc=str(cli.get("country") or "")[:2].upper(), cli_loc=loc(cli), cli_org=org("cli_asn"),
+                        srv=str(srv.get("ip") or ""), srv_name=_hostname(srv), srv_cc=str(srv.get("country") or "")[:2].upper(), srv_loc=loc(srv), srv_org=org("srv_asn"),
+                        app=f"{l4}:{app['name']}" if l4 and app.get("name") else str(app.get("name") or ""), info=str(f.get("info") or "")[:160],
+                        first=int(_num(f.get("first_seen")))))
+    return out
+
+
 def _alerts(cl, ids, now):
     """Warnungen (24 h), Kennzahlen je Schnittstelle und Top-Anwendungen."""
     end = int(now)
@@ -130,6 +163,11 @@ def _alerts(cl, ids, now):
             rsp = _get(cl, f"/lua/rest/v2/get/{fam}/alert/list.lua", ifid=ifid, epoch_begin=end - ALERT_WINDOW_S, epoch_end=end,
                        start=0, length=MAX_ALERTS, sort="tstamp", order="desc")
             alerts += parse_alerts(rsp.get("records") if isinstance(rsp, dict) else rsp, fam)
+        try:  # ältere ntopng-Versionen kennen active_list.lua nicht
+            live = _get(cl, "/lua/rest/v2/get/flow/active_list.lua", ifid=ifid, start=0, length=MAX_LIVE, sort="score", order="desc")
+            alerts += parse_live(live.get("data") if isinstance(live, dict) else live)
+        except DriverError:
+            pass
         d = _get(cl, "/lua/rest/v2/get/interface/data.lua", ifid=ifid) or {}
         if isinstance(d, dict):
             for k, src in (("flows", "num_flows"), ("alerted_warning", "alerted_flows_warning"), ("alerted_error", "alerted_flows_error"),
@@ -139,8 +177,9 @@ def _alerts(cl, ids, now):
         for x in _get(cl, "/lua/rest/v2/get/interface/l7/stats.lua", ifid=ifid, ndpistats_mode="sinceStartup", max_values=12) or []:
             if isinstance(x, dict) and x.get("label") and str(x["label"]).lower() != "other":
                 apps[str(x["label"])] = apps.get(str(x["label"]), 0) + int(_num(x.get("value")))
-    alerts.sort(key=lambda x: -x["ts"])
-    return alerts[:MAX_ALERTS], iface, [dict(name=k, bytes=v) for k, v in sorted(apps.items(), key=lambda kv: -kv[1])[:12]]
+    hist = sorted([a for a in alerts if a["family"] != "live"], key=lambda x: -x["ts"])[:MAX_ALERTS]
+    live = sorted([a for a in alerts if a["family"] == "live"], key=lambda x: (-x["sev"], -x["ts"]))[:MAX_LIVE]
+    return sorted(hist + live, key=lambda x: -x["ts"]), iface, [dict(name=k, bytes=v) for k, v in sorted(apps.items(), key=lambda kv: -kv[1])[:12]]
 
 
 def poll(conf, state):

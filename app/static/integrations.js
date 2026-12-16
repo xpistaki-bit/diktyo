@@ -382,6 +382,10 @@ async function tabIntegrations(ctx) {
     try { await api('PUT', `${P}/monitor`, { enabled: !!v.enabled, interval_s: +v.interval_s }); toast(t('gespeichert')); } catch (e) { toast(e.message, true); }
   };
   $$('[data-add]', ctx.el).forEach(b => b.onclick = () => integrationDialog(ctx, null, b.dataset.variant ? snmpVariant(drv[b.dataset.add], b.dataset.variant) : drv[b.dataset.add]));
+  let want = null;  // aus der Hilfe-Suche: Dialog der gewählten Integration öffnen
+  try { want = sessionStorage.getItem('dk_add'); sessionStorage.removeItem('dk_add'); } catch { }
+  const wb = want && $(`[data-add="${CSS.escape(want)}"]:not([data-variant])`, ctx.el);
+  if (wb) { wb.scrollIntoView({ block: 'center' }); wb.classList.add('hs-flash'); if (ctx.canEdit) setTimeout(() => wb.click(), 250); }
   const waits = [];  // Diagramme und Zusatzbereiche: erst fertig, dann zeigen (kein Flackern beim Aktualisieren)
   for (const card of $$('.integ', ctx.el)) {
     const i = r.integrations.find(x => x.id === +card.dataset.id);
@@ -1026,10 +1030,15 @@ const NTOP_DE = {
   'Unexpected DHCP Server': 'Unerwarteter DHCP-Server', 'Unexpected SMTP Server': 'Unerwarteter Mailserver', 'Binary Application Transfer': 'Übertragung eines Programms',
   'Possible Exploit': 'Möglicher Angriff (Exploit)', 'Malicious JA3 Fingerprint': 'Bekannt bösartiger TLS-Fingerabdruck', 'Scan Detected': 'Port-Scan erkannt',
   'TCP Connection Issues': 'Probleme mit TCP-Verbindungen', 'Obsolete TLS Version': 'Veraltete TLS-Version', 'Weak TLS Cipher': 'Schwache TLS-Verschlüsselung',
-  'Domain Generation Algorithm (DGA) Domain': 'Zufällig erzeugter Domainname (Hinweis auf Schadsoftware)', 'Suspicious Entropy': 'Auffällige Datenmuster',
+  'TLS Susp. Extension': 'Auffällige TLS-Erweiterung', 'Low Goodput Ratio': 'Wenig Nutzdaten (viel Overhead)', 'Susp. Entropy': 'Auffällige Datenmuster',
+  'TLS (probably) Not Carrying HTTPS': 'TLS ohne HTTPS (anderer Dienst)', 'Minor Issues': 'Kleinere Auffälligkeiten', 'HTTP/TLS/QUIC Numeric Hostname/SNI': 'Verbindung per IP-Adresse statt Name',
+  'Domain Generation Algorithm (DGA) Domain': 'Zufällig erzeugter Domainname (Hinweis auf Schadsoftware)', 'Suspicious Entropy': 'Auffällige Datenmuster', 'Unidirectional Traffic': 'Verkehr nur in eine Richtung', 'Periodic Flow': 'Regelmäßig wiederkehrende Verbindung',
 };
 const ntopName = n => (LANG === 'de' && NTOP_DE[n]) ? `${h(NTOP_DE[n])} <small class="muted">${h(n)}</small>` : h(n || '?');
 const ntopSev = v => { const s = NTOP_SEV[v] || [String(v), '']; return `<span class="badge ${s[1]}">${h(t(s[0]))}</span>`; };
+
+// Profilnummer aus der Adresse – nur als Zahl verwenden (nie den Text aus der Adresszeile in HTML übernehmen)
+const ntopPid = () => { const n = parseInt((location.hash.match(/^#\/p\/(\d+)/) || [])[1], 10); return Number.isFinite(n) ? n : ''; };
 
 function ntopCard(i) {
   const r = i.result || {}, inf = r.info || {}, hs = r.hosts || [], s = i.summary || {}, rates = r.rates || {};
@@ -1043,10 +1052,10 @@ function ntopCard(i) {
       ${fc ? `<span>${t('Flows mit Warnung / Fehler')}: <b>${fc.alerted_warning} / ${fc.alerted_error}</b> ${t('von')} ${fc.flows}</span>` : ''}
       ${fc && (fc.anomalies_local || fc.anomalies_remote) ? `<span>${t('Auffällige Hosts')}: <b>${fc.anomalies_local}</b> ${t('lokal')} · <b>${fc.anomalies_remote}</b> ${t('extern')}</span>` : ''}</div>
     ${ai.error ? `<p class="warnc small">${t('Warnungen nicht lesbar')}: ${h(tm(ai.error))}</p>` : ''}
-    ${al.length ? `<details><summary class="small">${t('Warnungen der letzten 24 Stunden')} · ${al.length} <a href="#/p/${(location.hash.match(/#\/p\/(\d+)/) || [])[1]}/sicherheit" class="small">${t('nach Art zusammengefasst unter Sicherheit')}</a></summary>
+    ${al.length ? `<details><summary class="small">${t('Warnungen der letzten 24 Stunden')} · ${al.length} <a href="#/p/${ntopPid()}/sicherheit" class="small">${t('nach Art zusammengefasst unter Sicherheit')}</a></summary>
       <div class="table-wrap"><table class="compact"><thead><tr><th>${t('Zeit')}</th><th>${t('Stufe')}</th><th>${t('Art')}</th><th>${t('Von')}</th><th>${t('Nach')}</th><th>${t('Anwendung / Info')}</th></tr></thead><tbody>
-      ${al.slice(0, 15).map(a => `<tr><td class="mono small">${h(fmtDate(new Date(a.ts * 1000).toISOString()))}</td><td>${ntopSev(a.sev)}</td><td>${ntopName(a.name)}${a.descr ? `<div class="muted small">${h(a.descr)}</div>` : ''}</td>
-        <td>${ep(a.cli, a.cli_name)}</td><td>${ep(a.srv, a.srv_name, '', a.srv_cc)}</td><td class="small">${h(a.app || '')}${a.info ? `<div class="muted mono small ellip" title="${h(a.info)}">${h(a.info)}</div>` : ''}</td></tr>`).join('')}
+      ${[...al].sort((x, y) => (y.sev >= 4) - (x.sev >= 4) || y.ts - x.ts).slice(0, 15).map(a => `<tr><td class="mono small">${h(fmtDate(new Date(a.ts * 1000).toISOString()))}</td><td>${ntopSev(a.sev)}${a.family === 'live' ? ` <span class="badge" title="${h(t('Verbindungen, die gerade laufen'))}">${t('aktiv')}</span>` : ''}</td><td>${ntopName(a.name)}${a.descr ? `<div class="muted small">${h(a.descr)}</div>` : ''}</td>
+        <td>${ep(a.cli, a.cli_name, '', a.cli_cc)}</td><td>${ep(a.srv, a.srv_name, '', a.srv_cc)}</td><td class="small">${h(a.app || '')}${a.info ? `<div class="muted mono small ellip" title="${h(a.info)}">${h(a.info)}</div>` : ''}</td></tr>`).join('')}
       </tbody></table></div></details>` : ''}
     ${apps.length ? `<details><summary class="small">${t('Anwendungen mit der größten Datenmenge (seit Start von ntopng)')}</summary><div class="ntop-apps">
       ${apps.map(x => `<div><span>${h(x.name)}</span><i style="width:${Math.max(2, 100 * x.bytes / apps[0].bytes).toFixed(1)}%"></i><b class="mono small">${fmtBytes(x.bytes)}</b></div>`).join('')}</div></details>` : ''}

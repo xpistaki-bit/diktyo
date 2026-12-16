@@ -11,7 +11,7 @@ import time
 from fastapi import APIRouter, Body, Depends, HTTPException
 from fastapi.concurrency import run_in_threadpool
 
-from . import accesslog, geoip
+from . import accesslog, geoip, ntopalerts
 from .auth import profile_access, require_admin, require_user
 from .db import audit, db, get_setting, set_setting
 
@@ -117,7 +117,8 @@ def _access(c):
 def build(c, pid, user):
     pts, unplaced, sources = [], 0, []
     names = {}
-    for d in c.execute("SELECT a.address AS ip, d.name FROM ip_addresses a JOIN devices d ON d.id=a.device_id WHERE a.profile_id=?", (pid,)):
+    for d in c.execute("SELECT a.address AS ip, d.name FROM ip_addresses a JOIN devices d ON d.id=a.device_id WHERE a.profile_id=? "
+                       "%s" % ntopalerts.ORDER, (pid,)):
         names.setdefault(d["ip"], d["name"])
     for r in c.execute("SELECT id, name, driver, state, options FROM integrations WHERE profile_id=? AND enabled=1 AND driver IN ('overlay',%s)"
                        % ",".join(f"'{d}'" for d in TRAFFIC_DRIVERS), (pid,)):

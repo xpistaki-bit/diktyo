@@ -300,8 +300,9 @@ def _ntop_alerts(pid):
         r = ntopalerts.collect(c, pid)
     if not r["sources"]:
         return None
-    return dict(window="24h", total=r["total"], by_type=[dict(name=g["name"], level=g["level"], count=g["count"], description=g["descr"] or None,
-                                                              devices=[d["name"] for d in g["devices"]][:10] or None, remotes=[x["name"] for x in g["remotes"]][:5] or None)
+    return dict(window="24h", total=r["total"], live_flows=r["live"], by_type=[dict(name=g["name"], level=g["level"], count=g["count"], active_now=g["live"] or None, description=g["descr"] or None,
+                                                              devices=[d["name"] for d in g["devices"]][:10] or None, remotes=[x["name"] for x in g["remotes"]][:5] or None,
+                                                              behind_nat=g["nat"] or None)
                                                          for g in r["groups"][:20]])
 
 

@@ -514,6 +514,15 @@ created under Settings → Manage Users → edit user → Auth. Token.
 Every 5 minutes díktyo also reads ntopng's warnings of the last 24 hours (flow and host alerts), the interface counters
 (flows with warning/error, anomalous hosts) and the top applications; the Security tab groups the warnings by type with
 the affected devices (they do not count towards the score), the MCP tool `security_check` returns them as `traffic_alerts`.
+Warnings of connections still running (ntopng's "Live Flows") are included and marked as active; when the mirrored port sits
+between the router and a mesh router, all traffic shows the mesh router's address (marked "NAT").
+
+## Help and search
+
+The magnifier at the top right (or `/`, Ctrl+K) searches tabs, pages, integrations and the sections of this README / the
+German guide, shows the way there in díktyo (e.g. Profile › Integrations › + ntopng), opens it with Enter – for an
+integration directly its dialog – and links the section on GitHub. The index is built from the docs
+(`tools/docs/build-help-index.py`) and searched in the browser.
 
 ## VPN networks (Tailscale, Headscale, ZeroTier)
 

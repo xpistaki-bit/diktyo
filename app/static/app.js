@@ -125,12 +125,14 @@ function drawHeader() {
   $('#nav').innerHTML = `<a class="gh" href="${h(STATE.repo)}" target="_blank" rel="noopener" title="${t('Projekt auf GitHub')}">${ghIcon}<span>${STATE.version ? 'v' + h(STATE.version) : 'GitHub'}</span></a>`
     + (u?.is_admin && STATE.update?.available ? `<a href="#/einstellungen" class="upd-badge" title="${h(t('Neue Version {v} verfügbar', { v: STATE.update.latest }))}">↑ ${t('Update')} v${h(STATE.update.latest)}</a>` : '')
     + (u ? `<a href="${homeHref()}" class="home" title="${t('Zum zuletzt geöffneten Profil')}">${homeIcon}<span>${t('Home')}</span></a><a href="#/" class="${sect === '' ? 'on' : ''}">${t('Profile')}</a><a href="#/katalog" class="${sect === 'katalog' ? 'on' : ''}">${t('Katalog')}</a><a href="#/einstellungen" class="${sect === 'einstellungen' ? 'on' : ''}">${t('Einstellungen')}</a><a href="#/konto" class="who ${sect === 'konto' ? 'on' : ''}" title="${h(t('Mein Konto'))} · ${h(u.email)}">${userIcon}<span>${h(u.email)}</span></a><button class="sm" data-logout>${t('Abmelden')}</button>` : '')
+    + `<button type="button" class="hs-btn" data-hs title="${h(t('Hilfe und Suche'))} (/ ${t('oder')} Strg+K)" aria-label="${h(t('Hilfe und Suche'))}">${searchIcon}<span>${t('Suche')}</span></button>`
     + `<span class="lang" role="group" aria-label="Sprache / Language"><button data-l="de" class="${LANG === 'de' ? 'on' : ''}">DE</button><button data-l="en" class="${LANG === 'en' ? 'on' : ''}">EN</button></span>`;
   $$('#nav [data-l]').forEach(b => b.onclick = () => {
     LANG = b.dataset.l; try { localStorage.setItem('dk_lang', LANG); } catch { }
     if (STATE.user) api('PUT', '/api/auth/me', { lang: LANG }).catch(() => { });
     drawHeader(); route();
   });
+  $('#nav [data-hs]').onclick = () => openSearch();
   const lo = $('#nav [data-logout]');
   if (lo) lo.onclick = async () => { await api('POST', '/api/auth/logout'); STATE.user = null; location.hash = '#/'; drawHeader(); route(); };
 }

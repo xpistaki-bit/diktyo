@@ -28,6 +28,18 @@ def alert_api(req):
             {"alert_name": "Blacklisted Flow", "msg": {"description": "<a href='x'>html</a>"}, "severity": {"value": 5}, "score": {"value": 100},
              "tstamp": {"value": 1_700_000_200}, "cli_ip": {"ip": "192.0.2.77", "location": "local"}, "srv_ip": {"ip": "198.51.100.5", "name": "bad.example", "country": "RU", "location": "remote"},
              "l7_proto": {"label": "TCP:TLS"}}]}})
+    if p.endswith("/flow/active_list.lua"):  # laufende Verbindungen, nach Score sortiert (Aufbau wie ntopng 7)
+        assert req.url.params["sort"] == "score"
+        return httpx.Response(200, json={"rc": 0, "recordsTotal": 2, "rsp": [
+            {"last_seen": 1_700_000_300, "first_seen": 1_700_000_000, "score": 110, "info": "ws.example",
+             "alerts": [{"score": 10, "is_predominant": False, "alert_label": "Low Goodput Ratio"},
+                        {"score": 100, "is_predominant": True, "alert_label": "TLS Susp. Extension"}],
+             "predominant_alert": {"severity_id": 5, "name": "TLS Susp. Extension"},
+             "application": {"name": "TLS"}, "l4_proto": {"name": "TCP"},
+             "client": {"ip": "192.0.2.1", "localhost": True, "name": "!cb0cac2fe474f59a-0000000000000001", "country": ""},
+             "server": {"ip": "203.0.113.40", "remotehost": True, "name": "203.0.113.40", "country": "US"},
+             "srv_asn": {"asn": 64500, "name": "Example Cloud"}, "cli_asn": {"asn": 0, "name": "No ASN"}},
+            {"last_seen": 1_700_000_250, "score": 0, "alerts": [], "client": {"ip": "192.0.2.13"}, "server": {"ip": "203.0.113.41"}}]})
     if p.endswith("/host/alert/list.lua"):
         return httpx.Response(200, json={"rc": 0, "rsp": {"records": []}})
     if p.endswith("/interface/data.lua"):
@@ -97,25 +109,36 @@ def test_ntopng(monkeypatch):
     assert next(s_ for s_ in wm["sources"] if s_["driver"] == "ntopng")["remote"] == 1
 
     # Warnungen (24 h), Kennzahlen und Anwendungen: im Ergebnis, je Art zusammengefasst mit Geräten, im MCP-Sicherheits-Check
-    assert [a["name"] for a in st["result"]["alerts"]] == ["Blacklisted Flow", "Susp. DNS Traffic"]  # neueste zuerst
+    assert [a["name"] for a in st["result"]["alerts"]] == ["TLS Susp. Extension", "Blacklisted Flow", "Susp. DNS Traffic"]  # neueste zuerst
+    lv = st["result"]["alerts"][0]  # laufende Verbindung: Hauptwarnung, Nebenwarnungen als Beschreibung, Betreiber der Gegenstelle
+    assert lv["family"] == "live" and lv["sev"] == 5 and lv["descr"] == "Low Goodput Ratio" and lv["app"] == "TCP:TLS"
+    assert lv["cli_name"] == "" and lv["srv_org"] == "Example Cloud" and lv["srv_loc"] == "remote" and lv["info"] == "ws.example"
+    st["result"]["alerts"] = st["result"]["alerts"][1:]
     dns = st["result"]["alerts"][1]
     assert dns["cli_name"] == "" and dns["srv_cc"] == "CY" and dns["descr"] == "Long DNS host name" and dns["app"] == "UDP:DNS"
     assert st["result"]["alerts"][0]["descr"] == ""  # kein HTML übernehmen
     assert st["result"]["iface"]["alerted_error"] == 22 and [x["name"] for x in st["result"]["apps"]] == ["Cloudflare", "TLS"]
-    assert st["result"]["alert_info"]["by_sev"] == {"warning": 1, "error": 1}
+    assert st["result"]["alert_info"]["by_sev"] == {"warning": 1, "error": 2}
+    # gleiche IP an einem alten, unbestätigten Eintrag: der bestätigte Fernseher gewinnt; der Router ist als NAT markiert
+    with db() as c:
+        for name, typ, status, ip in (("Gerät .13", "other", "discovered", "192.0.2.13"), ("Router", "router", "confirmed", "192.0.2.1")):
+            d = c.execute("INSERT INTO devices(profile_id, name, type, status, created, updated) VALUES(?,?,?,?,?,?)", (pid, name, typ, status, now(), now())).lastrowid
+            c.execute("INSERT INTO ip_addresses(profile_id, device_id, address) VALUES(?,?,?)", (pid, d, ip))
     al = cl.get(f"/api/profiles/{pid}/ntopng/alerts").json()
-    assert al["total"] == 2 and [g["name"] for g in al["groups"]] == ["Blacklisted Flow", "Susp. DNS Traffic"]
+    assert al["total"] == 3 and al["live"] == 1 and [g["name"] for g in al["groups"]] == ["TLS Susp. Extension", "Blacklisted Flow", "Susp. DNS Traffic"]
+    tls = al["groups"].pop(0)
+    assert tls["live"] == 1 and tls["nat"] == ["Router"] and tls["descr"] == "" and tls["remotes"] == [dict(name="203.0.113.40", cc="US", org="Example Cloud")]
     g = al["groups"][1]
-    assert g["devices"] == [dict(id=tvd, name="Fernseher")] and g["remotes"] == [dict(name="203.0.113.9", cc="CY")] and g["level"] == "warning"
-    assert al["groups"][0]["hosts"] == ["192.0.2.77"] and al["groups"][0]["remotes"] == [dict(name="bad.example", cc="RU")]
-    assert al["recent"][1]["cli_dev"] == "Fernseher"
+    assert g["devices"] == [dict(id=tvd, name="Fernseher")] and g["remotes"] == [dict(name="203.0.113.9", cc="CY", org="")] and g["level"] == "warning"
+    assert al["groups"][0]["hosts"] == ["192.0.2.77"] and al["groups"][0]["remotes"] == [dict(name="bad.example", cc="RU", org="")]
+    assert al["recent"][2]["cli_dev"] == "Fernseher"
     from fastapi.testclient import TestClient
     from app import main
     m = TestClient(main.app)
     m.headers["Authorization"] = "Bearer " + cl.post("/api/tokens", json={"name": "ntop", "scope": "read"}, headers=H).json()["token"]
     out = m.post("/mcp", json={"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": "security_check", "arguments": {"profile_id": pid}}}).json()
     ta = json.loads(out["result"]["content"][0]["text"])["traffic_alerts"]
-    assert ta["total"] == 2 and ta["by_type"][1]["devices"] == ["Fernseher"]
+    assert ta["total"] == 3 and ta["live_flows"] == 1 and ta["by_type"][0]["behind_nat"] == ["Router"] and ta["by_type"][2]["devices"] == ["Fernseher"]
     d = cl.get(f"/api/profiles/{pid}/devices/{tvd}").json()
     assert d["live"]["down"] > 1e6 if "live" in d else True
     assert cl.get(f"/api/profiles/{pid}/dashboard").json()["ntop"] == [dict(device_id=tvd, device="Fernseher", alerts=2)]

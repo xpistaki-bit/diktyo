@@ -40,16 +40,23 @@ async function tabSecurity(ctx) {
   function ntopPanel() {
     if (!na || !na.sources.length) return '';
     const errs = na.sources.filter(s => s.error);
+    const nat = [...new Set(na.groups.flatMap(g => g.nat || []))];
+    const row = g => `<tr><td>${ntopSev(g.sev)}</td><td>${ntopName(g.name)}${g.descr ? `<div class="muted small">${h(g.descr)}</div>` : ''}${g.apps.length ? `<div class="muted small">${h(g.apps.join(', '))}</div>` : ''}</td>
+          <td class="num mono">${g.count}${g.live ? `<div class="muted small" title="${h(t('Verbindungen, die gerade laufen'))}">${t('{n} aktiv', { n: g.live })}</div>` : ''}</td>
+          <td>${g.devices.map(d => `<a href="#" data-dev="${d.id}">${h(d.name)}</a>${(g.nat || []).includes(d.name) ? ` <span class="badge" title="${h(t('Router mit NAT: ntopng sieht nur seine Adresse, nicht die Geräte dahinter'))}">NAT</span>` : ''}`).join(', ')}${g.hosts.length ? `${g.devices.length ? ', ' : ''}<span class="muted small mono">${h(g.hosts.join(', '))}</span>` : ''}${!g.devices.length && !g.hosts.length ? '–' : ''}</td>
+          <td class="small">${g.remotes.map(x => `<span title="${h(x.org || '')}">${x.cc ? wmFlag(x.cc) + ' ' : ''}${h(x.name)}</span>`).join(', ') || '–'}${g.remotes_total > g.remotes.length ? ` <span class="muted">+${g.remotes_total - g.remotes.length}</span>` : ''}</td>
+          <td class="mono small">${h(fmtDate(new Date(g.last * 1000).toISOString()))}</td></tr>`;
+    const head = `<thead><tr><th>${t('Stufe')}</th><th>${t('Art')}</th><th class="num">${t('Anzahl')}</th><th>${t('Geräte')}</th><th>${t('Gegenstellen')}</th><th>${t('zuletzt')}</th></tr></thead>`;
+    const main = na.groups.filter(g => g.sev >= 4), minor = na.groups.filter(g => g.sev < 4);
     return `<div class="panel" style="margin-top:16px"><div class="hud-h"><h3>${t('Warnungen aus ntopng (letzte 24 Stunden)')}</h3>${na.total ? `<span class="hint">${na.total}</span>` : ''}</div>
-      <p class="muted small" style="margin-top:0">${t('ntopng prüft den mitgeschnittenen Verkehr und meldet Auffälliges. Diese Warnungen zählen nicht zur Punktzahl – viele sind harmlos (z. B. lange DNS-Namen von Smart-TVs oder Alexa). Einstellen, was ntopng meldet, lässt sich in ntopng unter „Checks“.')}</p>
+      <p class="muted small" style="margin-top:0">${t('ntopng prüft den mitgeschnittenen Verkehr und meldet Auffälliges. Diese Warnungen zählen nicht zur Punktzahl – viele sind harmlos (z. B. lange DNS-Namen von Smart-TVs oder Alexa). Einstellen, was ntopng meldet, lässt sich in ntopng unter „Checks“.')}
+        ${na.live ? t('Dazu kommen Warnungen gerade laufender Verbindungen ({n}); ntopng speichert sie erst, wenn die Verbindung endet.', { n: na.live }) : ''}</p>
+      ${nat.length ? `<p class="warnc small">${t('{d} ist ein Router mit NAT: ntopng sieht hier nur dessen Adresse, nicht welches Gerät dahinter die Verbindung aufbaut. Einzelne Geräte erkennt ntopng erst, wenn der gespiegelte Port die Seite zum Heimnetz (LAN) zeigt.', { d: nat.join(', ') })}</p>` : ''}
       ${errs.map(s => `<p class="warnc small">${h(s.name)}: ${h(tm(s.error))}</p>`).join('')}
-      ${na.groups.length ? `<div class="table-wrap"><table class="compact ntop-al"><thead><tr><th>${t('Stufe')}</th><th>${t('Art')}</th><th class="num">${t('Anzahl')}</th><th>${t('Geräte')}</th><th>${t('Gegenstellen')}</th><th>${t('zuletzt')}</th></tr></thead><tbody>
-        ${na.groups.map(g => `<tr><td>${ntopSev(g.sev)}</td><td>${ntopName(g.name)}${g.descr ? `<div class="muted small">${h(g.descr)}</div>` : ''}${g.apps.length ? `<div class="muted small">${h(g.apps.join(', '))}</div>` : ''}</td>
-          <td class="num mono">${g.count}</td>
-          <td>${g.devices.map(d => `<a href="#" data-dev="${d.id}">${h(d.name)}</a>`).join(', ')}${g.hosts.length ? `${g.devices.length ? ', ' : ''}<span class="muted small mono">${h(g.hosts.join(', '))}</span>` : ''}${!g.devices.length && !g.hosts.length ? '–' : ''}</td>
-          <td class="small">${g.remotes.map(x => `${x.cc ? wmFlag(x.cc) + ' ' : ''}${h(x.name)}`).join(', ') || '–'}${g.remotes_total > g.remotes.length ? ` <span class="muted">+${g.remotes_total - g.remotes.length}</span>` : ''}</td>
-          <td class="mono small">${h(fmtDate(new Date(g.last * 1000).toISOString()))}</td></tr>`).join('')}</tbody></table></div>`
-        : `<div class="allok"><b>✓</b>${t('Keine Warnungen in den letzten 24 Stunden.')}</div>`}</div>`;
+      ${main.length ? `<div class="table-wrap"><table class="compact ntop-al">${head}<tbody>${main.map(row).join('')}</tbody></table></div>`
+        : `<div class="allok"><b>✓</b>${t(minor.length ? 'Keine Warnungen oder Fehler – nur Hinweise.' : 'Keine Warnungen in den letzten 24 Stunden.')}</div>`}
+      ${minor.length ? `<details style="margin-top:10px"><summary class="small">${t('Hinweise (geringe Bedeutung)')} · ${minor.reduce((n, g) => n + g.count, 0)}</summary>
+        <div class="table-wrap"><table class="compact ntop-al">${head}<tbody>${minor.map(row).join('')}</tbody></table></div></details>` : ''}</div>`;
   }
 
   function draw() {

@@ -228,6 +228,12 @@ claude mcp add --transport http diktyo http://diktyo.local:8000/mcp --header "Au
 **Integrationen** (hervorgehoben, mit Zahnrad) – dort richtest du die Datenquellen ein. *Topologie* fasst die
 Ansichten A (Baum) und B (Hybrid) in einem Reiter zusammen.
 
+**Hilfe und Suche:** Die **Lupe** oben rechts (oder die Taste `/` bzw. Strg+K) öffnet die Suche. Sie findet Reiter,
+Seiten, Integrationen und Abschnitte dieser Anleitung und zeigt jeweils den **Weg in díktyo** (z. B. *Profil ›
+Integrationen › + ntopng*). Ein Klick bzw. Enter führt direkt hin – bei einer Integration öffnet sich gleich ihr Dialog –,
+*Anleitung ↗* öffnet den passenden Abschnitt auf GitHub. Pfeiltasten wählen, Esc schließt. Die Suche läuft im Browser
+und fragt keinen Online-Dienst; auf Englisch durchsucht sie die README.
+
 ### Übersicht
 
 Beim Öffnen eines Profils erscheint die **Übersicht** im HUD-Stil über die ganze Bildschirmbreite:
@@ -927,6 +933,16 @@ alle. Nur lesend.
   Deutsch übersetzt, der ntopng-Name steht klein daneben.
 - **Kennzahlen:** Flows mit Warnung bzw. Fehler, auffällige Hosts (lokal/extern) und die **Anwendungen mit der größten
   Datenmenge** seit dem Start von ntopng (z. B. YouTube, Netflix, Cloudflare).
+- **Laufende Verbindungen:** ntopng speichert die Warnung einer Verbindung meist erst, wenn sie endet. díktyo liest
+  deshalb zusätzlich die aktiven Flows mit Warnung (wie *Live Flows* in ntopng, z. B. „TLS Susp. Extension“,
+  „Known Proto on Non Std Port“); sie sind mit *aktiv* markiert, Nebenwarnungen desselben Flows stehen darunter.
+  Hinweise geringer Bedeutung („Low Goodput Ratio“, „Minor Issues“ …) stehen unter *Sicherheit* eingeklappt.
+- **Router mit NAT:** Spiegelt der Switch den Port **zwischen Router und Mesh-Router** (z. B. FRITZ!Box ↔ ASUS), sieht
+  ntopng alle Verbindungen nur mit der Adresse des Mesh-Routers – díktyo zeigt dann dieses Gerät mit dem Hinweis *NAT*.
+  Welches Gerät dahinter die Verbindung aufbaut, sieht ntopng erst, wenn der gespiegelte Port die Seite zum Heimnetz
+  (LAN) zeigt.
+- Haben zwei Geräte in díktyo dieselbe IP (z. B. ein alter, unbestätigter Eintrag aus dem Netzscan), gewinnt das
+  bestätigte, zuletzt gesehene Gerät.
 - Nach dem Anlegen erscheinen Daten (Weltkarte, Warnungen) mit der ersten Abfrage; *Jetzt abfragen* holt sie sofort.
 
 ### VPN-Netze (Tailscale, Headscale, ZeroTier)
