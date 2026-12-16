@@ -341,4 +341,21 @@ async function tabTopoB(ctx) {
   tabTopoB.timer = setInterval(() => { if (!document.body.contains(stage)) return clearInterval(tabTopoB.timer); if (!$('#dlg').open) refresh(); }, 30000);
 }
 tabTopoB.st = {};
-window.INV['topologie-b'] = tabTopoB;
+
+/* Reiter „Topologie“: Ansicht A (Baum) oder B (Hybrid, von oben nach unten) – die Wahl merkt sich der Browser */
+async function tabTopoSwitch(ctx) {
+  if (ctx.sub) return tabTopology(ctx);  // Detailansicht eines Geräts
+  let v = 'a';
+  try { v = localStorage.getItem('dk_topo_view') === 'b' ? 'b' : 'a'; } catch { }
+  ctx.el.innerHTML = `<div class="topo-views"><span class="muted small">${t('Ansicht')}:</span><div class="seg" role="group" aria-label="${h(t('Ansicht'))}">
+      <button type="button" data-tv="a" class="${v === 'a' ? 'on' : ''}" aria-pressed="${v === 'a'}">A · ${t('Baum')}</button>
+      <button type="button" data-tv="b" class="${v === 'b' ? 'on' : ''}" aria-pressed="${v === 'b'}">B · ${t('Hybrid')}</button></div></div><div id="topo-view"></div>`;
+  $$('[data-tv]', ctx.el).forEach(b => b.onclick = () => {
+    if (b.dataset.tv === v) return;
+    try { localStorage.setItem('dk_topo_view', b.dataset.tv); } catch { }
+    ctx.reload();
+  });
+  const inner = { ...ctx, el: $('#topo-view', ctx.el) };
+  return v === 'b' ? tabTopoB(inner) : tabTopology(inner);
+}
+window.INV.topologie = tabTopoSwitch;

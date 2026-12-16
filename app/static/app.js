@@ -396,9 +396,12 @@ function profileDialog(title, p, ok, save) {
     { ok, onOk: f => save(fd(f)) });
 }
 
-const TABS = [['uebersicht', 'Übersicht'], ['geraete', 'Geräte'], ['topologie', 'Topologie'], ['topologie-b', 'Topologie B'], ['verlauf', 'Verlauf'], ['posteingang', 'Posteingang'], ['netzscan', 'Netzscan'], ['integrationen', 'Integrationen'], ['ipam', 'IPAM'], ['vlanplan', 'VLAN-Plan'], ['portfreigaben', 'Portfreigaben'], ['weltkarte', 'Weltkarte'], ['sicherheit', 'Sicherheit'], ['standorte', 'Standorte'], ['verkabelung', 'Verkabelung'], ['ausgabe', 'Ausgabe'], ['aktionen', 'Aktionen']];
+// Topologie A und B sind ein Reiter mit Umschalter; Ausgabe und Integrationen stehen rechts (Integrationen hervorgehoben)
+const TABS = [['uebersicht', 'Übersicht'], ['geraete', 'Geräte'], ['topologie', 'Topologie'], ['verlauf', 'Verlauf'], ['posteingang', 'Posteingang'], ['netzscan', 'Netzscan'], ['ipam', 'IPAM'], ['vlanplan', 'VLAN-Plan'], ['portfreigaben', 'Portfreigaben'], ['weltkarte', 'Weltkarte'], ['sicherheit', 'Sicherheit'], ['standorte', 'Standorte'], ['verkabelung', 'Verkabelung'], ['aktionen', 'Aktionen'], ['ausgabe', 'Ausgabe'], ['integrationen', 'Integrationen']];
+const TAB_CLS = { ausgabe: 'tab-right', integrationen: 'tab-int' };
 async function viewProfile(pid, tab, sub, keep = null) {
   if (tab === 'freigabe') { location.replace(`#/konto/${pid}`); return; }  // Freigabe liegt jetzt unter „Mein Konto“
+  if (tab === 'topologie-b') { try { localStorage.setItem('dk_topo_view', 'b'); } catch { } location.replace(`#/p/${pid}/topologie`); return; }  // alter Link
   if (!TABS.some(x => x[0] === tab)) tab = 'uebersicht';
   let r;
   try { r = await api('GET', `/api/profiles/${pid}`); } catch (e) {
@@ -410,7 +413,7 @@ async function viewProfile(pid, tab, sub, keep = null) {
   const p = r.profile, isOwner = p.role === 'owner', canEdit = p.role !== 'view';
   crumbs([[t('Profile'), '#/'], [p.name]]);
   app.innerHTML = `<div class="page full">
-    <nav class="tabs" aria-label="${h(p.name)}">${TABS.map(([k, n]) => `<a href="#/p/${pid}/${k}" class="${k === tab ? 'on' : ''}">${t(n)}${k === 'posteingang' && r.inbox ? ` <span class="count">${r.inbox}</span>` : ''}</a>`).join('')}</nav>
+    <nav class="tabs" aria-label="${h(p.name)}">${TABS.map(([k, n]) => `<a href="#/p/${pid}/${k}" class="${k === tab ? 'on' : ''} ${TAB_CLS[k] || ''}">${k === 'integrationen' ? '<span class="tab-ic" aria-hidden="true">⚙</span>' : ''}${t(n)}${k === 'posteingang' && r.inbox ? ` <span class="count">${r.inbox}</span>` : ''}</a>`).join('')}</nav>
     <div id="tab"></div></div>`;
   // Neu laden (nach dem Speichern, automatische Aktualisierung) ohne Sprung nach oben: Höhe halten, bis Diagramme da sind
   const scroller = () => document.querySelector('main') || document.scrollingElement;  // gescrollt wird <main>, nicht das Fenster

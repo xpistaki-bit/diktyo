@@ -306,7 +306,7 @@ function rangeButtons(cur) {
 }
 
 /* Integrationen mit Diagrammen oder Port-/Gerätelisten bekommen im Raster doppelte Breite */
-const BIG_CARDS = ['fritzbox', 'snmp', 'devolo', 'asuswrt', 'netgear', 'speedport', 'vodafone', 'tplink', 'onvif', 'printer', 'nut', 'proxmox', 'esxi', 'xcpng', 'omada', 'unifi', 'mikrotik', 'opnsense', 'openwrt', 'pfsense', 'edgeos', 'srm'];
+const BIG_CARDS = ['fritzbox', 'snmp', 'devolo', 'asuswrt', 'netgear', 'speedport', 'vodafone', 'tplink', 'onvif', 'printer', 'nut', 'proxmox', 'esxi', 'xcpng', 'omada', 'unifi', 'mikrotik', 'opnsense', 'openwrt', 'pfsense', 'edgeos', 'srm', 'ntopng'];
 
 /* Kacheln ohne Lücken: jede Kachel belegt so viele 4-px-Zeilen, wie sie hoch ist; neu berechnet, sobald sich ihre Höhe ändert
    (Diagramme, aufgeklappte Kanaltabellen …). Die Reihenfolge bleibt zeilenweise von links nach rechts. */
@@ -1016,11 +1016,40 @@ function pveCard(i) {
     ${s.links != null ? `<p class="muted small">${t('Letzte Abfrage: {n} neu im Posteingang, {l} Verbindungen gesetzt.', { n: s.new, l: s.links })}</p>` : ''}`;
 }
 
+/* ntopng-Warnungen: Stufen und bekannte Arten auf Deutsch (der Originalname steht klein daneben) */
+const NTOP_SEV = { 2: ['Info', ''], 3: ['Hinweis', ''], 4: ['Warnung', 'warn'], 5: ['Fehler', 'risk'], 6: ['Kritisch', 'risk'], 7: ['Alarm', 'risk'], 8: ['Notfall', 'risk'] };
+const NTOP_DE = {
+  'Susp. DNS Traffic': 'Auffälliger DNS-Verkehr', 'Blacklisted Flow': 'Verbindung zu einer gesperrten Adresse', 'Blacklisted Country': 'Verbindung in ein gesperrtes Land',
+  'TLS Certificate Expired': 'TLS-Zertifikat abgelaufen', 'TLS Self-signed Certificate': 'Selbst signiertes TLS-Zertifikat', 'TLS Certificate Mismatch': 'TLS-Zertifikat passt nicht zum Namen',
+  'Clear-Text Credentials': 'Zugangsdaten im Klartext', 'Remote to Local Insecure Proto': 'Unsicheres Protokoll von außen ins Heimnetz',
+  'Known Proto on Non Std Port': 'Bekanntes Protokoll auf unüblichem Port', 'Unexpected DNS Server': 'Unerwarteter DNS-Server', 'Unexpected NTP Server': 'Unerwarteter Zeitserver (NTP)',
+  'Unexpected DHCP Server': 'Unerwarteter DHCP-Server', 'Unexpected SMTP Server': 'Unerwarteter Mailserver', 'Binary Application Transfer': 'Übertragung eines Programms',
+  'Possible Exploit': 'Möglicher Angriff (Exploit)', 'Malicious JA3 Fingerprint': 'Bekannt bösartiger TLS-Fingerabdruck', 'Scan Detected': 'Port-Scan erkannt',
+  'TCP Connection Issues': 'Probleme mit TCP-Verbindungen', 'Obsolete TLS Version': 'Veraltete TLS-Version', 'Weak TLS Cipher': 'Schwache TLS-Verschlüsselung',
+  'Domain Generation Algorithm (DGA) Domain': 'Zufällig erzeugter Domainname (Hinweis auf Schadsoftware)', 'Suspicious Entropy': 'Auffällige Datenmuster',
+};
+const ntopName = n => (LANG === 'de' && NTOP_DE[n]) ? `${h(NTOP_DE[n])} <small class="muted">${h(n)}</small>` : h(n || '?');
+const ntopSev = v => { const s = NTOP_SEV[v] || [String(v), '']; return `<span class="badge ${s[1]}">${h(t(s[0]))}</span>`; };
+
 function ntopCard(i) {
   const r = i.result || {}, inf = r.info || {}, hs = r.hosts || [], s = i.summary || {}, rates = r.rates || {};
+  const al = r.alerts || [], ai = r.alert_info || {}, fc = r.iface || null, apps = r.apps || [];
+  const sevs = Object.entries(al.reduce((m, a) => (m[a.sev] = (m[a.sev] || 0) + 1, m), {})).sort((a, b) => b[0] - a[0]);
+  const ep = (ip, name, dev, cc) => `${dev ? `<b>${h(dev)}</b> ` : name ? `${h(name)} ` : ''}<span class="mono muted small">${h(ip || '')}</span>${cc ? ` ${wmFlag(cc)}` : ''}`;
   return `<div class="kv"><span>${t('Schnittstellen')}: <b>${h((inf.interfaces || []).join(', ') || '–')}</b></span>
       <span>${t('aktive Hosts')}: <b>${inf.hosts ?? 0}</b> (${inf.local ?? 0} ${t('lokal')})</span>${s.matched != null ? `<span>${t('zugeordnet')}: <b>${s.matched}</b></span>` : ''}
-      ${inf.alerts ? `<span class="warnc">${t('Alarme')}: <b>${inf.alerts}</b></span>` : ''}</div>
+      ${inf.alerts ? `<span class="warnc">${t('Alarme')}: <b>${inf.alerts}</b></span>` : ''}
+      ${ai.ts ? `<span>${t('Warnungen (24 h)')}: <b>${al.length}</b> ${sevs.map(([v, n]) => `${ntopSev(+v)} ${n}`).join(' ')}</span>` : ''}
+      ${fc ? `<span>${t('Flows mit Warnung / Fehler')}: <b>${fc.alerted_warning} / ${fc.alerted_error}</b> ${t('von')} ${fc.flows}</span>` : ''}
+      ${fc && (fc.anomalies_local || fc.anomalies_remote) ? `<span>${t('Auffällige Hosts')}: <b>${fc.anomalies_local}</b> ${t('lokal')} · <b>${fc.anomalies_remote}</b> ${t('extern')}</span>` : ''}</div>
+    ${ai.error ? `<p class="warnc small">${t('Warnungen nicht lesbar')}: ${h(tm(ai.error))}</p>` : ''}
+    ${al.length ? `<details><summary class="small">${t('Warnungen der letzten 24 Stunden')} · ${al.length} <a href="#/p/${(location.hash.match(/#\/p\/(\d+)/) || [])[1]}/sicherheit" class="small">${t('nach Art zusammengefasst unter Sicherheit')}</a></summary>
+      <div class="table-wrap"><table class="compact"><thead><tr><th>${t('Zeit')}</th><th>${t('Stufe')}</th><th>${t('Art')}</th><th>${t('Von')}</th><th>${t('Nach')}</th><th>${t('Anwendung / Info')}</th></tr></thead><tbody>
+      ${al.slice(0, 15).map(a => `<tr><td class="mono small">${h(fmtDate(new Date(a.ts * 1000).toISOString()))}</td><td>${ntopSev(a.sev)}</td><td>${ntopName(a.name)}${a.descr ? `<div class="muted small">${h(a.descr)}</div>` : ''}</td>
+        <td>${ep(a.cli, a.cli_name)}</td><td>${ep(a.srv, a.srv_name, '', a.srv_cc)}</td><td class="small">${h(a.app || '')}${a.info ? `<div class="muted mono small ellip" title="${h(a.info)}">${h(a.info)}</div>` : ''}</td></tr>`).join('')}
+      </tbody></table></div></details>` : ''}
+    ${apps.length ? `<details><summary class="small">${t('Anwendungen mit der größten Datenmenge (seit Start von ntopng)')}</summary><div class="ntop-apps">
+      ${apps.map(x => `<div><span>${h(x.name)}</span><i style="width:${Math.max(2, 100 * x.bytes / apps[0].bytes).toFixed(1)}%"></i><b class="mono small">${fmtBytes(x.bytes)}</b></div>`).join('')}</div></details>` : ''}
     ${hs.length ? `<details><summary class="small">${t('Top-Talker (Datenmenge seit Start von ntopng)')}</summary><div class="table-wrap"><table class="compact"><thead><tr><th>${t('Gerät')}</th><th>↓</th><th>↑</th><th>${t('jetzt')}</th><th>Flows</th><th>${t('Alarme')}</th></tr></thead><tbody>
       ${hs.slice(0, 15).map(x => { const rt = rates[(x.mac || '').toUpperCase()]; return `<tr><td>${h(x.device || x.name || x.ip)} <span class="mono muted small">${h(x.ip)}</span></td>
         <td class="mono small">${fmtBytes(x.rcvd)}</td><td class="mono small">${fmtBytes(x.sent)}</td><td class="mono small">${rt ? '↓' + fmtBps(rt[0]) + ' ↑' + fmtBps(rt[1]) : '–'}</td>

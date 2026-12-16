@@ -224,6 +224,10 @@ claude mcp add --transport http diktyo http://diktyo.local:8000/mcp --header "Au
 Über HTTPS (Reverse-Proxy) entfällt `--allow-http`. Das Token liegt in diesen Dateien im Klartext – nur ein Token
 *nur lesen* verwenden und es bei Bedarf unter *Mein Konto → API-Tokens* löschen.
 
+**Reiterleiste:** Die Reiter eines Profils stehen in einer Zeile; ganz rechts stehen *Ausgabe* (dezent) und
+**Integrationen** (hervorgehoben, mit Zahnrad) – dort richtest du die Datenquellen ein. *Topologie* fasst die
+Ansichten A (Baum) und B (Hybrid) in einem Reiter zusammen.
+
 ### Übersicht
 
 Beim Öffnen eines Profils erscheint die **Übersicht** im HUD-Stil über die ganze Bildschirmbreite:
@@ -532,7 +536,7 @@ automatisch), **+ Cisco Switch** (Profil Cisco, Anleitung für IOS und Cisco Bus
 - **Router bzw. Orbi-Basis** mit Modell, Seriennummer, Firmware und **Update-Hinweis** (Netgear prüft selbst, ob es
   neue Firmware gibt), Betriebsart (Router oder Access Point).
 - **Verbundene Geräte** mit Name, IP, MAC, Verbindung (LAN oder WLAN mit Band 2,4/5/6 GHz), **Signal** (erscheint in
-  Topologie B), Netzname (Gastnetze werden erkannt) und ob das Gerät am Router gesperrt ist.
+  Topologie-Ansicht B), Netzname (Gastnetze werden erkannt) und ob das Gerät am Router gesperrt ist.
 - **Orbi-Satelliten** als Mesh-Knoten mit Firmware und Backhaul (Funk oder LAN); Clients hängen in der Topologie am
   Satelliten, mit dem sie verbunden sind (sofern die Firmware den Zugangspunkt meldet).
 
@@ -916,6 +920,14 @@ alle. Nur lesend.
   nur Hosts im eigenen Netz; ntopng legt keine Geräte an.
 - Die Karte zeigt die **Top-Talker** (Datenmenge seit dem Start von ntopng, aktuelle Rate, Flows, Alarme). Geräte mit
   aktiven Alarmen stehen in der Übersicht unter *Braucht Aufmerksamkeit*.
+- **Warnungen:** Alle 5 Minuten liest díktyo die **Warnungen der letzten 24 Stunden** (Flow- und Host-Alarme, z. B.
+  „Auffälliger DNS-Verkehr“, „Selbst signiertes TLS-Zertifikat“, „Verbindung zu einer gesperrten Adresse“) mit Stufe,
+  Quelle, Ziel samt Land und Anwendung. Die Karte zeigt die Zahl je Stufe und die neuesten 15; im Reiter **Sicherheit**
+  stehen sie je Art zusammengefasst mit den betroffenen Geräten (siehe *Sicherheits-Check*). Bekannte Arten sind auf
+  Deutsch übersetzt, der ntopng-Name steht klein daneben.
+- **Kennzahlen:** Flows mit Warnung bzw. Fehler, auffällige Hosts (lokal/extern) und die **Anwendungen mit der größten
+  Datenmenge** seit dem Start von ntopng (z. B. YouTube, Netflix, Cloudflare).
+- Nach dem Anlegen erscheinen Daten (Weltkarte, Warnungen) mit der ersten Abfrage; *Jetzt abfragen* holt sie sofort.
 
 ### VPN-Netze (Tailscale, Headscale, ZeroTier)
 
@@ -982,7 +994,7 @@ der Knotennummer). Nur lesend.
   Matter-Server per WebSocket nach allen Knoten (`get_nodes`) und liest nur:
   - **Thread-Geräte** werden Funkgeräte wie bei Zigbee: Router (Steckdosen, Lampen mit Dauerstrom) hängen am Knoten
     **Thread-Netz** (mit Netzname und Kanal), Endgeräte (z. B. Fenster- und Wettersensoren) an ihrem Thread-Router. Am Gerät
-    steht das **Signal in dBm** (Balken in Topologie B: grün ab −67, gelb bis −75, rot darunter); die Karte der Integration
+    steht das **Signal in dBm** (Balken in der Topologie-Ansicht B: grün ab −67, gelb bis −75, rot darunter); die Karte der Integration
     listet das Signal je Gerät, schwächstes zuerst, mit der Thread-Rolle (Leader, Router, Endgerät, schlafend).
   - **Matter über WLAN oder LAN** ordnet díktyo per MAC bzw. IP vorhandenen Geräten zu (Hersteller, Modell, Firmware am
     Gerät); unbekannte kommen in den Posteingang. Ihre Verbindung kommt weiter vom Router, nicht vom Thread-Netz.
@@ -1121,7 +1133,10 @@ Kameras …). díktyo liest nur, am Router ändert sich nichts.
 ### Weltkarte (VPN, Gegenstellen, Zugriffe auf díktyo)
 
 Der Reiter **Weltkarte** zeigt, wo die Verbindungen deines Netzes liegen – als Punktkarte mit leuchtenden Punkten und
-animierten Bögen von deinem Standort aus:
+ruhig animierten Bögen von deinem Standort aus. Damit Lüfter und Grafikkarte nicht hochdrehen, bewegen sich nur die 20 Orte
+mit den meisten Einträgen; die Punktkarte steht als eigene Ebene still, und die Animation hält an, solange die Karte nicht
+zu sehen ist (anderer Browser-Tab, weggescrollt). Der Schalter **Animation** in der Legende schaltet sie ganz ab (wird im
+Browser gemerkt); bei „Bewegung reduzieren“ im Betriebssystem ist sie immer aus.
 
 - **VPN-Teilnehmer** (türkis) aus der VPN-Integration (Tailscale, Headscale, ZeroTier). Der Ort kommt aus der öffentlichen
   Adresse des Geräts (Tailscale-API: `clientConnectivity.endpoints`, per SSH: die direkte Verbindung). Ist keine bekannt,
@@ -1188,6 +1203,11 @@ Der Reiter **Sicherheit** bewertet das Netz mit einer **Punktzahl von 0 bis 100*
   beim ersten Lauf nicht). Wichtige Befunde erscheinen auch in der Übersicht unter *Braucht Aufmerksamkeit*.
 - **PDF:** *PDF* erstellt einen Bericht mit Punktzahl, Verlauf, Prüfungen, Befunden und den quittierten Punkten samt Notiz.
 - Die Punktzahl steht auch in `/api/profiles/<id>/stats` (`security_score`) und im MCP-Werkzeug `security_check`.
+- **Warnungen aus ntopng:** Ist eine ntopng-Integration eingerichtet, zeigt der Reiter darunter die Warnungen der letzten
+  24 Stunden **je Art zusammengefasst**: Stufe, Anzahl, betroffene Geräte (Klick öffnet den Gerätedialog; Adressen ohne
+  Gerät in díktyo stehen grau daneben), Gegenstellen mit Land und wann zuletzt. Sie zählen **nicht** zur Punktzahl – viele
+  sind harmlos (lange DNS-Namen von Smart-TVs oder Alexa). Was ntopng meldet, stellst du in ntopng unter *Checks* ein.
+  Auch das MCP-Werkzeug `security_check` liefert sie (`traffic_alerts`); per API: `/api/profiles/<id>/ntopng/alerts`.
 
 ## 5. Überwachung und Ereignisse
 
@@ -1531,9 +1551,11 @@ gibt es die Art *Auffälligkeit* (E-Mail, ntfy, Webhook, Home Assistant). díkty
 díktyo nicht sieht, kann es nicht melden: Wohin ein Gerät Verbindungen aufbaut, weiß es nur mit ntopng – eine
 Frühwarnung, kein Einbruchserkennungssystem.
 
-### Topologie B (Hybrid-Ansicht)
+### Ansicht B (Hybrid-Ansicht)
 
-Der Reiter **Topologie B** zeigt dasselbe Netz anders, von oben nach unten:
+Im Reiter **Topologie** schaltet oben *Ansicht* zwischen **A · Baum** (von links nach rechts, wie oben beschrieben) und
+**B · Hybrid** um; die Wahl merkt sich der Browser. Alte Links auf `…/topologie-b` öffnen die Ansicht B. Ansicht B zeigt
+dasselbe Netz anders, von oben nach unten:
 
 - **Infrastruktur als Graph:** Internet → Router → Switch und Access Points → Hosts (Proxmox usw.). Diese Knoten
   bleiben immer groß und lesbar, mit Name, Modell, IP-Adresse, belegten Ports und Statuspunkt; offline rot umrandet.

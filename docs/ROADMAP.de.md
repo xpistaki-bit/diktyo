@@ -1,6 +1,6 @@
 # díktyo – Plan, Erweiterungen und Verbesserungen
 
-Stand: Version 0.92.3 (Dezember 2026). Ideen aus NetworkOptimizer, NetAlertX, homelable, reconYa, netronome,
+Stand: Version 0.93.0 (Dezember 2026). Ideen aus NetworkOptimizer, NetAlertX, homelable, reconYa, netronome,
 ZeroTier und ntop sind in Abschnitt 4 eingeordnet (nur Ideen, kein übernommener Code). Die ausführliche Bedienung steht in [ANLEITUNG.de.md](ANLEITUNG.de.md),
 der technische Aufbau in [architecture.md](architecture.md).
 
@@ -126,6 +126,7 @@ der technische Aufbau in [architecture.md](architecture.md).
 | Verkabelung drucken | Knopf *Drucken*: Schaubild wie dargestellt, hell, A4 quer, auf eine Seite eingepasst (Kabel bleiben deckungsgleich), Kabelwege-Liste auf Seite 2. Port-Kästchen bei Switch, Router, Patchfeld und Dose einheitlich groß; Karten zeigen den Gerätetyp (z. B. Mesh-Router statt immer „Switch“), Überschrift „Switches und Router“. |
 | ntopng 7 | Abfrage brach mit „Broken pipe“ ab: ntopng 7 schließt HTTPS-Verbindungen nach jeder Antwort. Jetzt eigene Verbindung je Anfrage (kein Keep-Alive). Hilfetext nennt den echten Weg zum Token (*Manage Users → Bearbeiten → Auth. Token*) und HTTPS-Port 3001. |
 | Weltkarte: Gegenstellen gespeichert | Die Gegenstellen aus ntopng und der MikroTik/OPNsense-Verbindungstabelle gingen beim Speichern des Abfrageergebnisses verloren – die Karte blieb leer. Jetzt bleiben sie erhalten (Test über den echten Abfrageweg). Eigener Standort bei DS-Lite über die IPv6-Adresse der FRITZ!Box. Abstand unter „Zugriffe auf díktyo“. |
+| ntopng-Warnungen, Reiter, Weltkarte sparsam | ntopng: Warnungen der letzten 24 h (Flow/Host) alle 5 Minuten, je Art zusammengefasst mit Geräten unter Sicherheit und im MCP `security_check`, Kennzahlen (Flows mit Warnung/Fehler, auffällige Hosts) und Top-Anwendungen auf der Karte; Topologie A/B in einem Reiter mit Umschalter; Ausgabe und Integrationen (hervorgehoben) rechts; Weltkarte: langsamere Animation nur für die 20 größten Orte, stille Punktkarten-Ebene, Pause außerhalb der Sicht, Schalter *Animation* | 0.93.0 |
 | MikroTik und Sprache | MikroTik über die RouterOS-API (Port 8728/8729, RouterOS 6 und 7) als Standard, REST weiter wählbar, kein SSH-Backup mehr (RouterOS hat eigene Backups); alle Server-Meldungen, Aktionen, Diagnosen und gespeicherten Fehler auf Englisch, wenn Englisch gewählt ist (auch in Benachrichtigungen), Test gegen fehlende Übersetzungen; automatisch erzeugte Gerätenamen auf Englisch | 0.33.1 |
 | Netzplan-Export | Topologie als SVG, PNG (doppelte Auflösung), draw.io (Geräte mit IP/MAC/Typ/Modell/Standort als Eigenschaften) und Poster-PDF A4–A0 mit Schriftfeld, wahlweise auf A4 gekachelt mit Überlappung und Blattnummern; Gruppen aufklappbar; in Topologie und Ausgabe | 0.33 |
 

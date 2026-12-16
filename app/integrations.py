@@ -274,7 +274,8 @@ def _slim_view(driver, res):
         return dict(info=res.get("info"), summary=res.get("summary"), top_domains=res.get("top_domains"),
                     clients=[c for c in res.get("clients", []) if c["queries"]][:30], leases=len(res.get("leases") or []))
     if driver == "ntopng":
-        return dict(info=res.get("info"), hosts=res.get("hosts") or [])
+        return dict(info=res.get("info"), hosts=res.get("hosts") or [], alerts=(res.get("alerts") or [])[:100], alert_info=res.get("alert_info"),
+                    iface=res.get("iface"), apps=res.get("apps") or [])
     if driver == "overlay":
         return dict(info=res.get("info"), nodes=[{k: n.get(k) for k in ("key", "name", "hostname", "ips", "os", "version", "online", "direct", "relay",
                                                                         "endpoint", "key_expiry", "update", "user", "routes", "routes_pending",

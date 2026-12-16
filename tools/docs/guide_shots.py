@@ -120,7 +120,8 @@ with sync_playwright() as p:
     shot(pg, "07-integration-dialog")
     pg.keyboard.press("Escape")
 
-    # 7. Topologie mit Durchsatz
+    # 7. Topologie mit Durchsatz (Ansicht A)
+    pg.evaluate("localStorage.setItem('dk_topo_view', 'a')")
     pg.goto(URL + "/#/p/1/topologie")
     pg.wait_for_selector("#tput")
     if not pg.evaluate("document.querySelector('#tput').classList.contains('on')"):

@@ -6,6 +6,9 @@ REST-API v2: /lua/rest/v2/get/ntopng/interfaces.lua (Schnittstellen), /lua/rest/
 Live-Raten je Richtung entstehen aus den Byte-Zählern zwischen zwei Abfragen (aus Sicht des Hosts: empfangen = Download).
 Ergebnis: info, clients (mac, ip, name, down_bps, up_bps – wie bei den Router-Integrationen, damit Topologie und
 „Gerade aktiv“ sie nutzen), hosts (Top-Talker mit Bytes, Flows, Alarmen), remote (Gegenstellen im Internet mit Land – Weltkarte).
+Alle 5 Minuten dazu: Warnungen der letzten 24 Stunden (Flow- und Host-Alarme, …/flow|host/alert/list.lua), Kennzahlen der
+Schnittstelle (Flows mit Warnung/Fehler, Anomalien, verworfene Pakete; interface/data.lua) und die Anwendungen mit der
+größten Datenmenge seit dem Start (interface/l7/stats.lua). Fehler dabei lassen die letzte Liste stehen.
 """
 import ipaddress
 import time
@@ -27,6 +30,10 @@ FIELDS = [
 CAN_BACKUP = False
 MAX_HOSTS = 2000
 MAX_REMOTE = 300  # Gegenstellen im Internet für die Weltkarte
+ALERT_EVERY_S = 300     # Warnungen, Kennzahlen und Anwendungen: alle 5 Minuten
+ALERT_WINDOW_S = 86400  # Warnungen der letzten 24 Stunden
+MAX_ALERTS = 100
+SEVERITY = {2: "info", 3: "notice", 4: "warning", 5: "error", 6: "critical", 7: "alert", 8: "emergency"}  # ntopng-Stufen
 
 
 def _get(cl, path, **params):
@@ -79,6 +86,63 @@ def parse_hosts(rows):
     return out
 
 
+def _val(x, key="value"):
+    return x.get(key) if isinstance(x, dict) else x
+
+
+def _hostname(d):
+    """Name aus einem ntopng-Adressfeld; interne Kennungen („!cb0c…“) und die IP selbst zählen nicht als Name."""
+    if not isinstance(d, dict):
+        return ""
+    n = str(d.get("name") or d.get("label") or "")
+    return "" if not n or n.startswith("!") or n == str(d.get("ip") or d.get("value") or "") or "<" in n else n
+
+
+def parse_alerts(rows, family):
+    """Alarm-Einträge (flow|host/alert/list.lua) -> kompakte Liste ohne HTML."""
+    out = []
+    for a in rows or []:
+        if not isinstance(a, dict):
+            continue
+        msg = a.get("msg") if isinstance(a.get("msg"), dict) else {}
+        cli = a.get("cli_ip") if isinstance(a.get("cli_ip"), dict) else {}
+        srv = a.get("srv_ip") if isinstance(a.get("srv_ip"), dict) else {}
+        host = a.get("ip") if isinstance(a.get("ip"), dict) else {}
+        desc = msg.get("description") or _val(a.get("description"), "descr") or ""
+        name = str(a.get("alert_name") or msg.get("name") or _val(a.get("alert_id"), "label") or "")
+        out.append(dict(ts=int(_num(_val(a.get("tstamp")))), family=family, name=name, sev=int(_num(_val(a.get("severity")))),
+                        score=int(_num(_val(a.get("score")))), descr=str(desc)[:200] if "<" not in str(desc) else "",
+                        cli=str(cli.get("ip") or cli.get("value") or host.get("ip") or host.get("value") or ""),
+                        cli_name=_hostname(cli) or _hostname(host),
+                        srv=str(srv.get("ip") or srv.get("value") or ""), srv_name=_hostname(srv), srv_cc=str(srv.get("country") or "")[:2].upper(),
+                        cli_loc=str(cli.get("location") or host.get("location") or ""), srv_loc=str(srv.get("location") or ""),
+                        app=str(_val(a.get("l7_proto"), "label") or ""), info=str(_val(a.get("info")) or "")[:160]))
+    return out
+
+
+def _alerts(cl, ids, now):
+    """Warnungen (24 h), Kennzahlen je Schnittstelle und Top-Anwendungen."""
+    end = int(now)
+    alerts, apps = [], {}
+    iface = dict(flows=0, alerted_warning=0, alerted_error=0, anomalies_local=0, anomalies_remote=0, engaged=0, drops=0)
+    for ifid in ids:
+        for fam in ("flow", "host"):
+            rsp = _get(cl, f"/lua/rest/v2/get/{fam}/alert/list.lua", ifid=ifid, epoch_begin=end - ALERT_WINDOW_S, epoch_end=end,
+                       start=0, length=MAX_ALERTS, sort="tstamp", order="desc")
+            alerts += parse_alerts(rsp.get("records") if isinstance(rsp, dict) else rsp, fam)
+        d = _get(cl, "/lua/rest/v2/get/interface/data.lua", ifid=ifid) or {}
+        if isinstance(d, dict):
+            for k, src in (("flows", "num_flows"), ("alerted_warning", "alerted_flows_warning"), ("alerted_error", "alerted_flows_error"),
+                           ("anomalies_local", "num_local_hosts_anomalies"), ("anomalies_remote", "num_remote_hosts_anomalies"),
+                           ("engaged", "engaged_alerts"), ("drops", "drops")):
+                iface[k] += int(_num(d.get(src)))
+        for x in _get(cl, "/lua/rest/v2/get/interface/l7/stats.lua", ifid=ifid, ndpistats_mode="sinceStartup", max_values=12) or []:
+            if isinstance(x, dict) and x.get("label") and str(x["label"]).lower() != "other":
+                apps[str(x["label"])] = apps.get(str(x["label"]), 0) + int(_num(x.get("value")))
+    alerts.sort(key=lambda x: -x["ts"])
+    return alerts[:MAX_ALERTS], iface, [dict(name=k, bytes=v) for k, v in sorted(apps.items(), key=lambda kv: -kv[1])[:12]]
+
+
 def poll(conf, state):
     state = dict(state)
     base = f"{'https' if conf.get('https') == 'yes' else 'http'}://{conf['host']}:{int(conf.get('port') or 3000)}"
@@ -100,7 +164,14 @@ def poll(conf, state):
             rsp = _get(cl, "/lua/rest/v2/get/host/active.lua", ifid=ifid, perPage=MAX_HOSTS, currentPage=1)
             rows = rsp.get("data") if isinstance(rsp, dict) else rsp
             hosts += parse_hosts(rows)
-    now = time.time()
+        now = time.time()
+        if now - state.get("alerts_ts", 0) >= ALERT_EVERY_S:
+            state["alerts_ts"] = now
+            try:
+                state["alerts"], state["iface"], state["apps"] = _alerts(cl, ids, now)
+                state.pop("alerts_err", None)
+            except DriverError as ex:  # z. B. ältere ntopng-Version ohne diese Abfragen
+                state["alerts_err"] = str(ex)
     prev, t0 = state.get("counters") or {}, state.get("counters_ts")
     clients, counters = [], {}
     for h in hosts:
@@ -119,7 +190,11 @@ def poll(conf, state):
                 alerts=sum(h["alerts"] for h in hosts if h["local"]))
     remote = [dict(ip=h["ip"], name=h["name"] if h["name"] != h["ip"] else "", country=h["country"], bytes=int(h["sent"] + h["rcvd"]))
               for h in sorted([h for h in hosts if not h["local"] and not _local(h["ip"])], key=lambda x: -(x["sent"] + x["rcvd"]))[:MAX_REMOTE]]
-    return dict(info=info, clients=clients, hosts=top, remote=remote), {"hosts": info["hosts"], "alerts": info["alerts"]}, state
+    al = state.get("alerts") or []
+    alert_info = dict(ts=state.get("alerts_ts"), error=state.get("alerts_err"), total=len(al),
+                      by_sev={SEVERITY.get(k, str(k)): sum(1 for a in al if a["sev"] == k) for k in sorted({a["sev"] for a in al})})
+    return (dict(info=info, clients=clients, hosts=top, remote=remote, alerts=al, alert_info=alert_info, iface=state.get("iface"), apps=state.get("apps") or []),
+            {"hosts": info["hosts"], "alerts": info["alerts"]}, state)
 
 
 def test(conf):

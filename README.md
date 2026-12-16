@@ -511,6 +511,9 @@ the overview. ntopng is used as a data source instead of a flow analysis of dík
 Remote hosts from ntopng appear on the world map; with DS-Lite (no own IPv4) the home location comes from the FRITZ!Box's IPv6 address.
 ntopng 7 serves its web interface and API only via HTTPS on port 3001 by default: enter port 3001 and HTTPS "yes". The token is
 created under Settings → Manage Users → edit user → Auth. Token.
+Every 5 minutes díktyo also reads ntopng's warnings of the last 24 hours (flow and host alerts), the interface counters
+(flows with warning/error, anomalous hosts) and the top applications; the Security tab groups the warnings by type with
+the affected devices (they do not count towards the score), the MCP tool `security_check` returns them as `traffic_alerts`.
 
 ## VPN networks (Tailscale, Headscale, ZeroTier)
 
@@ -528,8 +531,9 @@ device type (e.g. mesh router) instead of always "Switch".
 
 ## World map
 
-The tab "World map" shows where the connections of your network are, as a dot map with animated arcs from your own
-location: VPN members (Tailscale/Headscale/ZeroTier, located by their public address or approximately by the relay),
+The tab "World map" shows where the connections of your network are, as a dot map with calmly animated arcs from your own
+location (only the 20 largest places move, the dot map is a static layer, animation pauses while the map is out of view
+and can be switched off with "Animation" – keeps CPU/GPU load low): VPN members (Tailscale/Headscale/ZeroTier, located by their public address or approximately by the relay),
 remote hosts from the connection table of MikroTik/OPNsense (option "Read connections for the world map", every 5 minutes) or from ntopng (e.g. Alexa → Amazon data centres, with device name, ports and inbound connections marked) and – for administrators – accesses to díktyo itself (MCP,
 API token, browser, sign-ins; failed ones in red), with country list and network operator. Locations come from a local
 GeoIP file (`.mmdb`, own reader): an existing system file, your own file in `data/geoip`, or DB-IP Lite downloaded with
@@ -692,7 +696,7 @@ branch live in `/opt/diktyo/update.conf`. Existing installations get the update 
 
 ## Topology B
 
-A second topology tab shows the network top-down as a hybrid: infrastructure (internet, router, switches, access
+The Topology tab has a view switch: A (tree, left to right) and B (hybrid, remembered per browser; old `topologie-b` links open B). View B shows the network top-down as a hybrid: infrastructure (internet, router, switches, access
 points, hosts) as a graph with large, readable nodes, and the end devices behind each one as a single cluster card per
 link type (Wi-Fi, LAN, VMs/containers) – collapsed as a counter with status dots or expanded as a grid of mini tiles,
 offline devices first with a red border. Port and throughput values sit in small pills on the lines. Wi-Fi tiles show the

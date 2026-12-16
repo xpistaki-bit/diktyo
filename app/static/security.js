@@ -32,8 +32,25 @@ async function tabSecurity(ctx) {
   await meta(ctx.pid);  // Gerätetypen für den Gerätedialog
   const P = `/api/profiles/${ctx.pid}/security`;
   let r = await api('GET', P);
+  const na = await api('GET', `/api/profiles/${ctx.pid}/ntopng/alerts`).catch(() => null);  // Warnungen aus ntopng (falls eingerichtet)
   const L = o => o ? (LANG === 'en' ? o.en : o.de) : '';
   const devs = f => f.devices.length ? `<div class="sec-devs">${f.devices.slice(0, 12).map(d => `<a href="#" data-dev="${d.id}">${h(d.name)}</a>`).join('')}${f.devices.length > 12 ? `<span class="muted">+${f.devices.length - 12}</span>` : ''}</div>` : '';
+
+  // Warnungen aus ntopng: je Art zusammengefasst, mit den betroffenen Geräten und Gegenstellen (zählen nicht zur Punktzahl)
+  function ntopPanel() {
+    if (!na || !na.sources.length) return '';
+    const errs = na.sources.filter(s => s.error);
+    return `<div class="panel" style="margin-top:16px"><div class="hud-h"><h3>${t('Warnungen aus ntopng (letzte 24 Stunden)')}</h3>${na.total ? `<span class="hint">${na.total}</span>` : ''}</div>
+      <p class="muted small" style="margin-top:0">${t('ntopng prüft den mitgeschnittenen Verkehr und meldet Auffälliges. Diese Warnungen zählen nicht zur Punktzahl – viele sind harmlos (z. B. lange DNS-Namen von Smart-TVs oder Alexa). Einstellen, was ntopng meldet, lässt sich in ntopng unter „Checks“.')}</p>
+      ${errs.map(s => `<p class="warnc small">${h(s.name)}: ${h(tm(s.error))}</p>`).join('')}
+      ${na.groups.length ? `<div class="table-wrap"><table class="compact ntop-al"><thead><tr><th>${t('Stufe')}</th><th>${t('Art')}</th><th class="num">${t('Anzahl')}</th><th>${t('Geräte')}</th><th>${t('Gegenstellen')}</th><th>${t('zuletzt')}</th></tr></thead><tbody>
+        ${na.groups.map(g => `<tr><td>${ntopSev(g.sev)}</td><td>${ntopName(g.name)}${g.descr ? `<div class="muted small">${h(g.descr)}</div>` : ''}${g.apps.length ? `<div class="muted small">${h(g.apps.join(', '))}</div>` : ''}</td>
+          <td class="num mono">${g.count}</td>
+          <td>${g.devices.map(d => `<a href="#" data-dev="${d.id}">${h(d.name)}</a>`).join(', ')}${g.hosts.length ? `${g.devices.length ? ', ' : ''}<span class="muted small mono">${h(g.hosts.join(', '))}</span>` : ''}${!g.devices.length && !g.hosts.length ? '–' : ''}</td>
+          <td class="small">${g.remotes.map(x => `${x.cc ? wmFlag(x.cc) + ' ' : ''}${h(x.name)}`).join(', ') || '–'}${g.remotes_total > g.remotes.length ? ` <span class="muted">+${g.remotes_total - g.remotes.length}</span>` : ''}</td>
+          <td class="mono small">${h(fmtDate(new Date(g.last * 1000).toISOString()))}</td></tr>`).join('')}</tbody></table></div>`
+        : `<div class="allok"><b>✓</b>${t('Keine Warnungen in den letzten 24 Stunden.')}</div>`}</div>`;
+  }
 
   function draw() {
     const k = r.counts;
@@ -62,7 +79,7 @@ async function tabSecurity(ctx) {
         <div class="table-wrap"><table class="compact"><tbody>${r.accepted.map(f => `<tr data-key="${h(f.key)}"><td><span class="badge">${t(SEC_SEV[f.sev])}</span></td>
           <td>${h(L(f.title))}${f.ack.note ? `<div class="muted small">${h(f.ack.note)}</div>` : ''}</td><td class="mono small">${h(fmtDate(new Date(f.ack.ts * 1000).toISOString()))}</td>
           <td class="act">${ctx.canEdit ? `<button type="button" class="sm" data-unack>${t('wieder einblenden')}</button>` : ''}</td></tr>`).join('')}</tbody></table></div></details>` : ''}
-    </div>`;
+    </div>${ntopPanel()}`;
     $$('[data-dev]', ctx.el).forEach(a => a.onclick = ev => { ev.preventDefault(); deviceDialog(ctx, +a.dataset.dev); });
     $$('[data-ack]', ctx.el).forEach(b => b.onclick = async () => {
       const key = b.closest('[data-key]').dataset.key, f = r.findings.find(x => x.key === key);

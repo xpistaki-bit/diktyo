@@ -9,7 +9,7 @@ from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 from . import catalog, mailer, msg_en, oidc, selfupdate, twofa, routes_actions, routes_backup, routes_catalog, routes_integrations, routes_inventory, routes_scan, routes_speed, routes_cabling, routes_locplan, routes_vlans, routes_prometheus, routes_oidc, routes_tokens, routes_security, routes_report, routes_checks, routes_netq, routes_dhcp, routes_devrules, routes_wifi, routes_anomaly, security, users, isp
-from . import accesslog, worldmap
+from . import accesslog, ntopalerts, worldmap
 from .scan import ident
 from .auth import (COOKIE, ROLES, bearer, client_ip, current_user, lang_of, profile_access, rate_limit, require_admin, require_user,
                    start_session, text, touch)
@@ -66,6 +66,7 @@ app.include_router(routes_devrules.router)
 app.include_router(routes_wifi.router)
 app.include_router(routes_anomaly.router)
 app.include_router(worldmap.router)
+app.include_router(ntopalerts.router)
 
 
 def owner_count(c, pid):

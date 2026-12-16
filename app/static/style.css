@@ -151,6 +151,11 @@ dialog .f{display:flex;justify-content:flex-end;gap:8px;padding:14px 20px;border
 .tabs{display:flex;flex-wrap:wrap;gap:2px;border-bottom:1px solid var(--line);margin:18px 0 18px}
 .tabs a{padding:9px 16px;color:var(--mute);text-decoration:none;font:600 12px/1.4 var(--mono);text-transform:uppercase;letter-spacing:.1em;border-bottom:2px solid transparent;white-space:nowrap}
 .tabs a:hover{color:var(--ink)}
+.tabs a.tab-right{margin-left:auto}  /* Ausgabe und Integrationen rechts */
+.tabs a.tab-int{color:var(--cyan);background:rgba(var(--acc-rgb),.10);border:1px solid rgba(var(--acc-rgb),.45);border-bottom-width:2px;border-radius:7px 7px 0 0}
+.tabs a.tab-int:hover{background:rgba(var(--acc-rgb),.18)} .tabs a.tab-int.on{background:rgba(var(--acc-rgb),.22);border-color:var(--cyan)}
+.tabs a .tab-ic{margin-right:6px;font-size:1.05em}
+.topo-views{display:flex;align-items:center;gap:8px;margin:0 0 12px}
 .tabs a.on{color:var(--cyan);border-bottom-color:var(--cyan);text-shadow:0 0 10px rgba(var(--acc-rgb),.5)}
 .toolbar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:12px}
 .toolbar input[type=search]{max-width:320px}
@@ -1378,20 +1383,24 @@ tr:has(.cb-selmark)>td{background:rgba(255,62,165,.12)} tr:has(.cb-selmark)>td:f
 .wm-dot.vpn{background:var(--cyan);color:var(--cyan)} .wm-dot.traffic{background:#b388ff;color:#b388ff} .wm-dot.access{background:var(--warn);color:var(--warn)}
 .wm-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch;margin:6px -6px 0;border-radius:8px;
   background:radial-gradient(ellipse at 50% 40%,rgba(var(--acc-rgb),.07),transparent 70%)}
-.wm-wrap .wm-svg{width:100%;min-width:680px;max-width:none;height:auto;display:block}
+.wm-stage{position:relative;width:100%;min-width:680px}
+.wm-wrap .wm-svg{width:100%;max-width:none;height:auto;display:block}
+.wm-wrap .wm-fg{position:absolute;inset:0;will-change:transform}  /* eigene Ebene: die stille Punktkarte darunter wird nicht neu gezeichnet */
+.wm-stage.paused *{animation-play-state:paused!important}
 .wm-land{fill:none;stroke:rgba(var(--acc-rgb),.30);stroke-width:2.6;stroke-linecap:round}
 .wm-grat{fill:none;stroke:rgba(var(--acc-rgb),.08);stroke-width:1;stroke-dasharray:2 6}
-.wm-arc{fill:none;stroke-width:1.3;stroke-dasharray:3 6;opacity:.75;animation:wmflow 1.4s linear infinite}
+.wm-arc{fill:none;stroke-width:1.2;stroke-dasharray:3 6;opacity:.55}
+.wm-arc.live{opacity:.8;animation:wmflow 3.2s linear infinite}
 .wm-arc.vpn{stroke:var(--cyan)} .wm-arc.traffic{stroke:#b388ff;animation-direction:normal} .wm-arc.access{stroke:var(--warn)} .wm-arc.bad{stroke:var(--err)}
 @keyframes wmflow{to{stroke-dashoffset:-18}}
-.wm-pkt{filter:drop-shadow(0 0 4px currentColor)} .wm-pkt.vpn{fill:var(--cyan);color:var(--cyan)} .wm-pkt.traffic{fill:#d4bbff;color:#b388ff}
+.wm-pkt{stroke:currentColor;stroke-opacity:.35;stroke-width:3} .wm-pkt.vpn{fill:var(--cyan);color:var(--cyan)} .wm-pkt.traffic{fill:#d4bbff;color:#b388ff}
 .wm-pkt.access{fill:var(--warn);color:var(--warn)} .wm-pkt.bad{fill:var(--err);color:var(--err)}
 .wm-pt{cursor:pointer;outline:none}
 .wm-core{stroke-width:1.5;fill-opacity:.35}
 .wm-pt.vpn .wm-core{fill:var(--cyan);stroke:var(--cyan)} .wm-pt.traffic .wm-core{fill:#b388ff;stroke:#b388ff}
 .wm-pt.access .wm-core{fill:var(--warn);stroke:var(--warn)} .wm-pt.bad .wm-core{fill:var(--err);stroke:var(--err)}
 .wm-pt:hover .wm-core,.wm-pt:focus .wm-core,.wm-pt.sel .wm-core{fill-opacity:.8;stroke-width:2.5}
-.wm-pulse{fill:none;stroke-width:1.2;transform-box:fill-box;transform-origin:center;animation:wmpulse 2.4s ease-out infinite}
+.wm-pulse{fill:none;stroke-width:1.2;transform-box:fill-box;transform-origin:center;animation:wmpulse 4.2s ease-out infinite}
 .wm-pt.vpn .wm-pulse{stroke:var(--cyan)} .wm-pt.traffic .wm-pulse{stroke:#b388ff} .wm-pt.access .wm-pulse{stroke:var(--warn)} .wm-pt.bad .wm-pulse{stroke:var(--err)}
 @keyframes wmpulse{0%{transform:scale(.8);opacity:.9}100%{transform:scale(2.8);opacity:0}}
 .wm-lab{font-size:10.5px;fill:var(--ink);paint-order:stroke;stroke:rgba(0,0,0,.65);stroke-width:3px;pointer-events:none}
@@ -1404,6 +1413,7 @@ tr:has(.cb-selmark)>td{background:rgba(255,62,165,.12)} tr:has(.cb-selmark)>td:f
 .wm-crow{cursor:pointer} .wm-crow.on td{background:rgba(var(--acc-rgb),.12)}
 .wm-bad td:first-child{box-shadow:inset 3px 0 0 var(--err)}
 @media (prefers-reduced-motion:reduce){.wm-arc,.wm-pulse{animation:none}.wm-pulse{display:none}}
+.wm-chip.anim{opacity:.85}
 
 /* Verkabelung drucken (A4 quer, hell) */
 .cab-print-head{display:none}
@@ -1435,3 +1445,11 @@ body.cab-print #tab{width:1040px;max-width:none}
   body.cab-print #cbb{break-after:page}
   body.cab-print .cw-cab b{background:#fff!important;color:#111!important;border:1px solid #888!important}
 }
+
+/* ntopng: Anwendungen mit der größten Datenmenge, Warnungen */
+.ntop-apps{display:grid;gap:4px;margin:8px 0}
+.ntop-apps div{display:grid;grid-template-columns:150px 1fr 90px;align-items:center;gap:8px;font-size:12.5px}
+.ntop-apps i{display:block;height:8px;border-radius:4px;background:linear-gradient(90deg,var(--cyan),rgba(var(--acc-rgb),.35))}
+.ntop-apps b{text-align:right}
+.ellip{max-width:280px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ntop-al td{vertical-align:top}

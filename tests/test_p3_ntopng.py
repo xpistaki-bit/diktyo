@@ -14,8 +14,36 @@ REAL = httpx.Client
 COUNT = {"n": 0}
 
 
+def alert_api(req):
+    """Antworten wie ntopng 7 (Aufbau vom echten Gerät, Adressen aus den Dokumentationsbereichen)."""
+    p = req.url.path
+    if p.endswith("/flow/alert/list.lua"):
+        assert req.url.params["epoch_end"] and req.url.params["length"] == "100"
+        return httpx.Response(200, json={"rc": 0, "recordsTotal": 2, "rsp": {"records": [
+            {"alert_name": "Susp. DNS Traffic", "msg": {"name": "Susp. DNS Traffic", "description": "Long DNS host name"},
+             "severity": {"value": 4, "label": "<i class='fas fa-exclamation-triangle'></i>"}, "score": {"value": 50},
+             "tstamp": {"value": 1_700_000_100}, "cli_ip": {"ip": "192.0.2.13", "name": "!cb0cac2fe474f59a-0001", "country": ""},
+             "srv_ip": {"ip": "203.0.113.9", "label": "203.0.113.9", "country": "CY", "location": "remote"}, "l7_proto": {"label": "UDP:DNS"},
+             "info": {"value": "abc.example"}},
+            {"alert_name": "Blacklisted Flow", "msg": {"description": "<a href='x'>html</a>"}, "severity": {"value": 5}, "score": {"value": 100},
+             "tstamp": {"value": 1_700_000_200}, "cli_ip": {"ip": "192.0.2.77", "location": "local"}, "srv_ip": {"ip": "198.51.100.5", "name": "bad.example", "country": "RU", "location": "remote"},
+             "l7_proto": {"label": "TCP:TLS"}}]}})
+    if p.endswith("/host/alert/list.lua"):
+        return httpx.Response(200, json={"rc": 0, "rsp": {"records": []}})
+    if p.endswith("/interface/data.lua"):
+        return httpx.Response(200, json={"rc": 0, "rsp": {"num_flows": 461, "alerted_flows_warning": 27, "alerted_flows_error": 22,
+                                                          "num_local_hosts_anomalies": 3, "engaged_alerts": 0, "drops": 0}})
+    if p.endswith("/interface/l7/stats.lua"):
+        return httpx.Response(200, json={"rc": 0, "rsp": [{"label": "Cloudflare", "value": 82_601_382}, {"label": "Other", "value": 5},
+                                                          {"label": "TLS", "value": 17_793_437}]})
+    return None
+
+
 def handler(req):
     assert req.headers.get("authorization") == "Token TOK"
+    a = alert_api(req)
+    if a is not None:
+        return a
     if req.url.path.endswith("interfaces.lua"):
         return httpx.Response(200, json={"rc": 0, "rc_str": "OK", "rsp": [{"ifid": 0, "ifname": "eth0"}]})
     assert req.url.params["ifid"] == "0"
@@ -67,6 +95,27 @@ def test_ntopng(monkeypatch):
     assert [x["ip"] for x in st["result"]["remote"]] == ["1.1.1.1"]
     wm = cl.get(f"/api/profiles/{pid}/worldmap").json()
     assert next(s_ for s_ in wm["sources"] if s_["driver"] == "ntopng")["remote"] == 1
+
+    # Warnungen (24 h), Kennzahlen und Anwendungen: im Ergebnis, je Art zusammengefasst mit Geräten, im MCP-Sicherheits-Check
+    assert [a["name"] for a in st["result"]["alerts"]] == ["Blacklisted Flow", "Susp. DNS Traffic"]  # neueste zuerst
+    dns = st["result"]["alerts"][1]
+    assert dns["cli_name"] == "" and dns["srv_cc"] == "CY" and dns["descr"] == "Long DNS host name" and dns["app"] == "UDP:DNS"
+    assert st["result"]["alerts"][0]["descr"] == ""  # kein HTML übernehmen
+    assert st["result"]["iface"]["alerted_error"] == 22 and [x["name"] for x in st["result"]["apps"]] == ["Cloudflare", "TLS"]
+    assert st["result"]["alert_info"]["by_sev"] == {"warning": 1, "error": 1}
+    al = cl.get(f"/api/profiles/{pid}/ntopng/alerts").json()
+    assert al["total"] == 2 and [g["name"] for g in al["groups"]] == ["Blacklisted Flow", "Susp. DNS Traffic"]
+    g = al["groups"][1]
+    assert g["devices"] == [dict(id=tvd, name="Fernseher")] and g["remotes"] == [dict(name="203.0.113.9", cc="CY")] and g["level"] == "warning"
+    assert al["groups"][0]["hosts"] == ["192.0.2.77"] and al["groups"][0]["remotes"] == [dict(name="bad.example", cc="RU")]
+    assert al["recent"][1]["cli_dev"] == "Fernseher"
+    from fastapi.testclient import TestClient
+    from app import main
+    m = TestClient(main.app)
+    m.headers["Authorization"] = "Bearer " + cl.post("/api/tokens", json={"name": "ntop", "scope": "read"}, headers=H).json()["token"]
+    out = m.post("/mcp", json={"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": "security_check", "arguments": {"profile_id": pid}}}).json()
+    ta = json.loads(out["result"]["content"][0]["text"])["traffic_alerts"]
+    assert ta["total"] == 2 and ta["by_type"][1]["devices"] == ["Fernseher"]
     d = cl.get(f"/api/profiles/{pid}/devices/{tvd}").json()
     assert d["live"]["down"] > 1e6 if "live" in d else True
     assert cl.get(f"/api/profiles/{pid}/dashboard").json()["ntop"] == [dict(device_id=tvd, device="Fernseher", alerts=2)]

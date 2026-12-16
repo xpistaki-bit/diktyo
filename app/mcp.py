@@ -62,7 +62,7 @@ TOOLS = [
     dict(name="security_check", title="Security check",
          description="Security score (0–100) with open findings (risky services reachable from the internet or in the LAN, firmware updates, "
                      "IoT/cameras not separated from PCs and NAS, guest network with LAN access, unknown devices, accounts without 2FA), "
-                     "checks that could not run and findings the user acknowledged as intentional.",
+                     "checks that could not run, findings the user acknowledged as intentional and – with ntopng – the traffic alerts of the last 24 hours by type.",
          inputSchema={"type": "object", "properties": dict(PID), "required": ["profile_id"]}),
     dict(name="availability_report", title="Availability report",
          description="Monthly availability report of a profile: availability (%), outages, downtime and response times of the "
@@ -289,7 +289,20 @@ def t_security_check(user, args):
                 findings=[dict(severity=f["sev"], title=f["title"][lang], details=f["text"][lang], devices=[d["name"] for d in f["devices"]][:20] or None)
                           for f in res["findings"]],
                 not_checkable=[dict(check=x["name"][lang], reason=x["reason"][lang]) for x in res["checks"] if x["status"] == "skipped"],
-                acknowledged=[dict(title=f["title"][lang], note=f["ack"].get("note") or None) for f in res["accepted"]])
+                acknowledged=[dict(title=f["title"][lang], note=f["ack"].get("note") or None) for f in res["accepted"]],
+                traffic_alerts=_ntop_alerts(pid))
+
+
+def _ntop_alerts(pid):
+    """Warnungen aus ntopng (24 h), je Art zusammengefasst – nur wenn eine ntopng-Integration eingerichtet ist."""
+    from . import ntopalerts
+    with db() as c:
+        r = ntopalerts.collect(c, pid)
+    if not r["sources"]:
+        return None
+    return dict(window="24h", total=r["total"], by_type=[dict(name=g["name"], level=g["level"], count=g["count"], description=g["descr"] or None,
+                                                              devices=[d["name"] for d in g["devices"]][:10] or None, remotes=[x["name"] for x in g["remotes"]][:5] or None)
+                                                         for g in r["groups"][:20]])
 
 
 def t_availability_report(user, args):

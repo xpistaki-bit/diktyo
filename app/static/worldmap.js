@@ -163,15 +163,20 @@ function wmArc(a, b) {
   return `M${x0.toFixed(1)} ${y0.toFixed(1)}Q${((x0 + x1) / 2 + nx * k).toFixed(1)} ${((y0 + y1) / 2 + ny * k).toFixed(1)} ${x1.toFixed(1)} ${y1.toFixed(1)}`;
 }
 
-function wmSvg(data, on, sel) {
-  const motion = !matchMedia('(prefers-reduced-motion: reduce)').matches;
+const WM_LIVE = 20;  // so viele Orte (die mit den meisten Einträgen) bekommen bewegte Pakete und Puls – schont CPU/GPU
+const wmAnimOn = () => { try { return localStorage.getItem('dk_wm_anim') !== '0'; } catch { return true; } };
+
+function wmSvg(data, on, sel, anim = true) {
+  const motion = anim && !matchMedia('(prefers-reduced-motion: reduce)').matches;
   const groups = wmGroups(data.points, on);
+  const live = new Set([...groups.keys()].sort((a, b) => groups[b].items.length - groups[a].items.length || +groups[b].bad - +groups[a].bad).slice(0, WM_LIVE));
   const home = data.home;
-  const arcs = home ? groups.filter(g => Math.hypot(wmX(g.lon) - wmX(home.lon), wmY(g.lat) - wmY(home.lat)) > 6).map((g, i) => {
+  const arcs = home ? groups.map((g, i) => [g, i]).filter(([g]) => Math.hypot(wmX(g.lon) - wmX(home.lon), wmY(g.lat) - wmY(home.lat)) > 6).map(([g, i]) => {
     const toHome = g.kind !== 'traffic' || g.items.every(p => p.dir === 'in');  // Zugriffe, VPN und Verbindungen von außen kommen herein
     const d = toHome ? wmArc(g, home) : wmArc(home, g);
-    const dur = (2.4 + (i % 5) * .45).toFixed(2);
-    return `<path class="wm-arc ${g.kind}${g.bad ? ' bad' : ''}" d="${d}"/>${motion ? `<circle class="wm-pkt ${g.kind}${g.bad ? ' bad' : ''}" r="2.2"><animateMotion dur="${dur}s" repeatCount="indefinite" path="${d}" begin="-${(i * .37 % 2).toFixed(2)}s"/></circle>` : ''}`;
+    const go = motion && live.has(i);
+    const dur = (5 + (i % 5) * .8).toFixed(2);  // ruhig: 5–8 s je Bogen
+    return `<path class="wm-arc ${g.kind}${g.bad ? ' bad' : ''}${go ? ' live' : ''}" d="${d}"/>${go ? `<circle class="wm-pkt ${g.kind}${g.bad ? ' bad' : ''}" r="2.4"><animateMotion dur="${dur}s" repeatCount="indefinite" path="${d}" begin="-${(i * .91 % 5).toFixed(2)}s"/></circle>` : ''}`;
   }).join('') : '';
   const boxes = home ? [[wmX(home.lon) - 10, wmY(home.lat) - 20, wmX(home.lon) + 70, wmY(home.lat) + 10]] : [];
   const labelOf = new Map();
@@ -192,18 +197,20 @@ function wmSvg(data, on, sel) {
     const x = wmX(g.lon), y = wmY(g.lat), r = 3.2 + Math.min(6, Math.sqrt(g.items.length) * 1.4);
     const tip = `${wmCountry(g.cc)}${g.city ? ' · ' + g.city : ''} – ${t(WM_KIND[g.kind])}: ${g.items.slice(0, 6).map(p => p.service || p.label).join(', ')}${g.items.length > 6 ? ' …' : ''}`;
     return `<g class="wm-pt ${g.kind}${g.bad ? ' bad' : ''}${sel === i ? ' sel' : ''}" data-g="${i}" tabindex="0" role="button" aria-label="${h(tip)}">
-      <title>${h(tip)}</title>${motion ? `<circle class="wm-pulse" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${r.toFixed(1)}" style="animation-delay:-${(i * .53 % 2.4).toFixed(2)}s"/>` : ''}
+      <title>${h(tip)}</title>${motion && live.has(i) ? `<circle class="wm-pulse" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${r.toFixed(1)}" style="animation-delay:-${(i * .53 % 4.2).toFixed(2)}s"/>` : ''}
       <circle class="wm-core" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${r.toFixed(1)}"${g.approx ? ' stroke-dasharray="2 2"' : ''}/>
       ${labelOf.has(g) ? `<text x="${labelOf.get(g)[0].toFixed(1)}" y="${labelOf.get(g)[1].toFixed(1)}" text-anchor="${labelOf.get(g)[2]}" class="wm-lab">${h(labelOf.get(g)[3])}</text>` : ''}</g>`;
   }).join('');
   const hm = home ? `<g class="wm-home"><circle cx="${wmX(home.lon).toFixed(1)}" cy="${wmY(home.lat).toFixed(1)}" r="9" class="wm-home-ring"/>
       <circle cx="${wmX(home.lon).toFixed(1)}" cy="${wmY(home.lat).toFixed(1)}" r="4.2" class="wm-home-core"/>
       <text x="${(wmX(home.lon) + 12).toFixed(1)}" y="${(wmY(home.lat) - 8).toFixed(1)}" class="wm-lab home">${t('Zuhause')}</text></g>` : '';
-  return { groups, svg: `<svg viewBox="0 0 ${WM.W} ${WM.H}" class="wm-svg" role="img" aria-label="${t('Weltkarte der Verbindungen')}">
+  // zwei Ebenen: die Punktkarte (tausende Punkte) steht still in einer eigenen Grafik und wird nicht bei jedem Bild neu gezeichnet
+  return { groups, svg: `<div class="wm-stage${motion ? '' : ' still'}"><svg viewBox="0 0 ${WM.W} ${WM.H}" class="wm-svg wm-bg" aria-hidden="true">
     <defs><radialGradient id="wmglow" cx="50%" cy="45%" r="60%"><stop offset="0" stop-color="rgba(var(--acc-rgb),.10)"/><stop offset="1" stop-color="rgba(var(--acc-rgb),0)"/></radialGradient></defs>
     <rect width="${WM.W}" height="${WM.H}" fill="url(#wmglow)"/>
     <path class="wm-grat" d="M0 ${wmY(0).toFixed(1)}H${WM.W}M0 ${wmY(23.4).toFixed(1)}H${WM.W}M0 ${wmY(-23.4).toFixed(1)}H${WM.W}M0 ${wmY(66.5).toFixed(1)}H${WM.W}"/>
-    <path class="wm-land" d="${wmDots()}"/>${arcs}${pts}${hm}</svg>` };
+    <path class="wm-land" d="${wmDots()}"/></svg>
+    <svg viewBox="0 0 ${WM.W} ${WM.H}" class="wm-svg wm-fg" role="img" aria-label="${t('Weltkarte der Verbindungen')}">${arcs}${pts}${hm}</svg></div>` };
 }
 
 function wmDetails(items) {
@@ -245,9 +252,24 @@ async function tabWorldmap(ctx) {
   if (data.unplaced) notes.push(t('{n} Einträge ohne bekannten Ort (keine öffentliche Adresse bzw. kein Relay bekannt).', { n: data.unplaced }));
   const dbip = Object.values(files).some(f => f.dbip);
 
+  // Animation anhalten, solange die Karte nicht zu sehen ist (anderer Browser-Tab, weggescrollt)
+  let seen = true;
+  const pause = () => {
+    const st = $('.wm-stage', ctx.el), fg = $('.wm-fg', ctx.el);
+    if (!st || !fg) return;
+    const halt = !seen || document.hidden;
+    st.classList.toggle('paused', halt);
+    try { if (halt) fg.pauseAnimations(); else fg.unpauseAnimations(); } catch { }
+  };
+  if (tabWorldmap.io) tabWorldmap.io.disconnect();
+  if (tabWorldmap.vis) document.removeEventListener('visibilitychange', tabWorldmap.vis);
+  tabWorldmap.vis = pause;
+  document.addEventListener('visibilitychange', pause);
+
   const draw = () => {
-    const { groups, svg } = wmSvg(data, ui.on, ui.sel);
+    const { groups, svg } = wmSvg(data, ui.on, ui.sel, wmAnimOn());
     $('#wm-map', ctx.el).innerHTML = svg;
+    pause();
     const det = ui.sel != null && groups[ui.sel] ? groups[ui.sel].items : ui.cc ? data.points.filter(p => ui.on[p.kind] && (p.cc || '?') === ui.cc) : [];
     $('#wm-det', ctx.el).innerHTML = `<h3>${ui.sel != null && groups[ui.sel] ? `${wmFlag(groups[ui.sel].cc)} ${h(wmCountry(groups[ui.sel].cc))}${groups[ui.sel].city ? ' · ' + h(groups[ui.sel].city) : ''}` : ui.cc ? `${wmFlag(ui.cc)} ${h(wmCountry(ui.cc === '?' ? '' : ui.cc))}` : t('Einträge')}</h3>${wmDetails(det)}`;
     const wrap = $('#wm-map', ctx.el);
@@ -264,7 +286,7 @@ async function tabWorldmap(ctx) {
 
   ctx.el.innerHTML = `<div class="panel wm-panel">
     <div class="row between wm-head"><h3>${t('Weltkarte der Verbindungen')}</h3>
-      <div class="row wm-legend">${Object.keys(WM_KIND).filter(k => k !== 'access' || data.admin).map(k => `<label class="wm-chip ${k}"><input type="checkbox" data-k="${k}" ${ui.on[k] ? 'checked' : ''}><span class="wm-dot ${k}"></span>${t(WM_KIND[k])} <b>${count(k)}</b></label>`).join('')}</div></div>
+      <div class="row wm-legend">${Object.keys(WM_KIND).filter(k => k !== 'access' || data.admin).map(k => `<label class="wm-chip ${k}"><input type="checkbox" data-k="${k}" ${ui.on[k] ? 'checked' : ''}><span class="wm-dot ${k}"></span>${t(WM_KIND[k])} <b>${count(k)}</b></label>`).join('')}<label class="wm-chip anim" title="${h(t('Bewegte Bögen und Pulse – aus spart Rechenleistung'))}"><input type="checkbox" data-anim ${wmAnimOn() ? 'checked' : ''}>${t('Animation')}</label></div></div>
     <div class="wm-wrap" id="wm-map"></div>
     <div class="row wm-foot"><span class="muted small">${data.home ? `${t('Zuhause')}: ${wmFlag(data.home.cc)} ${h(wmCountry(data.home.cc))}${data.home.city ? ' · ' + h(data.home.city) : ''} (${data.home.src === 'manual' ? t('von Hand gewählt') : t('aus der Internet-Adresse des Routers')})` : t('Eigener Standort unbekannt – Land wählen, dann zeigen Bögen, woher Verbindungen kommen.')}</span>
       ${ctx.canEdit ? `<select id="wm-home" style="width:auto"><option value="">${t('Standort: automatisch')}</option>${Object.keys(WM_CC).map(cc => [cc, wmCountry(cc)]).sort((a, b) => a[1].localeCompare(b[1])).map(([cc, n]) => `<option value="${cc}" ${data.home?.src === 'manual' && data.home.cc === cc ? 'selected' : ''}>${h(n)}</option>`).join('')}</select>` : ''}
@@ -284,6 +306,12 @@ async function tabWorldmap(ctx) {
     <p class="muted small">${t('Hinweis: Claude Code oder Claude Desktop auf deinem Rechner fragen díktyo aus deinem Netz an – das zählt als „eigenes Netz“. Aus den USA kommen nur Anfragen, wenn ein Dienst im Internet díktyo direkt aufruft (z. B. ein Connector in claude.ai über einen Tunnel). Steht díktyo hinter einem Proxy oder Tunnel, wertet díktyo X-Forwarded-For bzw. CF-Connecting-IP aus.')}</p>
     <div class="row"><button class="sm" data-acc="${data.access_off ? 'on' : 'off'}">${data.access_off ? t('Zählung einschalten') : t('Zählung ausschalten')}</button>${data.access_off ? '' : `<button class="sm danger" data-acc="clear">${t('Liste leeren')}</button>`}</div></div>` : ''}`;
   draw();
+  if ('IntersectionObserver' in window) {
+    tabWorldmap.io = new IntersectionObserver(es => { seen = es.some(e => e.isIntersecting); pause(); });
+    tabWorldmap.io.observe($('#wm-map', ctx.el));
+  }
+  const an = $('[data-anim]', ctx.el);
+  if (an) an.onchange = () => { try { localStorage.setItem('dk_wm_anim', an.checked ? '1' : '0'); } catch { } draw(); };
   $$('[data-k]', ctx.el).forEach(c => c.onchange = () => { ui.on[c.dataset.k] = c.checked; ui.sel = null; ctx.reload(); });
   $$('.wm-crow', ctx.el).forEach(r => r.onclick = () => { ui.cc = ui.cc === r.dataset.cc ? '' : r.dataset.cc; ui.sel = null; $$('.wm-crow', ctx.el).forEach(x => x.classList.toggle('on', x.dataset.cc === ui.cc)); draw(); });
   const hs = $('#wm-home', ctx.el);
