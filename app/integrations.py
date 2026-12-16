@@ -230,6 +230,9 @@ def _slim(driver, res):
     for k in ("wifi_radios", "wifi_neighbors", "wifi_scan_ts", "wifi_scan_hint"):  # WLAN-Kanäle (FRITZ!Box, ASUS)
         if res.get(k) is not None:
             out[k] = res[k]
+    for k in ("remote", "conns_info", "conns_ts"):  # Gegenstellen im Internet für die Weltkarte (ntopng, MikroTik/OPNsense-Verbindungstabelle)
+        if res.get(k) is not None:
+            out[k] = res[k]
     if res.get("forwards") is not None:  # Portfreigaben (alle Router-Treiber)
         out["forwards"] = res["forwards"]
     elif res.get("forwards_error"):

@@ -63,6 +63,10 @@ def test_ntopng(monkeypatch):
         st = json.loads(c.execute("SELECT state FROM integrations WHERE id=?", (iid,)).fetchone()["state"])
     assert live["BB:BB:BB:BB:BB:50"]["source"] == "ntopng" and live["BB:BB:BB:BB:BB:50"]["down"] > 1e6 and n == 1
     assert st["result"]["hosts"][0]["device"] == "Fernseher"
+    # Gegenstellen im Internet überstehen das Speichern (Weltkarte liest sie aus dem gespeicherten Ergebnis)
+    assert [x["ip"] for x in st["result"]["remote"]] == ["1.1.1.1"]
+    wm = cl.get(f"/api/profiles/{pid}/worldmap").json()
+    assert next(s_ for s_ in wm["sources"] if s_["driver"] == "ntopng")["remote"] == 1
     d = cl.get(f"/api/profiles/{pid}/devices/{tvd}").json()
     assert d["live"]["down"] > 1e6 if "live" in d else True
     assert cl.get(f"/api/profiles/{pid}/dashboard").json()["ntop"] == [dict(device_id=tvd, device="Fernseher", alerts=2)]

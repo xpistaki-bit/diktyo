@@ -1142,8 +1142,8 @@ animierten Bögen von deinem Standort aus:
   Anmeldungen und abgewiesene Token sind **rot**. Die Zählung lässt sich unten im Reiter ausschalten bzw. leeren.
 
 Ein Klick auf einen Punkt oder ein Land zeigt die Einträge mit Netzbetreiber (z. B. „Anthropic, PBC“, „Amazon.com“),
-Ort und Zugriffen. Den **eigenen Standort** nimmt díktyo aus der Internet-Adresse der FRITZ!Box; bei DS-Lite oder ohne
-FRITZ!Box wählst du das Land unter der Karte.
+Ort und Zugriffen. Den **eigenen Standort** nimmt díktyo aus der Internet-Adresse der FRITZ!Box – bei DS-Lite (häufig bei Kabel, keine
+eigene IPv4) aus ihrer IPv6-Adresse; ohne FRITZ!Box wählst du das Land unter der Karte.
 
 **Woher die Orte kommen:** aus einer **GeoIP-Datei** auf deinem Server – díktyo fragt dafür keinen Online-Dienst. Es
 nutzt die neueste Datei aus `data/geoip/`, `/usr/share/GeoIP/` oder `/var/lib/GeoIP/` (Format `.mmdb`, z. B. MaxMind

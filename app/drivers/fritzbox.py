@@ -165,6 +165,13 @@ def _wan(fc):
                     out["ip"] = ip
             except Exception:
                 pass
+            if "ip" not in out:  # DS-Lite (oft bei Kabel): keine eigene IPv4 – die IPv6 zeigt trotzdem den Standort
+                try:
+                    ip6 = _call(fc, svc, "X_AVM_DE_GetExternalIPv6Address").get("NewExternalIPv6Address") or ""
+                    if ip6 and ip6 != "::":
+                        out["ip6"] = ip6
+                except Exception:
+                    pass
             break
         except Exception:
             continue

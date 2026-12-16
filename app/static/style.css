@@ -1399,6 +1399,7 @@ tr:has(.cb-selmark)>td{background:rgba(255,62,165,.12)} tr:has(.cb-selmark)>td:f
 .wm-home-core{fill:var(--ok)} .wm-home-ring{fill:none;stroke:var(--ok);stroke-width:1.5;opacity:.7}
 .wm-foot{gap:10px;flex-wrap:wrap;align-items:center;margin-top:6px}
 .wm-grid{margin-top:14px;gap:14px}
+.wm-acc{margin:14px 0 24px} .wm-acc .row{gap:8px;margin-top:10px}
 .wm-tab td{vertical-align:top}
 .wm-crow{cursor:pointer} .wm-crow.on td{background:rgba(var(--acc-rgb),.12)}
 .wm-bad td:first-child{box-shadow:inset 3px 0 0 var(--err)}

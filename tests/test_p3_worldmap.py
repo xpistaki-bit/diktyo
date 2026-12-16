@@ -298,3 +298,30 @@ def test_worldmap_router_connections(tmp_path, monkeypatch):
     tr = [p for p in j["points"] if p["kind"] == "traffic"]
     assert len(tr) == 1 and tr[0]["locals"] == ["Echo Küche"] and tr[0]["service"] == "Claude (Anthropic)" and tr[0]["conns"] == 3
     assert [s["name"] for s in j["sources"]] == ["MikroTik an"]
+
+
+def test_fritzbox_dslite_wan_ipv6_home(monkeypatch):
+    """DS-Lite (Kabel): keine öffentliche IPv4, aber eine IPv6 – sie bestimmt den eigenen Standort."""
+    import json
+    from app.db import now
+    from app.drivers import fritzbox
+
+    class FC:
+        def call_action(self, svc, act, **kw):
+            if act == "GetStatusInfo":
+                return {"NewConnectionStatus": "Connected", "NewUptime": 5}
+            if act == "GetExternalIPAddress":
+                return {"NewExternalIPAddress": ""}
+            if act == "X_AVM_DE_GetExternalIPv6Address":
+                return {"NewExternalIPv6Address": "2001:db8::1"}
+            raise KeyError(act)
+    wan = fritzbox._wan(FC())
+    assert "ip" not in wan and wan["ip6"] == "2001:db8::1"
+
+    from app import geoip
+    monkeypatch.setattr(geoip, "lookup", lambda ip: dict(cc="DE", lat=51.0, lon=10.0) if ip == "2001:db8::1" else None)
+    with db() as c:
+        pid = c.execute("INSERT INTO profiles(name, created, updated) VALUES('dslite', ?, ?)", (now(), now())).lastrowid
+        c.execute("INSERT INTO integrations(profile_id, driver, name, host, enabled, state, created) VALUES(?,?,?,?,?,?,?)",
+                  (pid, "fritzbox", "FB", "192.0.2.1", 1, json.dumps({"result": {"wan": wan}}), now()))
+        assert worldmap.home(c, pid) == dict(cc="DE", lat=51.0, lon=10.0, city="", src="wan")

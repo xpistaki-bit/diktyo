@@ -278,7 +278,7 @@ async function tabWorldmap(ctx) {
       </tbody></table></div>` : `<p class="muted">${t('Noch keine Verbindungen mit bekanntem Ort.')}</p>`}</div>
     <div class="panel" id="wm-det"></div>
   </div>
-  ${data.admin ? `<div class="panel"><h3>${t('Zugriffe auf díktyo')}</h3>
+  ${data.admin ? `<div class="panel wm-acc"><h3>${t('Zugriffe auf díktyo')}</h3>
     <p class="muted" style="margin-top:0">${t('díktyo zählt je Absender-Adresse und Programm, wie oft es angesprochen wurde (MCP, API-Token, Browser, Anmeldungen) – ohne Pfade und Inhalte, 30 Tage lang. Nur Administratoren sehen das.')}</p>
     ${data.access_off ? `<p class="warnc">${t('Die Zählung ist ausgeschaltet.')}</p>` : `<p>${t('Aus dem eigenen Netz: {s} Absender, {n} Zugriffe. Aus dem Internet: {i} Absender.', { s: data.access_local?.sources || 0, n: data.access_local?.hits || 0, i: count('access') })}</p>`}
     <p class="muted small">${t('Hinweis: Claude Code oder Claude Desktop auf deinem Rechner fragen díktyo aus deinem Netz an – das zählt als „eigenes Netz“. Aus den USA kommen nur Anfragen, wenn ein Dienst im Internet díktyo direkt aufruft (z. B. ein Connector in claude.ai über einen Tunnel). Steht díktyo hinter einem Proxy oder Tunnel, wertet díktyo X-Forwarded-For bzw. CF-Connecting-IP aus.')}</p>

@@ -58,7 +58,8 @@ def home(c, pid):
         return dict(cc=h, lat=la, lon=lo, src="manual")
     for r in c.execute("SELECT state FROM integrations WHERE profile_id=? AND enabled=1", (pid,)):
         wan = (json.loads(r["state"] or "{}").get("result") or {}).get("wan") or {}
-        loc = geoip.lookup(wan.get("ip")) if wan.get("ip") else None
+        ip = wan.get("ip") or wan.get("ip6")  # IPv6, wenn der Anschluss keine eigene IPv4 hat (DS-Lite)
+        loc = geoip.lookup(ip) if ip else None
         if loc and "lat" in loc:
             return dict(cc=loc.get("cc", ""), lat=loc["lat"], lon=loc["lon"], city=loc.get("city", ""), src="wan")
     return None
