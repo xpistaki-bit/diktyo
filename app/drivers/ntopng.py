@@ -2,7 +2,7 @@
 (statt einer eigenen Flow-Analyse). Nur lesend.
 
 REST-API v2: /lua/rest/v2/get/ntopng/interfaces.lua (Schnittstellen), /lua/rest/v2/get/host/active.lua?ifid=…
-(aktive Hosts). Anmeldung mit API-Token („Authorization: Token …“, ntopng: Benutzer → API-Token) oder Benutzer/Passwort.
+(aktive Hosts). Anmeldung mit API-Token („Authorization: Token …“, ntopng: Settings → Manage Users → Bearbeiten → Auth. Token) oder Benutzer/Passwort.
 Live-Raten je Richtung entstehen aus den Byte-Zählern zwischen zwei Abfragen (aus Sicht des Hosts: empfangen = Download).
 Ergebnis: info, clients (mac, ip, name, down_bps, up_bps – wie bei den Router-Integrationen, damit Topologie und
 „Gerade aktiv“ sie nutzen), hosts (Top-Talker mit Bytes, Flows, Alarmen), remote (Gegenstellen im Internet mit Land – Weltkarte).
@@ -82,11 +82,16 @@ def parse_hosts(rows):
 def poll(conf, state):
     state = dict(state)
     base = f"{'https' if conf.get('https') == 'yes' else 'http'}://{conf['host']}:{int(conf.get('port') or 3000)}"
+    # ntopng 7 schließt HTTPS-Verbindungen nach jeder Antwort, ohne „Connection: close“ zu senden – eine wiederverwendete
+    # Verbindung endet in „Broken pipe“. Darum jede Anfrage auf eigener Verbindung.
+    headers = {"Connection": "close"}
+    kw = {}
     if conf.get("username"):
-        kw = dict(auth=(conf["username"], conf.get("password") or ""))
+        kw["auth"] = (conf["username"], conf.get("password") or "")
     else:
-        kw = dict(headers={"Authorization": f"Token {conf.get('password') or ''}"})
-    with httpx.Client(base_url=base, verify=False, timeout=20, follow_redirects=False, **kw) as cl:
+        headers["Authorization"] = f"Token {conf.get('password') or ''}"
+    with httpx.Client(base_url=base, verify=False, timeout=20, follow_redirects=False, headers=headers,
+                      limits=httpx.Limits(max_keepalive_connections=0), **kw) as cl:
         ifs = _get(cl, "/lua/rest/v2/get/ntopng/interfaces.lua") or []
         want = str(conf.get("ifid") or "").strip()
         ids = [str(i.get("ifid")) for i in ifs if isinstance(i, dict) and (not want or str(i.get("ifid")) == want)] or ([want] if want else ["0"])

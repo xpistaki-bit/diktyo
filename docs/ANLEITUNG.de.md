@@ -901,13 +901,17 @@ MikroTik oder die FRITZ!Box nutzen.
 ### ntopng (Verkehr je Gerät, Alarme)
 
 *+ ntopng*: Adresse und Port (Standard 3000) der ntopng-Weboberfläche, dazu ein **API-Token** (ntopng ab Version 5:
-Benutzer → *API-Token*; Benutzer leer lassen) oder Benutzer und Passwort eines Kontos mit Leserechten. Schnittstelle leer =
+*Einstellungen (Zahnrad) → Manage Users* → beim Benutzer *Bearbeiten* → Reiter *Auth. Token* → *Generate Token*;
+Benutzer leer lassen) oder Benutzer und Passwort eines Kontos mit Leserechten. Schnittstelle leer =
 alle. Nur lesend.
 
 - díktyo liest die aktiven Hosts mit Datenmenge, Flows und **Alarmen** und rechnet aus den Byte-Zählern zweier Abfragen
   die **Live-Rate je Richtung** aus. Sie erscheint wie die Raten der Router-Integrationen im **Durchsatz der Topologie**, im
   Gerätedialog und unter *Gerade aktiv* in der Übersicht – auch für Geräte, deren Router keine Raten je Gerät liefert
   (z. B. FRITZ!Box).
+- **ntopng 7** läuft nach der Installation nur per **HTTPS auf Port 3001** (selbst signiertes Zertifikat): Port 3001 und
+  HTTPS „ja“ eintragen. díktyo öffnet für jede Abfrage eine eigene Verbindung, weil ntopng 7 Verbindungen nach jeder
+  Antwort schließt.
 - Zugeordnet wird über die MAC-Adresse (ntopng sieht sie nur im eigenen Netzsegment), sonst über die IP. Gezählt werden
   nur Hosts im eigenen Netz; ntopng legt keine Geräte an.
 - Die Karte zeigt die **Top-Talker** (Datenmenge seit dem Start von ntopng, aktuelle Rate, Flows, Alarme). Geräte mit

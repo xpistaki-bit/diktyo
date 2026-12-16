@@ -91,3 +91,18 @@ def test_ntopng(monkeypatch):
         raise AssertionError
     except DriverError as ex:
         assert "keine JSON-Antwort" in str(ex)
+
+
+def test_ntopng_no_keepalive(monkeypatch):
+    """ntopng 7 schließt HTTPS-Verbindungen nach jeder Antwort ohne „Connection: close“ – eine wiederverwendete Verbindung
+    endet in „Broken pipe“. Darum jede Anfrage auf eigener Verbindung."""
+    seen = {}
+
+    def client(*a, **kw):
+        seen.update(kw)
+        return REAL(*a, transport=httpx.MockTransport(handler), **{k: v for k, v in kw.items() if k not in ("verify", "limits")})
+
+    monkeypatch.setattr(ntopng.httpx, "Client", client)
+    ntopng.poll(dict(host="192.0.2.30", password="TOK", https="yes"), {})
+    assert seen["limits"].max_keepalive_connections == 0
+    assert seen["headers"]["Connection"] == "close"

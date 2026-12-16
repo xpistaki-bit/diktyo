@@ -195,7 +195,7 @@ DRIVER_STEPS.openwrt = [
 ];
 DRIVER_HELP.ntopng = 'díktyo liest nur: aktive Hosts mit Datenmenge, Durchsatz, Flows und Alarmen. Der Verkehr je Gerät erscheint in Topologie, Gerätedialog und „Gerade aktiv“.';
 DRIVER_STEPS.ntopng = [
-  'In ntopng (ab Version 5) unter Benutzer → <i>API-Token</i> ein Token erzeugen und als Passwort eintragen (Benutzer leer lassen) – oder Benutzer und Passwort eines Kontos mit Leserechten.',
+  'In ntopng (ab Version 5) unter <i>Einstellungen → Manage Users</i> beim Benutzer auf Bearbeiten, Reiter <i>Auth. Token</i> → <i>Generate Token</i>; das Token als Passwort eintragen (Benutzer leer lassen) – oder Benutzer und Passwort eines Kontos mit Leserechten. ntopng 7 läuft standardmäßig nur per HTTPS auf Port 3001.',
   'Schnittstelle leer lassen, um alle zu lesen, oder die Nummer (ifid) eintragen. Gezählt werden nur Hosts im eigenen Netz; die Zuordnung zu Geräten geht über die MAC-Adresse (sieht ntopng nur im selben Netzsegment), sonst über die IP.',
 ];
 DRIVER_HELP.overlay = 'díktyo liest nur: Teilnehmer des VPN-Netzes mit Adressen, System, online, direkt oder über Relay, Ablauf des Schlüssels. Bekannte Rechner bekommen ihre VPN-Adresse dazu.';

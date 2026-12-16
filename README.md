@@ -508,6 +508,8 @@ The integration "ntopng" reads the active hosts (REST API v2, API token or user/
 and derives the live rate per direction from the byte counters. The rates appear like those of router integrations in the
 topology throughput, the device dialog and "Active now"; the card lists the top talkers, devices with alerts show up on
 the overview. ntopng is used as a data source instead of a flow analysis of díktyo's own.
+ntopng 7 serves its web interface and API only via HTTPS on port 3001 by default: enter port 3001 and HTTPS "yes". The token is
+created under Settings → Manage Users → edit user → Auth. Token.
 
 ## VPN networks (Tailscale, Headscale, ZeroTier)
 
