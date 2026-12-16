@@ -182,3 +182,23 @@ def test_ntopng_no_keepalive(monkeypatch):
     ntopng.poll(dict(host="192.0.2.30", password="TOK", https="yes"), {})
     assert seen["limits"].max_keepalive_connections == 0
     assert seen["headers"]["Connection"] == "close"
+
+
+def test_ntopng_alerts_refresh(monkeypatch):
+    """Warnungen nur alle 5 Minuten – außer bei „Jetzt abfragen“ und nach einem Update (neues Speicherformat)."""
+    calls = []
+
+    def h(req):
+        if "/alert/list.lua" in req.url.path or "active_list" in req.url.path:
+            calls.append(req.url.path)
+        return handler(req)
+    _mock(monkeypatch, h)
+    conf = {"host": "192.0.2.30", "password": "TOK"}
+    _, _, st = ntopng.poll(conf, {"alerts_ts": 1e12})  # altes Format (kein alerts_v): sofort neu lesen
+    assert calls and st["alerts_v"] == ntopng.ALERTS_V and any(a["family"] == "live" for a in st["alerts"])
+    calls.clear()
+    st["alerts_ts"] = 1e12
+    ntopng.poll(conf, st)
+    assert not calls  # innerhalb von 5 Minuten: nicht neu
+    ntopng.poll(dict(conf, manual=True), st)
+    assert calls  # „Jetzt abfragen“

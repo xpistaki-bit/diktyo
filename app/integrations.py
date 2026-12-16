@@ -100,12 +100,12 @@ def poll(iid, log=print, by="worker"):
     with db() as c:
         started = c.execute("SELECT poll_started FROM integrations WHERE id=?", (iid,)).fetchone()["poll_started"]
     try:
-        return _poll(iid, log)
+        return _poll(iid, log, manual=by == "web")
     finally:
         release(iid, started)
 
 
-def _poll(iid, log=print):
+def _poll(iid, log=print, manual=False):
     with db() as c:
         row = c.execute("SELECT * FROM integrations WHERE id=?", (iid,)).fetchone()
         if not row:
@@ -122,6 +122,8 @@ def _poll(iid, log=print):
             n = c.execute("SELECT COUNT(*) FROM interfaces WHERE device_id=? AND port_no IS NOT NULL", (row["device_id"],)).fetchone()[0]
         if n:
             conf["expected_ports"] = n
+    if manual:
+        conf["manual"] = True  # „Jetzt abfragen“: Treiber dürfen seltene Zusatzabfragen (z. B. ntopng-Warnungen) sofort holen
     try:
         res, values, new_state = drv.poll(conf, state)
     except ERRORS as ex:

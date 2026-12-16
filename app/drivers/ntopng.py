@@ -30,7 +30,8 @@ FIELDS = [
 CAN_BACKUP = False
 MAX_HOSTS = 2000
 MAX_REMOTE = 300  # Gegenstellen im Internet für die Weltkarte
-ALERT_EVERY_S = 300     # Warnungen, Kennzahlen und Anwendungen: alle 5 Minuten
+ALERT_EVERY_S = 300     # Warnungen, Kennzahlen und Anwendungen: alle 5 Minuten (sofort bei „Jetzt abfragen“ oder neuem Format)
+ALERTS_V = 2            # Format der gespeicherten Warnungen; ändert es sich (Update), liest díktyo sie bei der nächsten Abfrage neu
 ALERT_WINDOW_S = 86400  # Warnungen der letzten 24 Stunden
 MAX_ALERTS = 100
 MAX_LIVE = 300   # aktive Flows (nach Score sortiert) – die Warnungen laufender Verbindungen landen erst am Ende im Verlauf
@@ -204,8 +205,8 @@ def poll(conf, state):
             rows = rsp.get("data") if isinstance(rsp, dict) else rsp
             hosts += parse_hosts(rows)
         now = time.time()
-        if now - state.get("alerts_ts", 0) >= ALERT_EVERY_S:
-            state["alerts_ts"] = now
+        if now - state.get("alerts_ts", 0) >= ALERT_EVERY_S or conf.get("manual") or state.get("alerts_v") != ALERTS_V:
+            state["alerts_ts"], state["alerts_v"] = now, ALERTS_V
             try:
                 state["alerts"], state["iface"], state["apps"] = _alerts(cl, ids, now)
                 state.pop("alerts_err", None)

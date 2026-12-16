@@ -943,7 +943,8 @@ alle. Nur lesend.
   (LAN) zeigt.
 - Haben zwei Geräte in díktyo dieselbe IP (z. B. ein alter, unbestätigter Eintrag aus dem Netzscan), gewinnt das
   bestätigte, zuletzt gesehene Gerät.
-- Nach dem Anlegen erscheinen Daten (Weltkarte, Warnungen) mit der ersten Abfrage; *Jetzt abfragen* holt sie sofort.
+- Nach dem Anlegen erscheinen Daten (Weltkarte, Warnungen) mit der ersten Abfrage; *Jetzt abfragen* holt sie sofort –
+  auch die Warnungen, die sonst nur alle 5 Minuten neu gelesen werden.
 
 ### VPN-Netze (Tailscale, Headscale, ZeroTier)
 
