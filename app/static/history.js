@@ -1,8 +1,8 @@
 'use strict';
 /* Änderungsverlauf: Kurzfassung, Filter, Zeitleiste nach Tagen; kompakter Verlauf im Gerätedialog. */
-const HIST_FIELD = { name: 'Name', type: 'Typ', status: 'Status', model: 'Modell', location: 'Standort', ips: 'IP-Adresse', mac: 'MAC', uplink: 'Anschluss', ports: 'Offene Ports', firmware: 'Firmware' };
+const HIST_FIELD = { name: 'Name', type: 'Typ', status: 'Status', model: 'Modell', location: 'Standort', ips: 'IP-Adresse', mac: 'MAC', uplink: 'Anschluss', vpn: 'VPN-Weg', ports: 'Offene Ports', firmware: 'Firmware' };
 const HIST_SOURCE = { user: 'von Hand', scan: 'Netzscan', fritzbox: 'FRITZ!Box', snmp: 'Switch (SNMP)', asuswrt: 'ASUS', proxmox: 'Proxmox',
-  homeassistant: 'Home Assistant', omada: 'Omada', unifi: 'UniFi', mikrotik: 'MikroTik', openwrt: 'OpenWrt', nmap: 'Dienste-Scan', monitor: 'Überwachung', '': 'Abgleich' };
+  homeassistant: 'Home Assistant', omada: 'Omada', unifi: 'UniFi', mikrotik: 'MikroTik', openwrt: 'OpenWrt', nmap: 'Dienste-Scan', monitor: 'Überwachung', tailscale_ssh: 'Tailscale', tailscale: 'Tailscale', headscale: 'Headscale', zerotier: 'ZeroTier', '': 'Abgleich' };
 const HIST_KINDS = [['change', 'Änderungen'], ['status', 'Online/Offline'], ['action', 'Aktionen'], ['config', 'Konfiguration'], ['quarantine', 'Quarantäne']];
 const STATUS_NAME = { confirmed: 'bestätigt', discovered: 'Posteingang', ignored: 'ignoriert' };
 

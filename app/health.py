@@ -64,7 +64,17 @@ def device(c, pid, did):
     web_ip = ((json.loads(d["data"] or "{}") if d else {}).get("smart") or {}).get("ip")
     return dict(name=(c.execute("SELECT name FROM devices WHERE id=?", (did,)).fetchone() or {"name": ""})["name"],
                 availability={h: availability(c, did, h) for h in (24, 168, 720)}, rtt_24h=rtt_avg(c, pid, did), firmware=fw, web_ip=web_ip,
-                today=today, live=live)
+                today=today, live=live, vpn=_vpn(c, pid, did, (json.loads(d["data"] or "{}") if d else {}).get("overlay")))
+
+
+def _vpn(c, pid, did, o):
+    """VPN-Teilnehmer: Weg (direkt/Relay), Datenrate und welche Messreihen es gibt (Laufzeit durch den Tunnel, Datenmenge)."""
+    if not o:
+        return None
+    have = {r["key"] for r in c.execute("SELECT key FROM series WHERE profile_id=? AND key IN (?,?)", (pid, f"d{did}:vpn_rtt", f"d{did}:vpn_rx"))}
+    return dict(kind=o.get("kind"), site=o.get("site") or "", online=o.get("online"), direct=o.get("direct"), relay=o.get("relay") or "",
+                endpoint=o.get("endpoint") or "", rx_bps=o.get("rx_bps"), tx_bps=o.get("tx_bps"),
+                rtt=f"d{did}:vpn_rtt" in have, traffic=f"d{did}:vpn_rx" in have)
 
 
 def overview(c, pid):

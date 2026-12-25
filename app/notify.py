@@ -34,6 +34,7 @@ KINDS = {  # Art -> (deutsch, englisch, ntfy-Priorität, ntfy-Tag)
     "check_down": ("Dienst gestört: {name} – {error}", "Service down: {name} – {error}", 4, "red_circle"),
     "check_up": ("Dienst wieder erreichbar: {name}", "Service back up: {name}", 3, "green_circle"),
     "vpn_key_expiring": ("{service}: Schlüssel von {name} läuft in {days} Tagen ab", "{service}: key of {name} expires in {days} days", 4, "key"),
+    "vpn_link": ("{service}-Standort {name}: {text_de}", "{service} site {name}: {text_en}", 4, "link"),
     "nas_problem": ("NAS {name}: {text}", "NAS {name}: {text}", 4, "floppy_disk"),
     "supply_low": ("Drucker {name}: {supply} nur noch {level} %", "Printer {name}: {supply} only {level} % left", 3, "printer"),
     "ups_power": ("USV {name}: {text_de}", "UPS {name}: {text_en}", 5, "battery"),
@@ -44,7 +45,7 @@ KINDS = {  # Art -> (deutsch, englisch, ntfy-Priorität, ntfy-Tag)
 }
 DEFAULT_KINDS = ["device_offline", "new_device", "quarantined", "action_undo_failed", "schedule_failed", "speed_slow", "backup_failed",
                  "integration_failed", "line_degraded", "port_forward_new", "watch_change", "security_finding", "ip_conflict", "mac_conflict",
-                 "check_down", "cert_expiring", "net_quality", "rule_fired", "nas_problem", "vpn_key_expiring", "anomaly", "supply_low", "ups_power"]
+                 "check_down", "cert_expiring", "net_quality", "rule_fired", "nas_problem", "vpn_key_expiring", "anomaly", "supply_low", "ups_power", "vpn_link"]
 DEFAULTS = dict(email=False, email_to="", ntfy=False, ntfy_url="https://ntfy.sh", ntfy_topic="", ntfy_token="", kinds=DEFAULT_KINDS,
                 lang="de", only_infra_offline=False, webhook=False, webhook_url="", webhook_secret="", monthly_report=False, monthly_from="")
 SECRETS = ("ntfy_token", "webhook_secret")

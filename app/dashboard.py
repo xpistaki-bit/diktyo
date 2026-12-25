@@ -131,7 +131,7 @@ def build(c, pid):
                     security=_security(c, pid),
                     availability=round(sum(avail) / len(avail), 2) if avail else None),
         wan=wan, speed=speed, dns=dns, top_today=top_today, top_now=top_now, offline=offline[:40], firmware=fw_up[:12], broken=broken, line=line_hints[:6], failed=failed[:10], ports=ports, infra=infra[:16],
-        rtt=rtt_keys, addr=_addr(c, pid), checks=_checks(c, pid), netq=_netq(c, pid), nas=_nas(c, pid), vpn=_vpn(c, pid), ntop=_ntop(c, pid), wifi=_wifi(c, pid), anomalies=_anomalies(c, pid), recent=[x for x in changes.timeline(c, pid, limit=12) if x["cat"] in ("change", "action", "quarantine")][:8],
+        rtt=rtt_keys, addr=_addr(c, pid), checks=_checks(c, pid), netq=_netq(c, pid), nas=_nas(c, pid), vpn=_vpn(c, pid), vpn_sites=_vpn_sites(c, pid), ntop=_ntop(c, pid), wifi=_wifi(c, pid), anomalies=_anomalies(c, pid), recent=[x for x in changes.timeline(c, pid, limit=12) if x["cat"] in ("change", "action", "quarantine")][:8],
         summary=changes.summary(c, pid), watch=watch.state(c, pid))
 
 
@@ -161,6 +161,24 @@ def _vpn(c, pid):
         if days < 14:
             out.append(dict(device_id=r["id"], device=r["name"], days=int(days) if days >= 0 else -1, kind=o.get("kind")))
     return sorted(out, key=lambda x: x["days"])[:6]
+
+
+def _vpn_sites(c, pid):
+    """Überwachte Standort-Verbindungen aller VPN-Integrationen (Zustand, Weg, Laufzeit, Datenmenge, seit wann)."""
+    out = []
+    for r in c.execute("SELECT id, name, state FROM integrations WHERE profile_id=? AND driver='overlay' AND enabled=1", (pid,)):
+        st = json.loads(r["state"] or "{}")
+        info = (st.get("result") or {}).get("info") or {}
+        for x in info.get("sites") or []:
+            out.append(dict(x, integration=r["id"], integration_name=r["name"], kind=info.get("kind"), ts=st.get("ts")))
+    out = out[:12]
+    from . import metrics
+    keys = [f"d{x['device_id']}:vpn_rtt" for x in out if x.get("device_id")]
+    q = metrics.query(c, pid, keys, 86400, points=72)["series"] if keys else {}
+    for x in out:
+        vals = [v for _, v in q.get(f"d{x.get('device_id')}:vpn_rtt") or []]
+        x.update(spark=vals, rtt_avg=round(sum(vals) / len(vals), 1) if vals else None, rtt_max=max(vals) if vals else None)
+    return out
 
 
 def _nas(c, pid):

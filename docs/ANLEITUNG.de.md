@@ -967,6 +967,23 @@ alle. Nur lesend.
   hängt; neue Verbindungsart **VPN** (orange gestrichelt). VPN-Adressen stehen in Listen hinter den Adressen im Heimnetz.
 - **Schlüssel:** Läuft der Schlüssel eines Teilnehmers in 14 Tagen ab (oder ist abgelaufen), steht das in der Übersicht;
   einmal je Ablaufdatum kommt die Benachrichtigung *VPN: Schlüssel eines Teilnehmers läuft ab*.
+- **Standort-Verbindungen:** Für einen zweiten Standort (z. B. das Ferienhaus mit eigenem Subnetz-Router) beim
+  Bearbeiten unter *Standort-Verbindungen überwachen* den Teilnehmer eintragen – Hostname oder VPN-Adresse, mit „=“ ein
+  Name, mehrere mit Komma: `ferienhaus-pi=Ferienhaus, buero-gw=Büro`. díktyo zeigt dann
+  - in der **Übersicht** das Feld *VPN-Standorte*: verbunden **direkt** oder **über Relay** (welches), seit wann, die
+    **Laufzeit** durch den Tunnel mit Verlauf der letzten 24 Stunden und die **Datenmenge**,
+  - auf der Karte der Integration dieselbe Tabelle und im **Gerätedialog** des Teilnehmers die Diagramme *Laufzeit durch
+    den Tunnel* und *Datenmenge durch den Tunnel* (beide lassen sich an die Übersicht heften),
+  - im **Verlauf** jeden Wegwechsel („VPN-Weg: direkt (203.0.113.5) → Relay fra“) – für Standorte, Subnetz-Router und
+    Exit-Nodes; Handys unterwegs bleiben außen vor, sonst würde der Verlauf überlaufen,
+  - die Benachrichtigung *VPN-Standort*, wenn ein Standort **5 Minuten getrennt** oder **30 Minuten nur über ein Relay**
+    verbunden ist, und eine Entwarnung, sobald es wieder besser ist („wieder verbunden (direkt, 18 ms)“).
+
+  Laufzeit und „direkt/Relay“ misst díktyo nur bei der Quelle **tailscale status per SSH**: Bei jeder Abfrage laufen auf
+  dem SSH-Rechner zusätzlich drei `tailscale ping` je Standort (ohne auf eine direkte Verbindung zu warten; abschaltbar
+  unter *Laufzeit zu den Standorten messen*). Die Datenmenge kommt aus den Byte-Zählern von `tailscale status`. Für
+  aussagekräftige Kurven das Abfrageintervall auf 1 Minute stellen. Mit der Tailscale-API zeigt díktyo nur online/offline.
+  An Tailscale ändert díktyo nichts.
 - **Zugang ins Heimnetz:** Die Karte zeigt die **Subnetz-Router** mit ihren Netzen (z. B. „Subnetz-Router für
   192.168.178.0/24“) und **Exit-Nodes**. Angebotene, aber in der Admin-Konsole noch nicht freigegebene Routen stehen
   orange da („wartet auf Freigabe“). Ist ein Subnetz-Router offline, ist der Zugang ins Netz unterbrochen – dafür kommt
@@ -1379,6 +1396,7 @@ kommt. Die Testnachricht hat `"test": true` und keine Ereignisse.
 | Firmware-Update | wenn eine Integration ein Update meldet |
 | Zurückschalten / Zeitplan fehlgeschlagen | bei Schaltaktionen |
 | VPN: Schlüssel eines Teilnehmers läuft ab | Tailscale/Headscale: der Schlüssel eines Geräts läuft in höchstens 14 Tagen ab |
+| VPN-Standort | eine überwachte Standort-Verbindung ist 5 Minuten getrennt oder 30 Minuten nur über ein Relay verbunden – und wieder, wenn sie sich erholt |
 | NAS: Volume, Laufwerk oder Warnung | ein neues Problem eines NAS (Synology, QNAP, TrueNAS, Unraid): Volume beschädigt oder fast voll, Laufwerk mit Fehler oder heiß, Warnung des NAS |
 | Drucker: Toner/Tinte knapp | ein Verbrauchsmaterial eines Druckers (Integration *Drucker*) ist auf 10 % oder darunter gesunken |
 | USV: Stromausfall, Akku schwach, Strom zurück | die USV (Integration *USV (NUT)*) läuft auf Akku, der Akku ist schwach, oder der Strom ist zurück |

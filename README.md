@@ -541,6 +541,13 @@ The integration "VPN network" reads the members of a Tailscale tailnet (API), a 
 added; unknown members become devices at a "<service> network" device with the new link type "VPN". Expiring node keys
 show up on the overview and are reported once.
 
+**Site links** (e.g. a holiday home behind a Tailscale subnet router): list the members to watch under "Monitor site
+links" (`cabin-pi=Holiday home`). Via SSH díktyo then runs `tailscale ping` to each site on every poll and shows on the
+overview whether the link is direct or relayed, the round trip, traffic and since when. Changes of path (direct ↔ relay,
+other relay, new public address) go into the history, traffic and round trip become charts in the device dialog, and the
+notification "VPN site" fires when a site is disconnected for 5 minutes or relay-only for 30 minutes – and again when it
+recovers.
+
 ## Cabling print
 
 The cabling tab has a "Print" button: the board is printed as shown (light, A4 landscape, fitted to one page with the

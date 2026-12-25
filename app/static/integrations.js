@@ -238,7 +238,7 @@ DRIVER_STEPS.mikrotik = [
   'Ein Konfigurations-Backup macht díktyo bei MikroTik nicht – dafür hat RouterOS eigene Backups (System → Backup, auch in die MikroTik-Cloud).',
   '<b>Internetsperre</b> (Aktion je Gerät und Quarantäne; braucht Aktionsrechte): díktyo trägt das Gerät in die Adressliste ein. Die Regel dazu einmal anlegen – oder unten „díktyo legt sie an“ wählen:<pre>/ip firewall filter add chain=forward action=drop src-address-list=diktyo-blocked out-interface-list=WAN comment="díktyo: Internetsperre" place-before=0</pre>',
 ];
-const EVENT = { watch_change: 'Wachliste: Änderung', device_offline: 'Gerät offline', device_online: 'Gerät wieder online', new_device: 'Neues Gerät', action_undo_failed: 'Zurückschalten fehlgeschlagen', quarantined: 'Neues Gerät in Quarantäne', schedule_failed: 'Zeitplan fehlgeschlagen', firmware_update: 'Firmware-Update verfügbar' };
+const EVENT = { watch_change: 'Wachliste: Änderung', device_offline: 'Gerät offline', device_online: 'Gerät wieder online', new_device: 'Neues Gerät', action_undo_failed: 'Zurückschalten fehlgeschlagen', quarantined: 'Neues Gerät in Quarantäne', schedule_failed: 'Zeitplan fehlgeschlagen', firmware_update: 'Firmware-Update verfügbar', vpn_link: 'VPN-Standort' };
 const RANGES = [[7200, '2 h'], [86400, '24 h'], [172800, '2 Tage'], [604800, '7 Tage']];
 const fmtBps = v => {
   if (v == null || isNaN(v)) return '–';
@@ -740,7 +740,7 @@ async function deviceHealth(ctx, did, el) {
   let r;
   try { r = await api('GET', `/api/profiles/${ctx.pid}/devices/${did}/health`); } catch { el.innerHTML = ''; return; }
   const a = r.availability, fw = r.firmware;
-  if (!a['24'] && !a['168'] && !fw && r.rtt_24h == null && !r.today && !r.live) { el.innerHTML = ''; return; }
+  if (!a['24'] && !a['168'] && !fw && r.rtt_24h == null && !r.today && !r.live && !r.vpn) { el.innerHTML = ''; return; }
   const cell = (x, label) => `<div class="hcell"><span class="muted small">${t(label)}</span><b class="mono">${fmtPct(x)}</b>${x ? `<span class="small muted">${x.outages === 1 ? t('1 Ausfall') : t('{n} Ausfälle', { n: x.outages })}${x.longest_s ? ' · ' + t('längster {d}', { d: fmtDur(x.longest_s) }) : ''}</span>` : ''}</div>`;
   el.innerHTML = `<h4>${t('Erreichbarkeit')}</h4>
     ${fw?.installed ? `<p class="small">${t('Firmware')}: <b class="mono">${h(fw.installed)}</b> <span class="muted">· ${t('Quelle')}: ${h(fw.source)}</span></p>` : ''}
@@ -749,7 +749,11 @@ async function deviceHealth(ctx, did, el) {
     ${a['24'] || a['168'] ? `<div class="hcells">${cell(a['24'], '24 Stunden')}${cell(a['168'], '7 Tage')}${cell(a['720'], '30 Tage')}
       <div class="hcell"><span class="muted small">${t('Ø Antwortzeit (24 h)')}</span><b class="mono">${fmtMs(r.rtt_24h)}</b></div></div>` : ''}
     ${r.rtt_24h != null ? `<div class="row between" style="margin-top:8px"><b class="small">${t('Antwortzeit')}</b><span class="row">${ctx.canEdit ? pinBtn({ title: `${r.name || ''} · ${t('Antwortzeit')}`.replace(/^ · /, ''), keys: [`d${did}:rtt`], names: ['Antwortzeit'], unit: 'ms', style: 'line' }) : ''}${rangeButtons(deviceHealth.since || 86400)}</span></div><div class="chartbox"></div>` : ''}`;
-  const ch = $('.chartbox', el);
+  if (r.vpn) el.insertAdjacentHTML('beforeend', vpnHealth(r.vpn, did, ctx));
+  const vr = $('[data-vpnrtt]', el), vt = $('[data-vpntr]', el);
+  if (vr) drawChart(vr, ctx.pid, [`d${did}:vpn_rtt`], [t('Laufzeit durch den Tunnel')], 86400, { fmt: fmtMs, height: 110 }).catch(() => { });
+  if (vt) drawChart(vt, ctx.pid, [`d${did}:vpn_rx`, `d${did}:vpn_tx`], [t('empfangen'), t('gesendet')], 86400, { fmt: fmtBpsShort, height: 110 }).catch(() => { });
+  const ch = $('.chartbox:not([data-vpnrtt]):not([data-vpntr])', el);
   if (ch) {
     const draw = () => drawChart(ch, ctx.pid, [`d${did}:rtt`], [t('Antwortzeit')], deviceHealth.since || 86400, { fmt: fmtMs, height: 120 }).catch(() => { });
     $$('[data-range]', el).forEach(b => b.onclick = () => { deviceHealth.since = +b.dataset.range; $$('[data-range]', el).forEach(x => x.classList.toggle('on', x === b)); draw(); });
@@ -1075,6 +1079,29 @@ function vpnRoutes(ns) {
       ${x.online === false ? ` <span class="errtxt">${t('offline – Zugang ins Netz unterbrochen')}</span>` : ''}</span>`).join('')}</div>`;
 }
 
+/* Gerätedialog: VPN-Weg und Diagramme (Laufzeit durch den Tunnel, Datenmenge) */
+function vpnHealth(v, did, ctx) {
+  const path = v.online === false ? `<span class="errtxt">${t('offline')}</span>` : v.direct === true ? `<span class="okc">${t('direkt')}</span>${v.endpoint ? ` <span class="mono small muted">${h(v.endpoint)}</span>` : ''}`
+    : v.direct === false ? `<span class="warnc">${t('über Relay')}${v.relay ? ' ' + h(v.relay) : ''}</span>` : `<span class="muted">${t('unbekannt')}</span>`;
+  const pin = (title, keys, names, unit) => ctx.canEdit ? pinBtn({ title, keys, names, unit, style: 'line' }) : '';
+  return `<h4 style="margin-top:12px">${t('VPN-Verbindung')}${v.site ? ` <span class="badge">${t('Standort')} ${h(v.site)}</span>` : ''}</h4>
+    <p class="small">${t('Weg')}: ${path}${v.rx_bps != null ? ` · ${t('gerade')} <b class="mono">↓ ${fmtBpsShort(v.rx_bps)}bit/s · ↑ ${fmtBpsShort(v.tx_bps)}bit/s</b>` : ''}</p>
+    ${v.rtt ? `<div class="row between"><b class="small">${t('Laufzeit durch den Tunnel')}</b>${pin(`${v.site || 'VPN'} · ${t('Laufzeit')}`, [`d${did}:vpn_rtt`], ['Laufzeit durch den Tunnel'], 'ms')}</div><div class="chartbox" data-vpnrtt></div>` : ''}
+    ${v.traffic ? `<div class="row between"><b class="small">${t('Datenmenge durch den Tunnel')}</b>${pin(`${v.site || 'VPN'} · ${t('Datenmenge')}`, [`d${did}:vpn_rx`, `d${did}:vpn_tx`], ['empfangen', 'gesendet'], 'bps')}</div><div class="chartbox" data-vpntr></div>` : ''}`;
+}
+
+/* VPN-Karte: überwachte Standorte mit Zustand, Laufzeit und Datenmenge */
+function vpnSites(i) {
+  const sites = (i.result?.info || {}).sites || [];
+  if (!sites.length) return (i.result?.nodes || []).some(n => (n.routes || []).length) ? `<p class="muted small">${t('Tipp: Unter „Bearbeiten → Standort-Verbindungen überwachen“ z. B. den Subnetz-Router im Ferienhaus eintragen – dann meldet díktyo Abbrüche und lange Relay-Phasen und misst die Laufzeit.')}</p>` : '';
+  const st = { direct: ['okc', 'direkt'], online: ['okc', 'verbunden'], relay: ['warnc', 'über Relay'], offline: ['errtxt', 'getrennt'], unknown: ['muted', 'unbekannt'] };
+  return `<div class="table-wrap"><table class="compact"><thead><tr><th>${t('Standort')}</th><th>${t('Verbindung')}</th><th>${t('Laufzeit')}</th><th>${t('Datenmenge')} <span class="muted">(bit/s)</span></th></tr></thead><tbody>
+    ${sites.map(x => `<tr><td><span class="dot ${x.status === 'offline' ? 'off' : x.status === 'unknown' ? '' : 'on'}"></span> ${x.device_id ? `<a href="#" data-dev="${x.device_id}">${h(x.label)}</a>` : h(x.label)}${x.found ? '' : ` <span class="errtxt small">${t('nicht im VPN gefunden')}</span>`}</td>
+      <td class="small"><span class="${(st[x.status] || st.unknown)[0]}">${t((st[x.status] || st.unknown)[1])}${x.status === 'relay' && x.relay ? ' ' + h(x.relay) : ''}</span>${x.since ? ` <span class="muted">· ${t('seit {d}', { d: fmtDur(Math.max(1, Math.round(Date.now() / 1000 - x.since))) })}</span>` : ''}</td>
+      <td class="mono small">${x.rtt != null ? fmtMs(x.rtt) : x.pinged ? `<span class="errtxt">${t('keine Antwort')}</span>` : '–'}${x.loss ? ` <span class="warnc">${x.loss} %</span>` : ''}</td>
+      <td class="mono small">${x.rx_bps != null ? `↓ ${fmtBpsShort(x.rx_bps)} · ↑ ${fmtBpsShort(x.tx_bps)}` : '–'}</td></tr>`).join('')}</tbody></table></div>`;
+}
+
 function vpnCard(i) {
   const r = i.result || {}, inf = r.info || {}, ns = r.nodes || [], s = i.summary || {};
   const name = { tailscale: 'Tailscale', tailscale_ssh: 'Tailscale', headscale: 'Headscale', zerotier: 'ZeroTier' }[inf.kind] || 'VPN';
@@ -1084,7 +1111,9 @@ function vpnCard(i) {
   return `<div class="kv"><span>${h(name)}${inf.network && inf.network !== '-' ? ` <b class="mono">${h(inf.network)}</b>` : ''}</span>
       <span>${t('Teilnehmer')}: <b>${inf.members ?? ns.length}</b> (${inf.online ?? 0} ${t('online')})</span>
       ${inf.direct || inf.relayed ? `<span>${t('direkt')}: <b>${inf.direct}</b> · ${t('über Relay')}: <b>${inf.relayed}</b></span>` : ''}
+      ${inf.rx_bps != null ? `<span>${t('Datenmenge')}: <b class="mono">↓ ${fmtBpsShort(inf.rx_bps)}bit/s · ↑ ${fmtBpsShort(inf.tx_bps)}bit/s</b></span>` : ''}
       ${s.matched ? `<span class="muted">${t('{n} bekannten Geräten zugeordnet', { n: s.matched })}</span>` : ''}</div>
+    ${vpnSites(i)}
     ${vpnRoutes(ns)}
     ${ns.length ? `<details><summary class="small">${t('Teilnehmer anzeigen')} (${ns.length})</summary><div class="table-wrap"><table class="compact"><thead><tr><th>${t('Name')}</th><th>${t('VPN-Adresse')}</th><th>${t('System')}</th><th>${t('Verbindung')}</th><th>${t('Schlüssel')}</th></tr></thead><tbody>
       ${ns.slice().sort((a, b) => (b.online === true) - (a.online === true) || a.name.localeCompare(b.name)).map(x => `<tr><td><span class="dot ${x.online ? 'on' : x.online === false ? 'off' : ''}"></span> ${h(x.hostname || x.name)}${x.update ? ` <span class="badge">${t('Update')}</span>` : ''}</td>

@@ -60,6 +60,7 @@ function issuesPanel(r, pid) {
     ...(r.wifi || []).map(x => `<li class="warn"><span class="ic">📶</span><a href="#/p/${pid}/integrationen">${wifiWarnText(x)}</a></li>`),
     ...(r.ntop || []).map(x => `<li class="warn"><span class="ic">⚠</span><span>${devLink(x.device_id, x.device)}: ${x.alerts === 1 ? t('1 Alarm in ntopng') : t('{n} Alarme in ntopng', { n: x.alerts })}</span></li>`),
     ...(r.vpn || []).map(x => `<li class="${x.days < 0 ? 'bad' : 'warn'}"><span class="ic">🔑</span><span>${devLink(x.device_id, x.device)}: ${x.days < 0 ? t('VPN-Schlüssel abgelaufen') : t('VPN-Schlüssel läuft in {n} Tagen ab', { n: x.days })}</span></li>`),
+    ...(r.vpn_sites || []).filter(x => x.status === 'offline' || (x.status === 'relay' && x.since && Date.now() / 1000 - x.since >= 1800)).map(x => `<li class="${x.status === 'offline' ? 'bad' : 'warn'}"><span class="ic">⛓</span><span>${devLink(x.device_id, x.label)}: ${x.status === 'offline' ? t('VPN-Verbindung getrennt') : t('VPN-Verbindung nur über Relay {r}', { r: h(x.relay || '') })} <span class="muted small">${x.since ? vpnSince(x.since) : ''}</span></span></li>`),
     ...(r.nas || []).map(x => `<li class="${x.level === 'warning' ? 'warn' : 'bad'}"><span class="ic">▤</span><span>${devLink(x.device_id, x.device)}: ${h(ts(x.text))}</span></li>`),
     ...(r.netq || []).map(x => `<li class="warn"><span class="ic">〰</span><a href="#/p/${pid}/integrationen">${t('Verbindung zu {n}: {l} % Verlust, {r}', { n: h(x.label), l: x.loss ?? '–', r: fmtMs(x.rtt) })}</a></li>`),
     ...(r.checks || []).map(x => x.kind === 'down'
@@ -144,6 +145,24 @@ function rttPanel(rtt) {
         ${hudSpark(x.spark)}
         <div class="rr-val">${bigVal(x.avg != null ? [nf(x.avg, x.avg < 10 ? 1 : 0), 'ms'] : ['–', ''])}<small>${x.max != null ? `max ${fmtMs(x.max)}` : ''}</small></div></div>`).join('')
     : `<p class="muted">${t('Entsteht mit der Online-Überwachung.')}</p>`}</div>`;
+}
+
+/* VPN-Standorte: Zustand der überwachten Verbindungen (Tailscale & Co.) mit Weg, Laufzeit und Datenmenge */
+const vpnSince = s => t('seit {d}', { d: fmtDur(Math.max(1, Math.round(Date.now() / 1000 - s))) });
+const VPN_ST = { direct: ['okc', 'direkt'], online: ['okc', 'verbunden'], relay: ['warnc', 'über Relay'], offline: ['errtxt', 'getrennt'], unknown: ['muted', 'unbekannt'] };
+function vpnSiteLine(x) {
+  const [cls, label] = VPN_ST[x.status] || VPN_ST.unknown;
+  return `<span class="${cls}">${t(label)}${x.status === 'relay' && x.relay ? ' ' + h(x.relay) : ''}</span>${x.since ? ` <span class="muted small">${vpnSince(x.since)}</span>` : ''}`;
+}
+function vpnPanel(sites, pid) {
+  if (!sites?.length) return '';
+  const rate = x => x.rx_bps != null ? `<small>↓ ${fmtBpsShort(x.rx_bps)}bit/s · ↑ ${fmtBpsShort(x.tx_bps)}bit/s</small>` : '';
+  return `<div class="panel s4"><div class="hud-h"><h3>${t('VPN-Standorte')}</h3><a class="small" href="#/p/${pid}/integrationen">${t('Integrationen')} →</a></div>
+    ${sites.map(x => `<div class="rrow vpn-site ${x.status === 'offline' ? 'bad' : x.status === 'relay' ? 'warn' : ''}">
+        <div class="rr-name"><span class="dot ${x.status === 'offline' ? 'off' : x.status === 'unknown' ? '' : 'on'}"></span> ${devLink(x.device_id, x.label)}<small>${vpnSiteLine(x)}</small>${rate(x)}</div>
+        ${hudSpark(x.spark)}
+        <div class="rr-val">${bigVal(x.rtt != null ? [nf(x.rtt, x.rtt < 10 ? 1 : 0), 'ms'] : ['–', ''])}<small>${x.rtt_avg != null ? `Ø ${fmtMs(x.rtt_avg)} · max ${fmtMs(x.rtt_max)}` : x.loss ? t('{n} % Verlust', { n: x.loss }) : ''}</small></div></div>`).join('')}
+    </div>`;
 }
 
 function portsPanel(ports) {
@@ -320,7 +339,7 @@ function offlineDialog(ctx, r) {
 }
 
 /* ---------- Übersicht ---------- */
-const BUILTIN_NAME = { wan: 'WAN-Traffic', speed: 'Internet-Geschwindigkeit', issues: 'Braucht Aufmerksamkeit', watch: 'Wachliste', ports: 'Aktivste Ports', live: 'Gerade aktiv',
+const BUILTIN_NAME = { wan: 'WAN-Traffic', speed: 'Internet-Geschwindigkeit', issues: 'Braucht Aufmerksamkeit', watch: 'Wachliste', vpn: 'VPN-Standorte', ports: 'Aktivste Ports', live: 'Gerade aktiv',
   today: 'Top-Verbraucher (24 h)', rtt: 'Antwortzeiten Infrastruktur', infra: 'Infrastruktur', dns: 'DNS-Filter', recent: 'Letzte Änderungen' };
 const SIZE_NAME = [[3, 'S'], [4, 'M'], [5, 'M+'], [6, 'L'], [8, 'XL'], [12, '▭']];
 
@@ -333,7 +352,7 @@ async function tabOverview(ctx) {
 
   const builtins = r => ({
     wan: () => wanPanel(r.wan, since()), speed: () => speedHud(r.speed, ctx.canEdit, ctx.pid), issues: () => issuesPanel(r, ctx.pid),
-    watch: () => watchPanel(r.watch, ctx.canEdit, st.edit),
+    watch: () => watchPanel(r.watch, ctx.canEdit, st.edit), vpn: () => vpnPanel(r.vpn_sites, ctx.pid),
     ports: () => portsPanel(r.ports), live: () => livePanel(r.top_now), today: () => todayPanel(r.top_today), rtt: () => rttPanel(r.rtt),
     infra: () => infraPanel(r.infra, ctx.pid), dns: () => dnsPanel(r.dns, ctx.pid),
     recent: () => `<div class="panel s4"><div class="hud-h"><h3>${t('Letzte Änderungen')}</h3><a class="small" href="#/p/${ctx.pid}/verlauf">${t('Verlauf')} →</a></div>

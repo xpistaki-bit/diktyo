@@ -1,6 +1,6 @@
 # díktyo – Plan, Erweiterungen und Verbesserungen
 
-Stand: Version 0.95.1 (Dezember 2026). Ideen aus NetworkOptimizer, NetAlertX, homelable, reconYa, netronome,
+Stand: Version 0.96.0 (Dezember 2026). Ideen aus NetworkOptimizer, NetAlertX, homelable, reconYa, netronome,
 ZeroTier und ntop sind in Abschnitt 4 eingeordnet (nur Ideen, kein übernommener Code). Die ausführliche Bedienung steht in [ANLEITUNG.de.md](ANLEITUNG.de.md),
 der technische Aufbau in [architecture.md](architecture.md).
 
@@ -131,6 +131,7 @@ der technische Aufbau in [architecture.md](architecture.md).
 | ntopng-Warnungen sofort | *Jetzt abfragen* und das erste Abfragen nach einem Update lesen die ntopng-Warnungen sofort statt erst nach bis zu 5 Minuten | 0.94.1 |
 | Matter-Bridges | Geräte hinter einer Matter-Bridge (z. B. Türschloss hinter einem SwitchBot Hub) werden eigene Geräte am Gerät der Bridge (Verbindungsart Funk), die Bridge wird Smart-Home-Hub; Tasmota-Endpunkte (gleiche MAC) zählen nicht doppelt; Matter-Bezeichnungen aus Null-Bytes werden ignoriert; Karte zeigt „Hinter Bridges“. Getestet mit Matter-Server 9.3 (matter.js) | 0.95.0 |
 | Intro-Video | 80-Sekunden-Rundgang von der Anmeldung durch alle Reiter mit Schriftzügen und Zooms, auf Deutsch und Englisch (`docs/media`), GIF-Ausschnitt in der README; aufgenommen an einer anonymisierten Kopie eines echten Heimnetzes | 0.95.1 |
+| VPN-Standorte | Tailscale: Standort-Verbindungen (z. B. Ferienhaus) überwachen – direkt oder Relay, Laufzeit per `tailscale ping`, Datenmenge je Teilnehmer, Wegwechsel im Verlauf, Feld *VPN-Standorte* in der Übersicht, Diagramme im Gerätedialog, Benachrichtigung *VPN-Standort* (5 min getrennt, 30 min nur Relay, Entwarnung) | 0.96.0 |
 | MikroTik und Sprache | MikroTik über die RouterOS-API (Port 8728/8729, RouterOS 6 und 7) als Standard, REST weiter wählbar, kein SSH-Backup mehr (RouterOS hat eigene Backups); alle Server-Meldungen, Aktionen, Diagnosen und gespeicherten Fehler auf Englisch, wenn Englisch gewählt ist (auch in Benachrichtigungen), Test gegen fehlende Übersetzungen; automatisch erzeugte Gerätenamen auf Englisch | 0.33.1 |
 | Netzplan-Export | Topologie als SVG, PNG (doppelte Auflösung), draw.io (Geräte mit IP/MAC/Typ/Modell/Standort als Eigenschaften) und Poster-PDF A4–A0 mit Schriftfeld, wahlweise auf A4 gekachelt mit Überlappung und Blattnummern; Gruppen aufklappbar; in Topologie und Ausgabe | 0.33 |
 

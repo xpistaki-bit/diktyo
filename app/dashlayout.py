@@ -10,7 +10,7 @@ import re
 import secrets
 
 # eingebaute Felder in der Standard-Reihenfolge mit Standardbreite (von 12 Spalten)
-BUILTINS = [("wan", 5), ("speed", 4), ("issues", 3), ("watch", 4), ("ports", 4), ("live", 4), ("today", 4), ("rtt", 4), ("infra", 8),
+BUILTINS = [("wan", 5), ("speed", 4), ("issues", 3), ("watch", 4), ("vpn", 4), ("ports", 4), ("live", 4), ("today", 4), ("rtt", 4), ("infra", 8),
             ("dns", 4), ("recent", 4)]
 SIZES = (3, 4, 5, 6, 8, 12)
 UNITS = ("bps", "ms", "W", "count", "pct", "dB")

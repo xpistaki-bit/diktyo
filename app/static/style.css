@@ -583,6 +583,9 @@ a.kpi:hover{border-color:var(--cyan);box-shadow:0 0 18px rgba(var(--acc-rgb),.25
 .rrow:last-child{border-bottom:0}
 .rr-name{font-size:15px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .rr-name small{display:block;font:12px var(--mono);color:var(--dim)}
+.rrow.vpn-site{grid-template-columns:minmax(170px,1.3fr) minmax(70px,1fr) auto}
+.vpn-site .rr-name{white-space:normal}
+.vpn-site .rr-name small{white-space:normal;line-height:1.35}
 .rr-val{text-align:right;min-width:120px} .rr-val small{display:block;font:12px var(--mono);color:var(--mute)}
 .rrow.warn .sp-line{stroke:var(--warn)} .rrow.warn .sp-area{fill:rgba(var(--warn-rgb),.12)} .rrow.warn .hval b{color:var(--warn)}
 .rrow.bad .sp-line{stroke:var(--err)} .rrow.bad .sp-area{fill:rgba(var(--err-rgb),.12)} .rrow.bad .hval b{color:var(--err)}
@@ -672,7 +675,7 @@ table.offl-t td small{font-size:12.5px}
   .k-main{white-space:normal;flex-wrap:wrap}
   .k-main b{font-size:30px} .k-main .ar{font-size:18px}
   .kpi .ring{--s:52px!important}
-  .flow,.rrow{grid-template-columns:minmax(0,1fr) auto}
+  .flow,.rrow,.rrow.vpn-site{grid-template-columns:minmax(0,1fr) auto}
   .flow .fl-bars{grid-column:1/-1;grid-row:2}
   .rrow .spark{grid-column:1/-1;grid-row:2}
   .fl-val{min-width:0;flex-direction:row;gap:12px}

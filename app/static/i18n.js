@@ -2274,4 +2274,12 @@ Object.assign(window.I18N_EN, {
   'einblenden': 'show', 'gelesen': 'read', 'alle als gelesen markieren': 'mark all as read', 'gelesene ausblenden': 'hide read ones', '{n} gelesene anzeigen': 'show {n} read',
   'Keine offenen Hinweise.': 'No open notes.',
   'Ports {p} offen': 'ports {p} open', 'einer der Ports {p} offen': 'one of ports {p} open', 'zufällige MAC': 'random MAC', '„{n}“ löschen?': 'Delete “{n}”?',
+  // VPN-Standorte (Tailscale)
+  'VPN-Standorte': 'VPN sites', 'seit {d}': 'for {d}', '{n} % Verlust': '{n} % loss', 'VPN-Verbindung getrennt': 'VPN link down',
+  'VPN-Verbindung nur über Relay {r}': 'VPN link only via relay {r}', 'Laufzeit durch den Tunnel': 'Round trip through the tunnel',
+  'VPN-Verbindung': 'VPN link', 'gerade': 'now', 'Datenmenge durch den Tunnel': 'Traffic through the tunnel', 'Laufzeit': 'Round trip',
+  'Datenmenge': 'Traffic', 'nicht im VPN gefunden': 'not found in the VPN', 'keine Antwort': 'no reply', 'VPN-Standort': 'VPN site', 'VPN-Weg': 'VPN path',
+  'VPN-Standort: getrennt, lange nur über Relay, wieder verbunden': 'VPN site: disconnected, relay-only for long, connected again',
+  'Tipp: Unter „Bearbeiten → Standort-Verbindungen überwachen“ z. B. den Subnetz-Router im Ferienhaus eintragen – dann meldet díktyo Abbrüche und lange Relay-Phasen und misst die Laufzeit.':
+    'Tip: under “Edit → Monitor site links” enter e.g. the subnet router at your holiday home – díktyo then reports outages and long relay phases and measures the round trip.'
 });

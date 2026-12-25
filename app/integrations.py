@@ -281,7 +281,7 @@ def _slim_view(driver, res):
     if driver == "overlay":
         return dict(info=res.get("info"), nodes=[{k: n.get(k) for k in ("key", "name", "hostname", "ips", "os", "version", "online", "direct", "relay",
                                                                         "endpoint", "key_expiry", "update", "user", "routes", "routes_pending",
-                                                                        "exit_node", "exit_pending")} for n in res.get("nodes", [])][:500])
+                                                                        "exit_node", "exit_pending", "rx_bps", "tx_bps")} for n in res.get("nodes", [])][:500])
     if driver == "radio":
         return dict(info=res.get("info"), nodes=[{k: n.get(k) for k in ("key", "name", "role", "type", "lqi", "online", "power", "parent", "rssi", "thread_role", "transport")}
                                                  for n in res.get("nodes", [])][:600])
@@ -926,7 +926,7 @@ def _publish_ha(c, row, conf):
         name="Ereignis", unique_id=f"diktyo_{pid}_events", state_topic=f"{base}/event", device=hub, icon="mdi:bell-ring",
         event_types=["device_offline", "device_online", "new_device", "action_undo_failed", "quarantined", "schedule_failed",
                      "firmware_update", "speed_slow", "backup_failed", "integration_failed", "line_degraded", "port_forward_new", "security_finding", "ip_conflict", "mac_conflict",
-                     "check_down", "check_up", "cert_expiring", "net_quality", "rule_fired", "nas_problem", "vpn_key_expiring", "anomaly", "supply_low", "ups_power"]), True))
+                     "check_down", "check_up", "cert_expiring", "net_quality", "rule_fired", "nas_problem", "vpn_key_expiring", "anomaly", "supply_low", "ups_power", "vpn_link"]), True))
     evs = c.execute("SELECT * FROM events WHERE profile_id=? AND delivered='' ORDER BY id LIMIT 200", (pid,)).fetchall()
     for e in evs:
         d = json.loads(e["data"] or "{}")
@@ -1198,6 +1198,59 @@ def apply_ntopng(c, row, res):
 
 OVERLAY_NAMES = {"tailscale": "Tailscale", "tailscale_ssh": "Tailscale", "headscale": "Headscale", "zerotier": "ZeroTier"}
 KEY_WARN_DAYS = 14
+SITE_DOWN_S = 300     # so lange getrennt, bis die Meldung kommt
+SITE_RELAY_S = 1800   # so lange nur über Relay, bis die Meldung kommt
+
+
+def vpn_path(o):
+    """Weg eines Teilnehmers als Text für den Verlauf: „direkt (203.0.113.5)“, „Relay fra“, „offline“."""
+    if not o or o.get("online") is False:
+        return "offline"
+    if o.get("direct") is True:
+        host = (o.get("endpoint") or "").rsplit(":", 1)[0].strip("[]")
+        return f"direkt ({host})" if host else "direkt"
+    if o.get("direct") is False:
+        return f"Relay {o.get('relay')}" if o.get("relay") else "Relay"
+    return ""
+
+
+SITE_TEXT = {"direct": ("direkt", "direct"), "relay": ("über Relay", "via relay"), "offline": ("getrennt", "disconnected"),
+             "online": ("verbunden", "connected"), "unknown": ("unbekannt", "unknown")}
+
+
+def site_events(c, pid, st, sites, dids, label, first):
+    """Standort-Verbindungen: Zustand je Standort mit Beginn merken; Meldung vpn_link, wenn ein Standort SITE_DOWN_S getrennt
+    oder SITE_RELAY_S nur über ein Relay verbunden ist – und wieder, wenn es danach besser wird. Ergänzt since je Standort."""
+    old, new, t = st.get("vpn_sites") or {}, {}, time.time()
+    rank = {"offline": 0, "unknown": 1, "relay": 2, "online": 3, "direct": 3}
+    for x in sites:
+        k = x["match"].lower()
+        o = old.get(k) or {}
+        cur = dict(status=x["status"], since=o.get("since") or t, notified=o.get("notified") or "")
+        if o and o.get("status") != x["status"]:
+            cur["since"] = t  # gemeldet bleibt gemeldet, bis es besser ist als der gemeldete Zustand
+            if o.get("notified") and rank.get(x["status"], 0) > rank.get(o["notified"], 0):
+                cur["notified"] = ""
+                via = SITE_TEXT.get(x["status"], ("", ""))
+                rtt = f", {x['rtt']:g} ms" if x.get("rtt") is not None else ""
+                runner.event(c, pid, "vpn_link", dids.get(x["key"]), name=x["label"], service=label,
+                             text_de=f"wieder verbunden ({via[0]}{rtt})", text_en=f"connected again ({via[1]}{rtt})")
+        dur = t - cur["since"]
+        worse = not cur["notified"] or rank.get(x["status"], 0) < rank.get(cur["notified"], 0)
+        if not first and worse:
+            if x["status"] == "offline" and dur >= SITE_DOWN_S:
+                runner.event(c, pid, "vpn_link", dids.get(x["key"]), name=x["label"], service=label,
+                             text_de=f"getrennt seit {round(dur / 60)} min", text_en=f"disconnected for {round(dur / 60)} min")
+                cur["notified"] = "offline"
+            elif x["status"] == "relay" and dur >= SITE_RELAY_S:
+                r = f" {x['relay']}" if x.get("relay") else ""
+                runner.event(c, pid, "vpn_link", dids.get(x["key"]), name=x["label"], service=label,
+                             text_de=f"seit {round(dur / 60)} min nur über Relay{r} (langsamer)", text_en=f"only via relay{r} for {round(dur / 60)} min (slower)")
+                cur["notified"] = "relay"
+        new[k] = cur
+        x["since"] = cur["since"]
+        x["device_id"] = dids.get(x["key"])
+    st["vpn_sites"] = new
 
 
 def apply_overlay(c, row, res):
@@ -1235,6 +1288,12 @@ def apply_overlay(c, row, res):
                 names.setdefault(n_.lower().split(".")[0], x["id"])
     new = matched = 0
     warn = []
+    sites = info.get("sites") or []
+    site_keys = {x["key"] for x in sites if x.get("key")}
+    site_rtt = {x["key"]: x["rtt"] for x in sites if x.get("key") and x.get("rtt") is not None}
+    site_label = {x["key"]: x["label"] for x in sites if x.get("key")}
+    dids = {}
+    from . import changes
     for n in nodes:
         did = by_key.get(n["key"])
         own = False
@@ -1249,12 +1308,25 @@ def apply_overlay(c, row, res):
                 runner.event(c, pid, "new_device", did, name=n["name"], ip=(n["ips"] or [""])[0], mac="", label=f"{label} {n['os']}".strip(), source=src)
         x = c.execute("SELECT data FROM devices WHERE id=?", (did,)).fetchone()
         xd = json.loads(x["data"] or "{}")
-        own = own or (xd.get("overlay") or {}).get("own", False)
+        prev = xd.get("overlay") or {}
+        own = own or prev.get("own", False)
+        dids[n["key"]] = did
+        watched = n["key"] in site_keys or n.get("routes") or n.get("exit_node")
+        if watched and prev and not first:  # Wegwechsel (direkt ↔ Relay, anderes Relay, andere öffentliche Adresse) in den Verlauf
+            a, b = vpn_path(prev), vpn_path(n)
+            if a and b and a != b and "offline" not in (a, b):
+                changes.record(c, pid, did, "changed", "vpn", a, b, src)
+        rates = {f"d{did}:vpn_rx": n.get("rx_bps"), f"d{did}:vpn_tx": n.get("tx_bps")}
+        if watched or any(rates.values()):
+            metrics.put(c, pid, rates)
+        if n["key"] in site_rtt:
+            metrics.put(c, pid, {f"d{did}:vpn_rtt": site_rtt[n["key"]]}, unit="ms")
         matched += 0 if own else 1
         xd["overlay"] = dict(integration=row["id"], kind=src, key=n["key"], name=n["name"], ips=n["ips"], os=n["os"], version=n["version"],
                              online=n["online"], last_seen=n["last_seen"], direct=n["direct"], relay=n["relay"], endpoint=n["endpoint"],
                              key_expiry=n["key_expiry"], update=n["update"], user=n["user"], tags=n["tags"], own=own, ts=now(),
-                             routes=n.get("routes") or [], routes_pending=n.get("routes_pending") or [], exit_node=bool(n.get("exit_node")))
+                             routes=n.get("routes") or [], routes_pending=n.get("routes_pending") or [], exit_node=bool(n.get("exit_node")),
+                             rx_bps=n.get("rx_bps"), tx_bps=n.get("tx_bps"), site=site_label.get(n["key"], ""))
         c.execute("UPDATE devices SET data=? WHERE id=?", (json.dumps(xd, ensure_ascii=False), did))
         have = {a["address"] for a in c.execute("SELECT address FROM ip_addresses WHERE device_id=?", (did,))}
         nic = inventory.nic_of(c, did)
@@ -1276,10 +1348,11 @@ def apply_overlay(c, row, res):
             days = int((n["key_expiry"] - time.time()) // 86400)
             runner.event(c, pid, "vpn_key_expiring", did, name=n["name"], days=str(max(days, 0)), service=label, expired=days < 0)
         known.add(k)
+    site_events(c, pid, st, sites, dids, label, first)
     st.update(overlay_init=True, overlay_warned=sorted(known)[-500:])
     c.execute("UPDATE integrations SET state=? WHERE id=?", (json.dumps(st, ensure_ascii=False), row["id"]))
     return dict(device_id=net, members=len(nodes), new=new, matched=matched, links=links, online=info.get("online", 0),
-                key_warnings=len(warn))
+                key_warnings=len(warn), sites=len(sites), sites_ok=sum(1 for x in sites if x["status"] in ("direct", "online")))
 
 
 def apply_radio(c, row, res):
